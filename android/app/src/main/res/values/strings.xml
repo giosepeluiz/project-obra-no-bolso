@@ -229,4 +229,8 @@
     <string name="sobre_servicos" formatted="false">SERVIÇOS USADOS</string>
     <string name="sobre_servicos_sempre" formatted="false">SEMPRE</string>
     <string name="sobre_titulo" formatted="false">Sobre</string>
+    <string name="falha_titulo" formatted="false">O app fechou sozinho</string>
+    <string name="falha_texto" formatted="false">Este é o registro do erro. Ele fica só no aparelho: compartilhe para que possa ser corrigido.</string>
+    <string name="falha_compartilhar" formatted="false">Compartilhar o erro</string>
+    <string name="falha_continuar" formatted="false">Abrir o app</string>
 </resources>

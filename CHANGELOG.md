@@ -2,6 +2,14 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.3.2] — 2026-12-13 (BETA)
+
+### Adicionado
+- **Android:** depois de um fechamento inesperado, o app mostra o registro do erro e permite compartilhá-lo. O registro fica só no aparelho.
+
+### Em aberto
+- No Android o app ainda fecha alguns segundos após abrir; esta versão serve para descobrir a causa.
+
 ## [0.3.1] — 2026-12-13 (BETA)
 
 ### Corrigido

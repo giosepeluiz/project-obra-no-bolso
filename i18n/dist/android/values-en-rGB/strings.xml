@@ -229,4 +229,8 @@
     <string name="sobre_servicos" formatted="false">SERVICES USED</string>
     <string name="sobre_servicos_sempre" formatted="false">ALWAYS</string>
     <string name="sobre_titulo" formatted="false">About</string>
+    <string name="falha_titulo" formatted="false">The app closed by itself</string>
+    <string name="falha_texto" formatted="false">This is the error record. It stays on this device: share it so it can be fixed.</string>
+    <string name="falha_compartilhar" formatted="false">Share the error</string>
+    <string name="falha_continuar" formatted="false">Open the app</string>
 </resources>

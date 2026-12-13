@@ -229,4 +229,8 @@
     <string name="sobre_servicos" formatted="false">SERVICIOS USADOS</string>
     <string name="sobre_servicos_sempre" formatted="false">SIEMPRE</string>
     <string name="sobre_titulo" formatted="false">Acerca de</string>
+    <string name="falha_titulo" formatted="false">La aplicación se cerró sola</string>
+    <string name="falha_texto" formatted="false">Este es el registro del error. Permanece en el dispositivo: compártalo para poder corregirlo.</string>
+    <string name="falha_compartilhar" formatted="false">Compartir el error</string>
+    <string name="falha_continuar" formatted="false">Abrir la aplicación</string>
 </resources>

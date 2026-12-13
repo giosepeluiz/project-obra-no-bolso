@@ -247,5 +247,9 @@
 
   "erro.drive_cheio": "Tu Google Drive está lleno. Libera espacio y pulsa Intentar de nuevo.",
   "erro.acesso_revogado": "Se revocó el acceso a Drive. Inicia sesión con Google de nuevo.",
-  "erro.planilha_invalida": "Esta hoja de cálculo no tiene el formato esperado."
+  "erro.planilha_invalida": "Esta hoja de cálculo no tiene el formato esperado.",
+  "falha.titulo": "La aplicación se cerró sola",
+  "falha.texto": "Este es el registro del error. Permanece en el dispositivo: compártalo para poder corregirlo.",
+  "falha.compartilhar": "Compartir el error",
+  "falha.continuar": "Abrir la aplicación"
 }

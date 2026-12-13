@@ -32,6 +32,8 @@ import de.arqueirover.obranobolso.dados.AppDatabase
 import de.arqueirover.obranobolso.dados.ConfigUsuario
 import de.arqueirover.obranobolso.dados.PreferenciasStore
 import de.arqueirover.obranobolso.nucleo.ObraRepository
+import de.arqueirover.obranobolso.nucleo.RegistroFalhas
+import de.arqueirover.obranobolso.ui.telas.TelaFalha
 import de.arqueirover.obranobolso.ui.telas.CameraSequenciaScreen
 import de.arqueirover.obranobolso.ui.telas.ConfiguracoesScreen
 import de.arqueirover.obranobolso.ui.telas.DetalheObraScreen
@@ -55,6 +57,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        RegistroFalhas.instalar(this)
+        val falha = RegistroFalhas.ler(this)
+        if (falha != null) {
+            setContent {
+                ObraNoBolsoTheme(tema = "sistema", fonte = "normal") {
+                    TelaFalha(falha) {
+                        RegistroFalhas.marcarVisto(this)
+                        recreate()
+                    }
+                }
+            }
+            return
+        }
 
         val db = AppDatabase.obter(applicationContext)
         val prefs = PreferenciasStore(applicationContext)

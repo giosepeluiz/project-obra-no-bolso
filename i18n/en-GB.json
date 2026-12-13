@@ -247,5 +247,9 @@
 
   "erro.drive_cheio": "Your Google Drive is full. Free up space and tap Try again.",
   "erro.acesso_revogado": "Drive access was revoked. Sign in with Google again.",
-  "erro.planilha_invalida": "This spreadsheet does not match the expected format."
+  "erro.planilha_invalida": "This spreadsheet does not match the expected format.",
+  "falha.titulo": "The app closed by itself",
+  "falha.texto": "This is the error record. It stays on this device: share it so it can be fixed.",
+  "falha.compartilhar": "Share the error",
+  "falha.continuar": "Open the app"
 }
