@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aba_acesso_obra" formatted="false">Acesso à obra</string>
+    <string name="aba_conferencia" formatted="false">Conferência</string>
+    <string name="aba_dados_historico" formatted="false">Dados e Histórico</string>
+    <string name="aba_desenho" formatted="false">Desenho</string>
+    <string name="aba_equipamentos" formatted="false">Equipamentos</string>
+    <string name="aba_fotos" formatted="false">Fotos</string>
+    <string name="aba_localizacao" formatted="false">Localização</string>
+    <string name="aba_notas" formatted="false">Notas</string>
+    <string name="aba_predio" formatted="false">Apartamentos</string>
+    <string name="acesso_enviar_video_pc" formatted="false">Enviar vídeo de acesso</string>
+    <string name="acesso_fotos" formatted="false">Fotos do acesso</string>
+    <string name="acesso_gravar_video" formatted="false">Anexar vídeo comprimido</string>
+    <string name="acesso_mutar_audio" formatted="false">Silenciar áudio antes de enviar</string>
+    <string name="acesso_nota_ponteiro" formatted="false">Nota de acesso (exibida também nas Notas)</string>
+    <string name="acesso_titulo" formatted="false">Acesso à obra</string>
+    <string name="acesso_vazio_fotos" formatted="false">Nenhuma foto de acesso registrada.</string>
+    <string name="acesso_vazio_videos" formatted="false">Nenhum vídeo de acesso anexado.</string>
+    <string name="acesso_videos" formatted="false">Vídeos do acesso</string>
+    <string name="app_beta" formatted="false">BETA</string>
+    <string name="app_nome" formatted="false">Obra no Bolso</string>
+    <string name="app_subtitulo" formatted="false">Medição de obra direto no bolso</string>
+    <string name="app_versao_beta_fmt" formatted="false">Versão {versao} (beta)</string>
+    <string name="app_versao_fmt" formatted="false">Versão {versao}</string>
+    <string name="armazenamento_drive_ligado" formatted="false">Drive conectado</string>
+    <string name="armazenamento_enviando_n" formatted="false">{n, plural, one {Enviando 1 arquivo} other {Enviando # arquivos}}</string>
+    <string name="armazenamento_modo_local" formatted="false">Modo local · salvo neste aparelho</string>
+    <string name="armazenamento_so_aparelho" formatted="false">Só no aparelho</string>
+    <string name="camera_aviso_tempo_real" formatted="false">Cada foto é salva ao tirar · {no_drive} no Drive, {enviando} enviando</string>
+    <string name="camera_limite_atingido" formatted="false">Limite de {max} fotos atingido nesta seção.</string>
+    <string name="camera_tirar_sequencia" formatted="false">Tirar fotos em sequência</string>
+    <string name="camera_titulo_obra" formatted="false">Fotos da obra</string>
+    <string name="campo_cliente" formatted="false">Cliente</string>
+    <string name="campo_contato" formatted="false">Contato no local</string>
+    <string name="campo_data_visita" formatted="false">Data da visita</string>
+    <string name="campo_dono_obra" formatted="false">Dono da obra</string>
+    <string name="campo_espessura" formatted="false">Espessura</string>
+    <string name="campo_fo" formatted="false">FO</string>
+    <string name="campo_frentes" formatted="false">Frentes</string>
+    <string name="campo_instalacao" formatted="false">Instalação</string>
+    <string name="campo_material" formatted="false">Material</string>
+    <string name="campo_morada" formatted="false">Endereço / Morada</string>
+    <string name="campo_nome" formatted="false">Nome da obra</string>
+    <string name="campo_orc" formatted="false">Orçamento (ORC)</string>
+    <string name="campo_pormenores" formatted="false">Pormenores</string>
+    <string name="campo_tecnico" formatted="false">Técnico</string>
+    <string name="campo_telefone" formatted="false">Telefone</string>
+    <string name="comum_adicionar" formatted="false">Adicionar</string>
+    <string name="comum_atualizado_em" formatted="false">Atualizado em</string>
+    <string name="comum_baixar" formatted="false">Baixar</string>
+    <string name="comum_buscar" formatted="false">Buscar</string>
+    <string name="comum_cancelar" formatted="false">Cancelar</string>
+    <string name="comum_carregando" formatted="false">Carregando…</string>
+    <string name="comum_confirmar" formatted="false">Confirmar</string>
+    <string name="comum_copiado" formatted="false">Copiado</string>
+    <string name="comum_copiar" formatted="false">Copiar</string>
+    <string name="comum_criado_em" formatted="false">Criado em</string>
+    <string name="comum_dupla_confirmacao" formatted="false">Confirme novamente para evitar perda acidental.</string>
+    <string name="comum_editar" formatted="false">Editar</string>
+    <string name="comum_excluir" formatted="false">Excluir</string>
+    <string name="comum_fechar" formatted="false">Fechar</string>
+    <string name="comum_nao" formatted="false">Não</string>
+    <string name="comum_restaurar" formatted="false">Restaurar</string>
+    <string name="comum_salvar" formatted="false">Salvar</string>
+    <string name="comum_sem_internet" formatted="false">Sem internet · tudo fica salvo neste aparelho</string>
+    <string name="comum_sim" formatted="false">Sim</string>
+    <string name="comum_tentar_novamente" formatted="false">Tentar novamente</string>
+    <string name="comum_voltar" formatted="false">Voltar</string>
+    <string name="conferencia_acesso" formatted="false">Acesso à obra</string>
+    <string name="conferencia_centros" formatted="false">Centros e pontos</string>
+    <string name="conferencia_equipamentos" formatted="false">Equipamentos</string>
+    <string name="conferencia_falta" formatted="false">Falta</string>
+    <string name="conferencia_na" formatted="false">N/A</string>
+    <string name="conferencia_regua" formatted="false">Régua e medidas</string>
+    <string name="conferencia_rt_forra" formatted="false">RT e forra</string>
+    <string name="conferencia_sim" formatted="false">Sim</string>
+    <string name="conferencia_solicitar" formatted="false">Solicitar ao cliente</string>
+    <string name="conferencia_titulo" formatted="false">Conferência antes de sair</string>
+    <string name="config_adicionar_planilha" formatted="false">Adicionar planilha</string>
+    <string name="config_apagar_dados_locais" formatted="false">Apagar todos os dados locais</string>
+    <string name="config_aparencia" formatted="false">Aparência</string>
+    <string name="config_atualizacao_info" formatted="false">As atualizações automáticas serão verificadas nas releases oficiais com conferência de checksum SHA-256 e proteção contra downgrade.</string>
+    <string name="config_atualizacoes" formatted="false">Atualizações</string>
+    <string name="config_aviso_google_depois" formatted="false">Login OAuth real será testado com suas credenciais do Google Cloud quando desejar; enquanto isso, tudo funciona 100% no aparelho.</string>
+    <string name="config_backup_local" formatted="false">Portabilidade e dados locais (LGPD / GDPR)</string>
+    <string name="config_conectar_google" formatted="false">Conectar conta Google</string>
+    <string name="config_confirmar_apagar_locais" formatted="false">Tem certeza que deseja apagar os dados locais? Esta ação verifica se há arquivos pendentes na fila.</string>
+    <string name="config_conta_google_opcional" formatted="false">Conta Google e Drive (opcional)</string>
+    <string name="config_drive_pasta_raiz" formatted="false">Pasta raiz no Drive</string>
+    <string name="config_exportar_dados" formatted="false">Exportar dados locais (JSON)</string>
+    <string name="config_fonte" formatted="false">Tamanho da fonte</string>
+    <string name="config_fonte_grande" formatted="false">Grande</string>
+    <string name="config_fonte_medio" formatted="false">Médio</string>
+    <string name="config_fonte_muito_grande" formatted="false">Muito grande</string>
+    <string name="config_fonte_pequeno" formatted="false">Pequeno</string>
+    <string name="config_idioma" formatted="false">Idioma</string>
+    <string name="config_importar_dados" formatted="false">Importar dados locais (JSON)</string>
+    <string name="config_logo_direita" formatted="false">À direita</string>
+    <string name="config_logo_esquerda" formatted="false">À esquerda</string>
+    <string name="config_opcoes_app" formatted="false">Opções do app</string>
+    <string name="config_planilha_placeholder" formatted="false">ID ou URL da planilha do Google Sheets</string>
+    <string name="config_planilhas_opcionais" formatted="false">Planilhas vinculadas (opcional, somente leitura)</string>
+    <string name="config_posicao_logo" formatted="false">Posição do logotipo</string>
+    <string name="config_privacidade" formatted="false">Privacidade</string>
+    <string name="config_sem_planilhas" formatted="false">Nenhuma planilha vinculada.</string>
+    <string name="config_sobre" formatted="false">Sobre</string>
+    <string name="config_tema" formatted="false">Tema</string>
+    <string name="config_tema_claro" formatted="false">Claro</string>
+    <string name="config_tema_escuro" formatted="false">Escuro</string>
+    <string name="config_tema_sistema" formatted="false">Sistema</string>
+    <string name="config_titulo" formatted="false">Configurações</string>
+    <string name="desenho_quadriculado" formatted="false">Fundo quadriculado</string>
+    <string name="desenho_salvar" formatted="false">Salvar desenho</string>
+    <string name="desenho_sem_foto_fundo" formatted="false">Fundo limpo</string>
+    <string name="desenho_titulo_campo" formatted="false">Título do desenho</string>
+    <string name="equipamentos_adicionar" formatted="false">+ Adicionar equipamento</string>
+    <string name="equipamentos_adicionar_categoria" formatted="false">+ Adicionar categoria</string>
+    <string name="equipamentos_confirmar_excluir_cat" formatted="false">Excluir a categoria selecionada do catálogo? Equipamentos já salvos nesta obra são preservados.</string>
+    <string name="equipamentos_copiar_todos" formatted="false">Copiar todos</string>
+    <string name="equipamentos_editar_categoria" formatted="false">Editar categoria</string>
+    <string name="equipamentos_excluir_categoria" formatted="false">Excluir categoria</string>
+    <string name="equipamentos_gerenciar_categorias" formatted="false">Gerenciar categorias</string>
+    <string name="equipamentos_grupo" formatted="false">Grupo</string>
+    <string name="equipamentos_instalacao" formatted="false">Instalação</string>
+    <string name="equipamentos_mais_usadas" formatted="false">Mais usadas</string>
+    <string name="equipamentos_marca" formatted="false">Marca</string>
+    <string name="equipamentos_medida_corte_cm" formatted="false">Medida de corte (cm, usar ponto .)</string>
+    <string name="equipamentos_modelo" formatted="false">Modelo</string>
+    <string name="equipamentos_nova_categoria" formatted="false">Nova categoria</string>
+    <string name="equipamentos_observacao" formatted="false">Observação</string>
+    <string name="equipamentos_origem_cliente" formatted="false">Do cliente</string>
+    <string name="equipamentos_origem_fornecido" formatted="false">Fornecido</string>
+    <string name="equipamentos_referencia" formatted="false">Referência</string>
+    <string name="equipamentos_restaurar_padroes" formatted="false">Restaurar categorias iniciais</string>
+    <string name="equipamentos_rotulo" formatted="false">Rótulo / Categoria</string>
+    <string name="equipamentos_titulo" formatted="false">Equipamentos</string>
+    <string name="equipamentos_vazio" formatted="false">Nenhum equipamento registrado ainda.</string>
+    <string name="erro_acesso_revogado" formatted="false">O acesso ao Drive foi retirado. Entre novamente com o Google.</string>
+    <string name="erro_drive_cheio" formatted="false">O seu Google Drive está cheio. Libere espaço e toque em Tentar novamente.</string>
+    <string name="erro_planilha_invalida" formatted="false">Esta planilha não tem o formato esperado.</string>
+    <string name="fotos_anterior" formatted="false">Anterior</string>
+    <string name="fotos_baixar_originais" formatted="false">Salvar originais JPEG</string>
+    <string name="fotos_baixar_zip" formatted="false">Baixar ZIP</string>
+    <string name="fotos_enviar_ou_arrastar" formatted="false">Arraste fotos, vídeos ou PDFs para cá ou clique em Enviar arquivos</string>
+    <string name="fotos_limpar_selecao" formatted="false">Limpar seleção</string>
+    <string name="fotos_mover_lixeira" formatted="false">Mover selecionadas para Lixeira</string>
+    <string name="fotos_original_jxl" formatted="false">Lossless JXL (JPEG original preservado)</string>
+    <string name="fotos_proxima" formatted="false">Próxima</string>
+    <string name="fotos_selecionadas_n" formatted="false">{n} selecionada(s)</string>
+    <string name="fotos_selecionar_todas" formatted="false">Selecionar todas</string>
+    <string name="fotos_vazio" formatted="false">Nenhuma foto registrada ainda.</string>
+    <string name="lista_adicionar_retificacao" formatted="false">+ Adicionar Retificação</string>
+    <string name="lista_agenda_hoje" formatted="false">Agenda de hoje</string>
+    <string name="lista_buscar_placeholder" formatted="false">Buscar obra, FO, cliente ou endereço</string>
+    <string name="lista_filtro_concluida" formatted="false">Concluídas</string>
+    <string name="lista_filtro_em_obra" formatted="false">Em obra</string>
+    <string name="lista_filtro_predio" formatted="false">Prédios</string>
+    <string name="lista_filtro_preparada" formatted="false">Preparadas</string>
+    <string name="lista_filtro_todas" formatted="false">Todas</string>
+    <string name="lista_obras_atendidas" formatted="false">Obras atendidas</string>
+    <string name="lista_selecione_uma_obra" formatted="false">Selecione uma obra na barra lateral ou crie uma nova retificação.</string>
+    <string name="lista_tipo_obra" formatted="false">Obra única</string>
+    <string name="lista_tipo_predio" formatted="false">Prédio (vários apartamentos)</string>
+    <string name="lista_titulo" formatted="false">Obras</string>
+    <string name="lista_vazio" formatted="false">Nenhuma obra ainda. Toque em + Adicionar Retificação.</string>
+    <string name="lixeira_col_data" formatted="false">Movido em</string>
+    <string name="lixeira_col_item" formatted="false">Item</string>
+    <string name="lixeira_col_obra" formatted="false">Obra</string>
+    <string name="lixeira_col_tipo" formatted="false">Tipo</string>
+    <string name="lixeira_confirmar_limpar" formatted="false">Digite LIMPAR para confirmar a exclusão definitiva.</string>
+    <string name="lixeira_limpar" formatted="false">Limpar lixeira</string>
+    <string name="lixeira_restaurar_selecionados" formatted="false">Restaurar selecionados</string>
+    <string name="lixeira_titulo" formatted="false">Lixeira</string>
+    <string name="lixeira_vazia" formatted="false">A Lixeira está vazia.</string>
+    <string name="localizacao_abrir_mapa" formatted="false">Abrir no navegador</string>
+    <string name="localizacao_ajustar_pino" formatted="false">Ajustar pino</string>
+    <string name="localizacao_aviso_rua" formatted="false">Capture na rua, em frente à porta, para o GPS da equipe chegar pela rua certa e não pela de trás.</string>
+    <string name="localizacao_aviso_sinal_errado" formatted="false">Estas coordenadas parecem erradas (falta o sinal de menos?)</string>
+    <string name="localizacao_capturar_agora" formatted="false">Capturar localização agora</string>
+    <string name="localizacao_capturar_novamente" formatted="false">Capturar novamente</string>
+    <string name="localizacao_colar_link" formatted="false">Colar link ou coordenadas</string>
+    <string name="localizacao_link_canonico" formatted="false">Link canônico</string>
+    <string name="localizacao_link_curto_pendente" formatted="false">Link curto guardado para resolver quando houver conexão.</string>
+    <string name="localizacao_nenhuma" formatted="false">Nenhuma coordenada registrada ainda.</string>
+    <string name="localizacao_titulo" formatted="false">Localização da obra</string>
+    <string name="notas_adicionar" formatted="false">+ Adicionar nota</string>
+    <string name="notas_confirmar_limpar_desenho" formatted="false">Confirmar limpeza do desenho? A versão anterior fica guardada no histórico.</string>
+    <string name="notas_copiar_todas" formatted="false">Copiar todas</string>
+    <string name="notas_limpar_desenho" formatted="false">Limpar desenho</string>
+    <string name="notas_placeholder" formatted="false">Escreva a observação da obra…</string>
+    <string name="notas_ponteiro_acesso" formatted="false">Acesso à obra</string>
+    <string name="notas_tipo_alerta" formatted="false">Alerta</string>
+    <string name="notas_tipo_desenho" formatted="false">Desenho</string>
+    <string name="notas_tipo_nota" formatted="false">Nota</string>
+    <string name="notas_tipo_solicitar" formatted="false">Solicitar ao cliente</string>
+    <string name="notas_titulo" formatted="false">Notas</string>
+    <string name="notas_vazio" formatted="false">Nenhuma nota registrada.</string>
+    <string name="predio_adicionar_apartamento" formatted="false">+ Adicionar apartamento</string>
+    <string name="predio_apartamento_placeholder" formatted="false">Ex.: 2º ESQ, R/C DTO</string>
+    <string name="predio_modo_equipamentos" formatted="false">Onde ficam os equipamentos</string>
+    <string name="predio_no_predio" formatted="false">No prédio inteiro</string>
+    <string name="predio_por_apartamento" formatted="false">Por apartamento</string>
+    <string name="privacidade_resumo" formatted="false">O Obra no Bolso não possui servidor próprio nem coleta dados pessoais, telemetria ou anúncios. Tudo fica salvo localmente neste aparelho. Se você optar por conectar sua conta Google, os arquivos são enviados diretamente para o seu próprio Google Drive com a permissão mínima drive.file. Você pode exportar ou apagar os dados locais em Configurações.</string>
+    <string name="retificacao_concluir" formatted="false">Concluir retificação</string>
+    <string name="retificacao_enviar_arquivos_pc" formatted="false">Enviar arquivos</string>
+    <string name="retificacao_estado_concluida" formatted="false">Concluída</string>
+    <string name="retificacao_estado_em_obra" formatted="false">Em obra</string>
+    <string name="retificacao_estado_preparada" formatted="false">Preparada no PC</string>
+    <string name="retificacao_exportar_pasta_pc" formatted="false">Exportar para pasta da obra</string>
+    <string name="retificacao_historico" formatted="false">Histórico (até 3 versões)</string>
+    <string name="retificacao_mover_lixeira" formatted="false">Mover obra para a Lixeira</string>
+    <string name="retificacao_nova" formatted="false">Nova retificação</string>
+    <string name="retificacao_puxar_planilha" formatted="false">Puxar dados da planilha</string>
+    <string name="retificacao_titulo" formatted="false">Retificação</string>
+    <string name="sobre_autoria" formatted="false">Desenvolvido por Giosepe Luiz dos Santos, com colaboração de Anthropic Claude Opus 4.6 / Gemini e ferramentas de criação.</string>
+    <string name="sobre_contato_email" formatted="false">E-mail</string>
+    <string name="sobre_contato_facebook" formatted="false">Facebook</string>
+    <string name="sobre_contato_github" formatted="false">GitHub</string>
+    <string name="sobre_contato_instagram" formatted="false">Instagram</string>
+    <string name="sobre_copiar_tecnicas" formatted="false">Copiar informações técnicas</string>
+    <string name="sobre_descricao" formatted="false">Registra a visita de medição em obra (fotos, vídeos de acesso, equipamentos, notas, desenhos e localização) no aparelho e, se você conectar uma conta Google, sincroniza com seu Google Drive.</string>
+    <string name="sobre_info_tecnicas" formatted="false">INFORMAÇÕES TÉCNICAS</string>
+    <string name="sobre_privacidade" formatted="false">PRIVACIDADE</string>
+    <string name="sobre_servico_drive_desc" formatted="false">Sincronização opcional dos arquivos no Google Drive do usuário (escopo drive.file).</string>
+    <string name="sobre_servico_osm_desc" formatted="false">Geocodificação e visualização de mapa sem rastreamento.</string>
+    <string name="sobre_servico_picker_desc" formatted="false">Seleção explícita de arquivos autorizados no Google Drive.</string>
+    <string name="sobre_servico_sheets_desc" formatted="false">Leitura opcional e somente leitura de planilhas de retificação do usuário.</string>
+    <string name="sobre_servicos" formatted="false">SERVIÇOS USADOS</string>
+    <string name="sobre_servicos_sempre" formatted="false">SEMPRE</string>
+    <string name="sobre_titulo" formatted="false">Sobre</string>
+</resources>

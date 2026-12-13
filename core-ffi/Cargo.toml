@@ -1,0 +1,19 @@
+[package]
+name = "core-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+name = "obra_core_ffi"
+
+[dependencies]
+obra_core = { path = "../core" }
+serde_json = "1"
+thiserror = "2"
+uniffi = { version = "0.28", features = ["cli"] }
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"

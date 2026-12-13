@@ -1,0 +1,158 @@
+package de.arqueirover.obranobolso.dados
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "obras")
+data class ObraEntity(
+    @PrimaryKey val id: String,
+    val nome: String,
+    val fo: String,
+    val cliente: String,
+    val telefone: String,
+    val contato: String,
+    val material: String,
+    val espessura: String,
+    val morada: String,
+    val dataVisita: String,
+    val tecnico: String,
+    val pormenores: String,
+    val tipo: String, // "obra" | "predio"
+    val estado: String, // "preparada" | "em_obra" | "concluida"
+    val localizacaoLink: String?,
+    val localizacaoLat: Double?,
+    val localizacaoLon: Double?,
+    val localizacaoAviso: String?,
+    val conferenciaRegua: String?,
+    val conferenciaCentros: String?,
+    val conferenciaRtForra: String?,
+    val conferenciaEquipamentos: String?,
+    val conferenciaAcesso: String?,
+    val conferenciaSolicitar: String?,
+    val predioModoEquipamentos: String, // "predio" | "apartamento"
+    val editadaAposConclusaoEm: String?,
+    val concluidaEm: String?,
+    val criadoEm: String,
+    val atualizadoEm: String,
+    val versao: Long,
+    val excluidoEm: String?
+)
+
+@Entity(tableName = "fotos")
+data class FotoEntity(
+    @PrimaryKey val id: String,
+    val obraId: String,
+    val apartamentoId: String?,
+    val contexto: String, // "obra" | "fachada" | "rascunho" | "equipamento" | "acesso_obra"
+    val caminhoLocal: String,
+    val caminhoMiniatura: String?,
+    val formato: String, // "jxl" | "jpg" | "png"
+    val sha256: String,
+    val md5: String,
+    val bytes: Long,
+    val bytesOriginal: Long?,
+    val estadoEnvio: String, // "CAPTURADO" | "PREPARADO" | "ENVIANDO" | "ENVIADO" | "CONFIRMADO" | "LOCAL_LIMPO"
+    val capturadaEm: String,
+    val atualizadoEm: String,
+    val excluidoEm: String?
+)
+
+@Entity(tableName = "videos_acesso")
+data class VideoAcessoEntity(
+    @PrimaryKey val id: String,
+    val obraId: String,
+    val caminhoLocal: String,
+    val sha256: String,
+    val bytes: Long,
+    val comprimido: Boolean,
+    val audioMutado: Boolean,
+    val estadoEnvio: String,
+    val criadoEm: String,
+    val atualizadoEm: String,
+    val excluidoEm: String?
+)
+
+@Entity(tableName = "notas")
+data class NotaEntity(
+    @PrimaryKey val id: String,
+    val obraId: String,
+    val tipo: String, // "nota" | "solicitar_cliente" | "alerta" | "desenho"
+    val origem: String, // "obra" | "acesso_obra" — ponteiro único quando Acesso à obra
+    val texto: String,
+    val desenhoCaminhoPng: String?,
+    val desenhoQuadriculado: Boolean,
+    val historicoJson: String, // até 3 versões anteriores
+    val criadaEm: String,
+    val atualizadoEm: String,
+    val versao: Long,
+    val excluidoEm: String?
+)
+
+@Entity(tableName = "categorias_equipamento")
+data class CategoriaEquipamentoEntity(
+    @PrimaryKey val id: String,
+    val rotulo: String,
+    val grupo: String,
+    val padraoFabrica: Boolean,
+    val ordem: Int,
+    val criadoEm: String,
+    val atualizadoEm: String,
+    val versao: Long,
+    val excluidoEm: String?
+)
+
+@Entity(tableName = "equipamentos")
+data class EquipamentoEntity(
+    @PrimaryKey val id: String,
+    val obraId: String,
+    val apartamentoId: String?,
+    val categoriaId: String,
+    val rotulo: String,
+    val marca: String,
+    val modelo: String,
+    val referencia: String,
+    val origem: String, // "cliente" | "fornecido"
+    val medidaCorteCm: String, // sempre ponto decimal .
+    val observacao: String,
+    val criadoEm: String,
+    val atualizadoEm: String,
+    val versao: Long,
+    val excluidoEm: String?
+)
+
+@Entity(tableName = "apartamentos")
+data class ApartamentoEntity(
+    @PrimaryKey val id: String,
+    val obraId: String,
+    val nome: String,
+    val criadoEm: String,
+    val atualizadoEm: String,
+    val excluidoEm: String?
+)
+
+@Entity(tableName = "fila_envio")
+data class FilaEnvioEntity(
+    @PrimaryKey val id: String,
+    val obraId: String,
+    val itemId: String,
+    val tipo: String,
+    val caminhoLocal: String,
+    val md5Hex: String,
+    val sha256Hex: String,
+    val tamanhoBytes: Long,
+    val estado: String, // "CAPTURADO" | "PREPARADO" | "ENVIANDO" | "ENVIADO" | "CONFIRMADO" | "LOCAL_LIMPO"
+    val tentativas: Int,
+    val ultimoErro: String?,
+    val criadoEm: String,
+    val atualizadoEm: String
+)
+
+@Entity(tableName = "lixeira")
+data class ItemLixeiraEntity(
+    @PrimaryKey val itemId: String,
+    val tipo: String, // "foto" | "obra"
+    val obraId: String,
+    val obraNome: String,
+    val descricao: String,
+    val movidoEm: String
+)

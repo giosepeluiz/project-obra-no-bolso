@@ -1,0 +1,44 @@
+# Política de Privacidade · Obra no Bolso
+
+**Última atualização:** 2026-12-12
+
+Esta política explica de forma direta como o **Obra no Bolso** trata os dados no aplicativo para computador (Windows, Linux e macOS) e Android, em conformidade com a **LGPD** (Brasil) e o **GDPR** (Portugal e União Europeia).
+
+## 1. Responsável e contato
+- **Desenvolvedor responsável:** Giosepe Luiz dos Santos
+- **E-mail para contato:** `contato@arqueirover.de`
+
+## 2. O que o aplicativo NÃO coleta
+- O Obra no Bolso **não possui servidor próprio**.
+- **Não** exige conta própria do aplicativo, **não** exibe anúncios, **não** inclui rastreadores e **não** coleta telemetria ou estatísticas de uso.
+
+## 3. O que fica guardado no aparelho
+- Obras, retificações, notas, desenhos, equipamentos, categorias, fotos, vídeos de acesso, miniaturas e preferências (tema, tamanho de fonte, idioma, logotipo da empresa) ficam guardados localmente neste aparelho em banco SQLite / Room e pastas privadas do aplicativo.
+- Você pode funcionar **100% em modo local**, exportar seus dados ou apagar todos os dados locais em **Configurações**.
+
+## 4. Conexões de rede (opcionais ou acionadas por você)
+1. **Google Drive, Google Sheets e Google Picker (opcionais):** se você optar por conectar sua conta Google em Configurações, o aplicativo usa a permissão mínima `drive.file` para sincronizar suas obras e ler as planilhas selecionadas por você (somente leitura). O acesso ocorre diretamente entre o seu aparelho e os servidores do Google.
+2. **OpenStreetMap / Nominatim e mapas:** apenas quando você solicita a captura ou visualização de endereço/mapa na tela de Localização, enviando somente as coordenadas geográficas para obter o endereço aproximado ou blocos do mapa.
+3. **Resolução de links curtos de mapa:** apenas quando você cola um link curto (ex.: `maps.app.goo.gl`), seguindo redirecionamentos HTTPS sem cookies para ler as coordenadas finais.
+4. **Verificação de atualizações (builds publicadas):** consulta as releases oficiais no GitHub. O GitHub pode registrar o endereço IP da requisição conforme a política própria do serviço.
+
+## 5. Permissões no Android
+- **Câmera e armazenamento local:** usadas somente quando você abre a câmera para registrar fotos ou vídeos de acesso à obra.
+- **Microfone:** usado somente quando você toca no botão de ditado por voz ou grava vídeo com áudio ativo; o áudio do ditado é processado pelo reconhecimento do sistema e não é armazenado pelo aplicativo.
+- **Localização (GPS):** usada somente quando você toca em capturar localização na obra; nunca em segundo plano.
+
+## 6. Serviços de terceiros
+- **Google (Drive, Sheets, Picker, Sign-In):** https://policies.google.com/privacy
+- **OpenStreetMap / Nominatim:** https://osmfoundation.org/wiki/Privacy_Policy
+
+## 7. Dados de terceiros nas suas obras
+Nomes de clientes, telefones e endereços cadastrados nas suas fichas ficam sob seu controle exclusivo neste aparelho e, caso conecte o Drive, na sua própria conta Google Drive. Como controlador desses dados profissionais, você pode editá-los, movê-los para a Lixeira ou excluí-los definitivamente a qualquer momento.
+
+## 8. Direitos do usuário (LGPD e GDPR)
+Como não mantemos cópias dos seus dados em servidores nossos, você exerce diretamente no próprio aplicativo (e na sua conta Google Drive, se conectada) os direitos de acesso, retificação, exportação (portabilidade) e eliminação.
+
+## 9. Crianças
+Aplicativo de uso profissional para medição em obra; não coleta dados de crianças nem de menores de idade.
+
+## 10. Alterações nesta política
+Qualquer mudança no tratamento de dados atualizará este arquivo e o texto exibido dentro de **Configurações › Privacidade** na mesma versão do aplicativo.

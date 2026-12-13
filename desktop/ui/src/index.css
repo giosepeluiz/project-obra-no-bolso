@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/SpaceGrotesk-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/SpaceGrotesk-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --app-font-scale: 1;
+  --color-primary: #1F3A5F;
+  --color-on-primary: #FFFFFF;
+  --color-accent-warm: #F2B705;
+  --color-on-accent-warm: #15191E;
+  --color-background: #F4F1EA;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #ECE9E1;
+  --color-foreground: #15191E;
+  --color-muted-foreground: #525A66;
+  --color-border: #D7D3C9;
+
+  --status-ok-fg: #1E7A46;
+  --status-ok-bg: #E6F4EC;
+  --status-info-fg: #1F3A5F;
+  --status-info-bg: #E8EEF6;
+  --status-warn-fg: #9A5B00;
+  --status-warn-bg: #FDF3E1;
+  --status-err-fg: #B42318;
+  --status-err-bg: #FDECEC;
+}
+
+[data-theme="escuro"] {
+  --color-primary: #7BA4D9;
+  --color-on-primary: #0F1722;
+  --color-accent-warm: #F2B705;
+  --color-on-accent-warm: #15191E;
+  --color-background: #181B20;
+  --color-surface: #22262D;
+  --color-surface-muted: #2B3039;
+  --color-foreground: #F0F2F5;
+  --color-muted-foreground: #A9B2C0;
+  --color-border: #353B45;
+
+  --status-ok-fg: #5CD08C;
+  --status-ok-bg: #183324;
+  --status-info-fg: #7BA4D9;
+  --status-info-bg: #1D2C3F;
+  --status-warn-fg: #F2B705;
+  --status-warn-bg: #362B14;
+  --status-err-fg: #F97066;
+  --status-err-bg: #3B1C1A;
+}
+
+html {
+  font-size: calc(14px * var(--app-font-scale));
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-marca {
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,3 @@
+-keep class uniffi.obra_core_ffi.** { *; }
+-keep class com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.Structure { *; }

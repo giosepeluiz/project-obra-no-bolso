@@ -1,0 +1,182 @@
+import { invoke } from "@tauri-apps/api/core";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import type {
+  BootstrapApp,
+  CategoriaEquipamento,
+  Conferencia,
+  ConfigSincronizada,
+  ContextoFoto,
+  IndiceLixeira,
+  ModoEquipamentosPredio,
+  Obra,
+  RespostaCoordenada,
+  RespostaExportacaoPasta,
+  TipoNota,
+} from "../tipos";
+
+export interface NovaObraPayload {
+  nome: string;
+  ehPredio: boolean;
+  fo: string;
+  orc: string;
+  cliente: string;
+  donoDaObra: string;
+  telefone: string;
+  contato: string;
+  material: string;
+  espessura: string;
+  frentes: string;
+  instalacao: string;
+  pormenores: string;
+  dataVisita: string;
+  tecnico: string;
+  morada: string;
+  coordenadaOuLink: string;
+}
+
+export interface EquipamentoPayload {
+  obraId: string;
+  equipamentoId?: string | null;
+  categoria: string;
+  rotulo: string;
+  marca: string;
+  modelo: string;
+  referencia: string;
+  instalacao: string;
+  origemFornecido: boolean;
+  medidaCorte: string;
+  observacao: string;
+}
+
+export interface NotaDesenhoPayload {
+  obraId: string;
+  notaId?: string | null;
+  titulo: string;
+  pngBase64: string;
+  tracosJson: string;
+  fundoFotoId?: string | null;
+  quadriculado: boolean;
+  limparComHistorico: boolean;
+}
+
+export interface ApiDesktop {
+  obterBootstrap: () => Promise<BootstrapApp>;
+  criarObra: (input: NovaObraPayload) => Promise<{ obra: Obra; avisoCoordenada?: string | null }>;
+  atualizarDadosObra: (input: Partial<NovaObraPayload> & { obraId: string }) => Promise<{ obra: Obra; avisoCoordenada?: string | null }>;
+  concluirObra: (obraId: string, pendencias: string[]) => Promise<Obra>;
+  adicionarNota: (obraId: string, tipo: TipoNota, texto: string, comoAcesso: boolean) => Promise<Obra>;
+  editarNota: (obraId: string, notaId: string, novoTexto: string) => Promise<Obra>;
+  excluirNota: (obraId: string, notaId: string) => Promise<Obra>;
+  salvarEquipamento: (input: EquipamentoPayload) => Promise<Obra>;
+  excluirEquipamento: (obraId: string, equipamentoId: string) => Promise<Obra>;
+  adicionarCategoria: (rotulo: string, grupo: string) => Promise<CategoriaEquipamento[]>;
+  editarCategoria: (id: string, novoRotulo: string, novoGrupo: string) => Promise<CategoriaEquipamento[]>;
+  excluirCategoria: (id: string) => Promise<CategoriaEquipamento[]>;
+  restaurarCategoriasPadrao: () => Promise<CategoriaEquipamento[]>;
+  enviarArquivosObra: (
+    obraId: string,
+    contexto: ContextoFoto,
+    caminhos: string[],
+    mutarAudioVideo: boolean
+  ) => Promise<{ obra: Obra; avisos: string[]; arquivosAdicionados: number }>;
+  lerFotoDataUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
+  exportarFotosSelecionadas: (
+    obraId: string,
+    fotoIds: string[],
+    destino: string,
+    emZip: boolean
+  ) => Promise<number>;
+  exportarPastaObraPc: (obraId: string, pastaDestinoRaiz: string) => Promise<RespostaExportacaoPasta>;
+  interpretarCoordenadas: (obraId: string | null, entrada: string) => Promise<RespostaCoordenada>;
+  listarLixeira: () => Promise<IndiceLixeira>;
+  moverFotoLixeira: (obraId: string, fotoId: string) => Promise<[Obra, IndiceLixeira]>;
+  moverObraLixeira: (obraId: string) => Promise<IndiceLixeira>;
+  restaurarItensLixeira: (itemIds: string[]) => Promise<IndiceLixeira>;
+  limparLixeiraDefinitivo: (confirmacaoTexto: string) => Promise<number>;
+  salvarConfig: (config: ConfigSincronizada) => Promise<ConfigSincronizada>;
+  adicionarPlanilhaConfig: (spreadsheetIdOuUrl: string, nome: string) => Promise<ConfigSincronizada>;
+  removerPlanilhaConfig: (spreadsheetId: string) => Promise<ConfigSincronizada>;
+  exportarDadosLocais: (destino: string) => Promise<number>;
+  importarDadosLocais: (origem: string) => Promise<number>;
+  apagarDadosLocaisSeguro: () => Promise<void>;
+  abrirLinkExterno: (url: string) => Promise<void>;
+  atualizarConferencia: (obraId: string, conferencia: Conferencia) => Promise<Obra>;
+  adicionarApartamento: (obraId: string, nome: string) => Promise<Obra>;
+  atualizarModoEquipamentosPredio: (obraId: string, modo: ModoEquipamentosPredio) => Promise<Obra>;
+  salvarNotaDesenho: (input: NotaDesenhoPayload) => Promise<Obra>;
+  lerDesenhoDataUrl: (obraId: string, nomePng: string) => Promise<string>;
+  salvarLogotipoEmpresa: (caminho: string) => Promise<ConfigSincronizada>;
+  lerLogotipoEmpresaDataUrl: () => Promise<string | null>;
+  selecionarArquivosDialogo: (multiplo?: boolean, filtros?: { name: string; extensions: string[] }[]) => Promise<string[]>;
+  selecionarPastaDialogo: () => Promise<string | null>;
+  salvarArquivoDialogo: (padrao: string, ext: string[]) => Promise<string | null>;
+}
+
+export const apiTauri: ApiDesktop = {
+  obterBootstrap: () => invoke("obter_bootstrap"),
+  criarObra: (input) => invoke("criar_obra_cmd", { input }),
+  atualizarDadosObra: (input) => invoke("atualizar_dados_obra_cmd", { input }),
+  concluirObra: (obraId, pendencias) => invoke("concluir_obra_cmd", { obraId, pendencias }),
+  adicionarNota: (obraId, tipo, texto, comoAcesso) =>
+    invoke("adicionar_nota_cmd", { obraId, tipo, texto, comoAcesso }),
+  editarNota: (obraId, notaId, novoTexto) => invoke("editar_nota_cmd", { obraId, notaId, novoTexto }),
+  excluirNota: (obraId, notaId) => invoke("excluir_nota_cmd", { obraId, notaId }),
+  salvarEquipamento: (input) => invoke("salvar_equipamento_cmd", { input }),
+  excluirEquipamento: (obraId, equipamentoId) =>
+    invoke("excluir_equipamento_cmd", { obraId, equipamentoId }),
+  adicionarCategoria: (rotulo, grupo) => invoke("adicionar_categoria_cmd", { rotulo, grupo }),
+  editarCategoria: (id, novoRotulo, novoGrupo) =>
+    invoke("editar_categoria_cmd", { id, novoRotulo, novoGrupo }),
+  excluirCategoria: (id) => invoke("excluir_categoria_cmd", { id }),
+  restaurarCategoriasPadrao: () => invoke("restaurar_categorias_padrao_cmd"),
+  enviarArquivosObra: (obraId, contexto, caminhos, mutarAudioVideo) =>
+    invoke("enviar_arquivos_obra_cmd", { obraId, contexto, caminhos, mutarAudioVideo }),
+  lerFotoDataUrl: (obraId, fotoId, miniatura) =>
+    invoke("ler_foto_data_url_cmd", { obraId, fotoId, miniatura }),
+  exportarFotosSelecionadas: (obraId, fotoIds, destino, emZip) =>
+    invoke("exportar_fotos_selecionadas_cmd", { obraId, fotoIds, destino, emZip }),
+  exportarPastaObraPc: (obraId, pastaDestinoRaiz) =>
+    invoke("exportar_pasta_obra_pc_cmd", { obraId, pastaDestinoRaiz }),
+  interpretarCoordenadas: (obraId, entrada) =>
+    invoke("interpretar_coordenadas_cmd", { obraId, entrada }),
+  listarLixeira: () => invoke("listar_lixeira_cmd"),
+  moverFotoLixeira: (obraId, fotoId) => invoke("mover_foto_lixeira_cmd", { obraId, fotoId }),
+  moverObraLixeira: (obraId) => invoke("mover_obra_lixeira_cmd", { obraId }),
+  restaurarItensLixeira: (itemIds) => invoke("restaurar_itens_lixeira_cmd", { itemIds }),
+  limparLixeiraDefinitivo: (confirmacaoTexto) =>
+    invoke("limpar_lixeira_definitivo_cmd", { confirmacaoTexto }),
+  salvarConfig: (config) => invoke("salvar_config_cmd", { config }),
+  adicionarPlanilhaConfig: (spreadsheetIdOuUrl, nome) =>
+    invoke("adicionar_planilha_config_cmd", { spreadsheetIdOuUrl, nome }),
+  removerPlanilhaConfig: (spreadsheetId) =>
+    invoke("remover_planilha_config_cmd", { spreadsheetId }),
+  exportarDadosLocais: (destino) => invoke("exportar_dados_locais_cmd", { destino }),
+  importarDadosLocais: (origem) => invoke("importar_dados_locais_cmd", { origem }),
+  apagarDadosLocaisSeguro: () => invoke("apagar_dados_locais_seguro_cmd"),
+  abrirLinkExterno: (url) => invoke("abrir_link_externo_cmd", { url }),
+  atualizarConferencia: (obraId, conferencia) =>
+    invoke("atualizar_conferencia_cmd", { obraId, conferencia }),
+  adicionarApartamento: (obraId, nome) => invoke("adicionar_apartamento_cmd", { obraId, nome }),
+  atualizarModoEquipamentosPredio: (obraId, modo) =>
+    invoke("atualizar_modo_equipamentos_predio_cmd", { obraId, modo }),
+  salvarNotaDesenho: (input) => invoke("salvar_nota_desenho_cmd", { input }),
+  lerDesenhoDataUrl: (obraId, nomePng) => invoke("ler_desenho_data_url_cmd", { obraId, nomePng }),
+  salvarLogotipoEmpresa: (caminho) => invoke("salvar_logotipo_empresa_cmd", { caminho }),
+  lerLogotipoEmpresaDataUrl: () => invoke("ler_logotipo_empresa_data_url_cmd"),
+  selecionarArquivosDialogo: async (multiplo = true, filters) => {
+    const res = await open({ multiple: multiplo, filters });
+    if (!res) return [];
+    return Array.isArray(res) ? res : [res];
+  },
+  selecionarPastaDialogo: async () => {
+    const res = await open({ directory: true, multiple: false });
+    return typeof res === "string" ? res : null;
+  },
+  salvarArquivoDialogo: async (defaultPath, extensions) => {
+    const res = await save({
+      defaultPath,
+      filters: [{ name: extensions.join("/").toUpperCase(), extensions }],
+    });
+    return res ?? null;
+  },
+};

@@ -1,0 +1,47 @@
+# Recursos de agentes de IA e pastas temporarias: nunca commitar (PADROES 9.4)
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+PADROES.md
+especificacao/
+referencias/
+COMECE-AQUI.md
+novos_assets/
+.agents/
+.cursorrules
+.cursor/
+.windsurfrules
+.clinerules
+.aider*
+.continue/
+.codex/
+.gemini/
+.claude/
+.github/copilot-instructions.md
+prompts/
+docs/adocao-padroes.md
+provas/
+
+# Segredos e configuração local
+config/google.local.toml
+*.keystore
+*.jks
+keystore.properties
+android/local.properties
+.env*
+
+# Builds (vão para a release do GitHub, não para o Git)
+releases/*
+!releases/README.md
+!releases/.gitkeep
+target/
+android/app/build/
+android/.gradle/
+desktop/ui/node_modules/
+desktop/ui/dist/
+installer/payload/
+
+# Gerados por ferramentas
+android/.kotlin/
+desktop/src-tauri/gen/
+installer/gen/

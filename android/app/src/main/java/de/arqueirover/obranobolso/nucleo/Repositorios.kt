@@ -1,0 +1,457 @@
+package de.arqueirover.obranobolso.nucleo
+
+import android.content.Context
+import android.net.Uri
+import de.arqueirover.obranobolso.dados.ApartamentoEntity
+import de.arqueirover.obranobolso.dados.AppDatabase
+import de.arqueirover.obranobolso.dados.CategoriaEquipamentoEntity
+import de.arqueirover.obranobolso.dados.EquipamentoEntity
+import de.arqueirover.obranobolso.dados.FotoEntity
+import de.arqueirover.obranobolso.dados.ItemLixeiraEntity
+import de.arqueirover.obranobolso.dados.NotaEntity
+import de.arqueirover.obranobolso.dados.ObraEntity
+import de.arqueirover.obranobolso.dados.VideoAcessoEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+
+class ObraRepository(
+    private val context: Context,
+    private val db: AppDatabase,
+    private val bridge: CoreBridge = CoreBridgeNativo,
+) {
+    private val dirMidia = File(context.filesDir, "midia").apply { mkdirs() }
+
+    suspend fun garantirCategoriasIniciais() = withContext(Dispatchers.IO) {
+        if (db.categoriaDao().contarTodas() == 0) {
+            val iniciais = bridge.categoriasIniciais(RegrasLocal.agoraIsoUtc())
+            db.categoriaDao().salvarTodas(iniciais)
+        }
+    }
+
+    suspend fun criarObra(
+        nome: String,
+        fo: String,
+        cliente: String,
+        morada: String,
+        dataVisita: String,
+        ehPredio: Boolean,
+        coordenadaEntrada: String,
+    ): ObraEntity {
+        val agora = RegrasLocal.agoraIsoUtc()
+        val id = bridge.novoId()
+        val resCoord = if (coordenadaEntrada.isNotBlank()) {
+            bridge.interpretarCoordenadas(coordenadaEntrada)
+        } else {
+            null
+        }
+
+        val obra = ObraEntity(
+            id = id,
+            nome = nome.trim(),
+            fo = fo.trim(),
+            cliente = cliente.trim(),
+            telefone = "",
+            contato = "",
+            material = "",
+            espessura = "",
+            morada = morada.trim(),
+            dataVisita = dataVisita.trim(),
+            tecnico = "",
+            pormenores = "",
+            tipo = if (ehPredio) "predio" else "obra",
+            estado = "em_obra",
+            localizacaoLink = resCoord?.linkCanonico ?: resCoord?.linkCurtoPendente,
+            localizacaoLat = resCoord?.lat,
+            localizacaoLon = resCoord?.lng,
+            localizacaoAviso = resCoord?.aviso,
+            conferenciaRegua = null,
+            conferenciaCentros = null,
+            conferenciaRtForra = null,
+            conferenciaEquipamentos = null,
+            conferenciaAcesso = null,
+            conferenciaSolicitar = null,
+            predioModoEquipamentos = "apartamento",
+            editadaAposConclusaoEm = null,
+            concluidaEm = null,
+            criadoEm = agora,
+            atualizadoEm = agora,
+            versao = 1L,
+            excluidoEm = null,
+        )
+        db.obraDao().salvar(obra)
+        return obra
+    }
+
+    suspend fun atualizarLocalizacao(obra: ObraEntity, entrada: String): ObraEntity {
+        val res = bridge.interpretarCoordenadas(entrada)
+        val agora = RegrasLocal.agoraIsoUtc()
+        val atualizada = obra.copy(
+            localizacaoLink = res.linkCanonico ?: res.linkCurtoPendente ?: obra.localizacaoLink,
+            localizacaoLat = res.lat ?: obra.localizacaoLat,
+            localizacaoLon = res.lng ?: obra.localizacaoLon,
+            localizacaoAviso = res.aviso,
+            atualizadoEm = agora,
+            versao = obra.versao + 1,
+        )
+        db.obraDao().salvar(atualizada)
+        return atualizada
+    }
+
+    suspend fun atualizarLocalizacaoGps(obra: ObraEntity, lat: Double, lng: Double): ObraEntity {
+        val link = bridge.gerarLinkCanonico(lat, lng)
+        val aviso = RegrasLocal.validarCoordenadaPortugalOuSinal(lat, lng)
+        val agora = RegrasLocal.agoraIsoUtc()
+        val atualizada = obra.copy(
+            localizacaoLink = link,
+            localizacaoLat = lat,
+            localizacaoLon = lng,
+            localizacaoAviso = aviso,
+            atualizadoEm = agora,
+            versao = obra.versao + 1,
+        )
+        db.obraDao().salvar(atualizada)
+        return atualizada
+    }
+
+    /**
+     * Registra uma foto capturada com `fd.sync()`, transcodificação JPEG -> JXL sem perda
+     * (quando habilitada) e geração de miniatura 512 px.
+     */
+    suspend fun registrarFotoJpeg(
+        obraId: String,
+        contexto: String,
+        arquivoJpegTemp: File,
+        usarJxl: Boolean,
+    ): FotoEntity = withContext(Dispatchers.IO) {
+        val atuais = db.obraDao().contarFotosContexto(obraId, contexto)
+        if (contexto == "obra" && !bridge.podeAdicionarFotoObra(atuais)) {
+            error("Limite máximo de fotos atingido para esta obra.")
+        }
+
+        val fotoId = bridge.novoId()
+        val dirObra = File(dirMidia, obraId).apply { mkdirs() }
+        val dirThumbs = File(dirObra, "thumbs").apply { mkdirs() }
+        val thumbFile = File(dirThumbs, "$fotoId.jpg")
+        runCatching { bridge.gerarMiniaturaJpeg(arquivoJpegTemp, thumbFile, 512) }
+
+        val agora = RegrasLocal.agoraIsoUtc()
+        val foto = if (usarJxl) {
+            val destinoJxl = File(dirObra, "foto_$fotoId.jxl")
+            val res = bridge.converterJpegParaJxl(arquivoJpegTemp, destinoJxl)
+            if (res.formato == "jpg") {
+                val destinoJpg = File(dirObra, "foto_$fotoId.jpg")
+                destinoJxl.renameTo(destinoJpg)
+            }
+            val finalFile = File(dirObra, "foto_$fotoId.${res.formato}")
+            arquivoJpegTemp.delete()
+            FotoEntity(
+                id = fotoId,
+                obraId = obraId,
+                apartamentoId = null,
+                contexto = contexto,
+                caminhoLocal = finalFile.absolutePath,
+                caminhoMiniatura = thumbFile.takeIf { it.exists() }?.absolutePath,
+                formato = res.formato,
+                sha256 = res.sha256,
+                md5 = res.md5,
+                bytes = res.bytesJxl,
+                bytesOriginal = res.bytesOriginal,
+                estadoEnvio = "PREPARADO",
+                capturadaEm = agora,
+                atualizadoEm = agora,
+                excluidoEm = null,
+            )
+        } else {
+            val destinoJpg = File(dirObra, "foto_$fotoId.jpg")
+            FileOutputStream(destinoJpg).use { fos ->
+                arquivoJpegTemp.inputStream().use { it.copyTo(fos) }
+                fos.fd.sync()
+            }
+            val bytes = destinoJpg.readBytes()
+            arquivoJpegTemp.delete()
+            FotoEntity(
+                id = fotoId,
+                obraId = obraId,
+                apartamentoId = null,
+                contexto = contexto,
+                caminhoLocal = destinoJpg.absolutePath,
+                caminhoMiniatura = thumbFile.takeIf { it.exists() }?.absolutePath,
+                formato = "jpg",
+                sha256 = RegrasLocal.hashHex(bytes, "SHA-256"),
+                md5 = RegrasLocal.hashHex(bytes, "MD5"),
+                bytes = bytes.size.toLong(),
+                bytesOriginal = bytes.size.toLong(),
+                estadoEnvio = "PREPARADO",
+                capturadaEm = agora,
+                atualizadoEm = agora,
+                excluidoEm = null,
+            )
+        }
+        db.obraDao().salvarFoto(foto)
+        foto
+    }
+
+    suspend fun anexarVideoAcessoComprimido(
+        obraId: String,
+        origemUri: Uri,
+        mutarAudio: Boolean,
+        aoProgresso: (Int) -> Unit,
+    ): VideoAcessoEntity {
+        val videoId = bridge.novoId()
+        val dirObra = File(dirMidia, obraId).apply { mkdirs() }
+        val destino = File(dirObra, "acesso_$videoId.mp4")
+
+        val comprimido = runCatching {
+            VideoAcessoCompressor.comprimirVideo(context, origemUri, destino, mutarAudio, aoProgresso)
+            true
+        }.getOrElse {
+            withContext(Dispatchers.IO) {
+                context.contentResolver.openInputStream(origemUri)?.use { input ->
+                    FileOutputStream(destino).use { out ->
+                        input.copyTo(out)
+                        out.fd.sync()
+                    }
+                }
+            }
+            false
+        }
+
+        val bytes = withContext(Dispatchers.IO) { destino.readBytes() }
+        val agora = RegrasLocal.agoraIsoUtc()
+        val entidade = VideoAcessoEntity(
+            id = videoId,
+            obraId = obraId,
+            caminhoLocal = destino.absolutePath,
+            sha256 = RegrasLocal.hashHex(bytes, "SHA-256"),
+            bytes = bytes.size.toLong(),
+            comprimido = comprimido,
+            audioMutado = mutarAudio,
+            estadoEnvio = "PREPARADO",
+            criadoEm = agora,
+            atualizadoEm = agora,
+            excluidoEm = null,
+        )
+        db.obraDao().salvarVideo(entidade)
+        return entidade
+    }
+
+    suspend fun adicionarNota(
+        obraId: String,
+        tipo: String,
+        texto: String,
+        comoAcessoPonteiro: Boolean,
+    ) {
+        val agora = RegrasLocal.agoraIsoUtc()
+        val id = bridge.novoId()
+        val nota = if (comoAcessoPonteiro) {
+            RegrasLocal.criarNotaAcessoPonteiro(id, obraId, texto, agora)
+        } else {
+            NotaEntity(
+                id = id,
+                obraId = obraId,
+                tipo = tipo,
+                origem = "obra",
+                texto = texto.trim(),
+                desenhoCaminhoPng = null,
+                desenhoQuadriculado = false,
+                historicoJson = "[]",
+                criadaEm = agora,
+                atualizadoEm = agora,
+                versao = 1L,
+                excluidoEm = null,
+            )
+        }
+        db.obraDao().salvarNota(nota)
+    }
+
+    suspend fun salvarNotaDesenho(
+        obraId: String,
+        titulo: String,
+        pngBytes: ByteArray,
+        quadriculado: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        val id = bridge.novoId()
+        val dirDesenhos = File(File(dirMidia, obraId), "desenhos").apply { mkdirs() }
+        val arq = File(dirDesenhos, "desenho_$id.png")
+        FileOutputStream(arq).use {
+            it.write(pngBytes)
+            it.fd.sync()
+        }
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.obraDao().salvarNota(
+            NotaEntity(
+                id = id,
+                obraId = obraId,
+                tipo = "desenho",
+                origem = "obra",
+                texto = titulo.trim().ifEmpty { "Desenho da obra" },
+                desenhoCaminhoPng = arq.absolutePath,
+                desenhoQuadriculado = quadriculado,
+                historicoJson = "[]",
+                criadaEm = agora,
+                atualizadoEm = agora,
+                versao = 1L,
+                excluidoEm = null,
+            )
+        )
+    }
+
+    suspend fun salvarEquipamento(
+        obraId: String,
+        categoriaId: String,
+        rotulo: String,
+        marca: String,
+        modelo: String,
+        medidaCorte: String,
+        fornecido: Boolean,
+        observacao: String,
+    ) {
+        val agora = RegrasLocal.agoraIsoUtc()
+        val eq = EquipamentoEntity(
+            id = bridge.novoId(),
+            obraId = obraId,
+            apartamentoId = null,
+            categoriaId = categoriaId,
+            rotulo = rotulo,
+            marca = marca.trim(),
+            modelo = modelo.trim(),
+            referencia = "",
+            origem = if (fornecido) "fornecido" else "cliente",
+            medidaCorteCm = bridge.normalizarMedidaCm(medidaCorte),
+            observacao = observacao.trim(),
+            criadoEm = agora,
+            atualizadoEm = agora,
+            versao = 1L,
+            excluidoEm = null,
+        )
+        db.obraDao().salvarEquipamento(eq)
+    }
+
+    suspend fun adicionarCategoria(rotulo: String, grupo: String) {
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.categoriaDao().salvar(
+            CategoriaEquipamentoEntity(
+                id = "cat-${bridge.novoId()}",
+                rotulo = rotulo.trim(),
+                grupo = grupo.trim().ifEmpty { "Outros" },
+                padraoFabrica = false,
+                ordem = 99,
+                criadoEm = agora,
+                atualizadoEm = agora,
+                versao = 1L,
+                excluidoEm = null,
+            )
+        )
+    }
+
+    suspend fun editarCategoria(id: String, novoRotulo: String, novoGrupo: String) {
+        val atual = db.categoriaDao().buscar(id) ?: return
+        db.categoriaDao().salvar(
+            atual.copy(
+                rotulo = novoRotulo.trim(),
+                grupo = novoGrupo.trim().ifEmpty { "Outros" },
+                atualizadoEm = RegrasLocal.agoraIsoUtc(),
+                versao = atual.versao + 1,
+            )
+        )
+    }
+
+    suspend fun excluirCategoria(id: String) {
+        val atual = db.categoriaDao().buscar(id) ?: return
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.categoriaDao().salvar(
+            atual.copy(
+                excluidoEm = agora,
+                atualizadoEm = agora,
+                versao = atual.versao + 1,
+            )
+        )
+    }
+
+    suspend fun restaurarCategoriasPadrao() {
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.categoriaDao().salvarTodas(bridge.categoriasIniciais(agora))
+    }
+
+    suspend fun adicionarApartamento(obraId: String, nome: String) {
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.obraDao().salvarApartamento(
+            ApartamentoEntity(
+                id = bridge.novoId(),
+                obraId = obraId,
+                nome = nome.trim(),
+                criadoEm = agora,
+                atualizadoEm = agora,
+                excluidoEm = null,
+            )
+        )
+    }
+
+    suspend fun moverFotoParaLixeira(foto: FotoEntity, obraNome: String) {
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.obraDao().salvarFoto(foto.copy(excluidoEm = agora, atualizadoEm = agora))
+        db.lixeiraDao().salvar(
+            ItemLixeiraEntity(
+                itemId = foto.id,
+                tipo = "foto",
+                obraId = foto.obraId,
+                obraNome = obraNome,
+                descricao = File(foto.caminhoLocal).name,
+                movidoEm = agora,
+            )
+        )
+    }
+
+    suspend fun moverObraParaLixeira(obra: ObraEntity) {
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.obraDao().salvar(obra.copy(excluidoEm = agora, atualizadoEm = agora, versao = obra.versao + 1))
+        db.lixeiraDao().salvar(
+            ItemLixeiraEntity(
+                itemId = obra.id,
+                tipo = "obra",
+                obraId = obra.id,
+                obraNome = obra.nome,
+                descricao = obra.nome,
+                movidoEm = agora,
+            )
+        )
+    }
+
+    suspend fun restaurarItemLixeira(item: ItemLixeiraEntity) {
+        val agora = RegrasLocal.agoraIsoUtc()
+        if (item.tipo == "obra") {
+            db.obraDao().buscarPorId(item.obraId)?.let {
+                db.obraDao().salvar(it.copy(excluidoEm = null, atualizadoEm = agora))
+            }
+        } else {
+            db.obraDao().buscarFoto(item.itemId)?.let {
+                db.obraDao().salvarFoto(it.copy(excluidoEm = null, atualizadoEm = agora))
+            }
+        }
+        db.lixeiraDao().remover(item.itemId)
+    }
+
+    suspend fun limparLixeiraDefinitivo(confirmacao: String): Boolean {
+        if (!RegrasLocal.validarConfirmacaoLimpar(confirmacao)) return false
+        val itens = db.lixeiraDao().listarTodos()
+        withContext(Dispatchers.IO) {
+            for (item in itens) {
+                if (item.tipo == "obra") {
+                    File(dirMidia, item.obraId).deleteRecursively()
+                    db.obraDao().removerFotosDaObra(item.obraId)
+                    db.obraDao().removerDefinitivo(item.obraId)
+                } else {
+                    db.obraDao().buscarFoto(item.itemId)?.let { f ->
+                        File(f.caminhoLocal).delete()
+                        f.caminhoMiniatura?.let { File(it).delete() }
+                    }
+                    db.obraDao().removerFotoDefinitiva(item.itemId)
+                }
+            }
+        }
+        db.lixeiraDao().limparTudo()
+        return true
+    }
+}

@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aba_acesso_obra" formatted="false">Site access</string>
+    <string name="aba_conferencia" formatted="false">Checklist</string>
+    <string name="aba_dados_historico" formatted="false">Data &amp; History</string>
+    <string name="aba_desenho" formatted="false">Sketch</string>
+    <string name="aba_equipamentos" formatted="false">Appliances</string>
+    <string name="aba_fotos" formatted="false">Photos</string>
+    <string name="aba_localizacao" formatted="false">Location</string>
+    <string name="aba_notas" formatted="false">Notes</string>
+    <string name="aba_predio" formatted="false">Apartments</string>
+    <string name="acesso_enviar_video_pc" formatted="false">Upload access video</string>
+    <string name="acesso_fotos" formatted="false">Access photos</string>
+    <string name="acesso_gravar_video" formatted="false">Attach compressed video</string>
+    <string name="acesso_mutar_audio" formatted="false">Mute audio before uploading</string>
+    <string name="acesso_nota_ponteiro" formatted="false">Access note (also shown in Notes)</string>
+    <string name="acesso_titulo" formatted="false">Site access</string>
+    <string name="acesso_vazio_fotos" formatted="false">No access photos recorded.</string>
+    <string name="acesso_vazio_videos" formatted="false">No access videos attached.</string>
+    <string name="acesso_videos" formatted="false">Access videos</string>
+    <string name="app_beta" formatted="false">BETA</string>
+    <string name="app_nome" formatted="false">Obra no Bolso</string>
+    <string name="app_subtitulo" formatted="false">Site measurement straight from your pocket</string>
+    <string name="app_versao_beta_fmt" formatted="false">Version {versao} (beta)</string>
+    <string name="app_versao_fmt" formatted="false">Version {versao}</string>
+    <string name="armazenamento_drive_ligado" formatted="false">Drive connected</string>
+    <string name="armazenamento_enviando_n" formatted="false">{n, plural, one {Uploading 1 file} other {Uploading # files}}</string>
+    <string name="armazenamento_modo_local" formatted="false">Local mode · saved on this device</string>
+    <string name="armazenamento_so_aparelho" formatted="false">On device only</string>
+    <string name="camera_aviso_tempo_real" formatted="false">Each photo is saved on capture · {no_drive} on Drive, {enviando} uploading</string>
+    <string name="camera_limite_atingido" formatted="false">Limit of {max} photos reached in this section.</string>
+    <string name="camera_tirar_sequencia" formatted="false">Take photos in sequence</string>
+    <string name="camera_titulo_obra" formatted="false">Site photos</string>
+    <string name="campo_cliente" formatted="false">Client</string>
+    <string name="campo_contato" formatted="false">On-site contact</string>
+    <string name="campo_data_visita" formatted="false">Visit date</string>
+    <string name="campo_dono_obra" formatted="false">Property owner</string>
+    <string name="campo_espessura" formatted="false">Thickness</string>
+    <string name="campo_fo" formatted="false">FO</string>
+    <string name="campo_frentes" formatted="false">Edges</string>
+    <string name="campo_instalacao" formatted="false">Installation</string>
+    <string name="campo_material" formatted="false">Material</string>
+    <string name="campo_morada" formatted="false">Address</string>
+    <string name="campo_nome" formatted="false">Job name</string>
+    <string name="campo_orc" formatted="false">Quote (ORC)</string>
+    <string name="campo_pormenores" formatted="false">Details</string>
+    <string name="campo_tecnico" formatted="false">Technician</string>
+    <string name="campo_telefone" formatted="false">Phone</string>
+    <string name="comum_adicionar" formatted="false">Add</string>
+    <string name="comum_atualizado_em" formatted="false">Updated at</string>
+    <string name="comum_baixar" formatted="false">Download</string>
+    <string name="comum_buscar" formatted="false">Search</string>
+    <string name="comum_cancelar" formatted="false">Cancel</string>
+    <string name="comum_carregando" formatted="false">Loading…</string>
+    <string name="comum_confirmar" formatted="false">Confirm</string>
+    <string name="comum_copiado" formatted="false">Copied</string>
+    <string name="comum_copiar" formatted="false">Copy</string>
+    <string name="comum_criado_em" formatted="false">Created at</string>
+    <string name="comum_dupla_confirmacao" formatted="false">Confirm again to prevent accidental data loss.</string>
+    <string name="comum_editar" formatted="false">Edit</string>
+    <string name="comum_excluir" formatted="false">Delete</string>
+    <string name="comum_fechar" formatted="false">Close</string>
+    <string name="comum_nao" formatted="false">No</string>
+    <string name="comum_restaurar" formatted="false">Restore</string>
+    <string name="comum_salvar" formatted="false">Save</string>
+    <string name="comum_sem_internet" formatted="false">Offline · everything stays saved on this device</string>
+    <string name="comum_sim" formatted="false">Yes</string>
+    <string name="comum_tentar_novamente" formatted="false">Try again</string>
+    <string name="comum_voltar" formatted="false">Back</string>
+    <string name="conferencia_acesso" formatted="false">Site access</string>
+    <string name="conferencia_centros" formatted="false">Centres &amp; outlets</string>
+    <string name="conferencia_equipamentos" formatted="false">Appliances</string>
+    <string name="conferencia_falta" formatted="false">Missing</string>
+    <string name="conferencia_na" formatted="false">N/A</string>
+    <string name="conferencia_regua" formatted="false">Ruler &amp; dimensions</string>
+    <string name="conferencia_rt_forra" formatted="false">Backboard &amp; return</string>
+    <string name="conferencia_sim" formatted="false">Yes</string>
+    <string name="conferencia_solicitar" formatted="false">Request from client</string>
+    <string name="conferencia_titulo" formatted="false">Pre-departure check</string>
+    <string name="config_adicionar_planilha" formatted="false">Add spreadsheet</string>
+    <string name="config_apagar_dados_locais" formatted="false">Delete all local data</string>
+    <string name="config_aparencia" formatted="false">Appearance</string>
+    <string name="config_atualizacao_info" formatted="false">Updates are verified against official releases with SHA-256 checksum verification and anti-downgrade protection.</string>
+    <string name="config_atualizacoes" formatted="false">Updates</string>
+    <string name="config_aviso_google_depois" formatted="false">Real OAuth sign-in will be tested with your Google Cloud credentials when ready; meanwhile, everything works 100% locally.</string>
+    <string name="config_backup_local" formatted="false">Portability &amp; local data (GDPR / LGPD)</string>
+    <string name="config_conectar_google" formatted="false">Connect Google account</string>
+    <string name="config_confirmar_apagar_locais" formatted="false">Delete all local data? Pending upload items are checked first so nothing is lost.</string>
+    <string name="config_conta_google_opcional" formatted="false">Google Account &amp; Drive (optional)</string>
+    <string name="config_drive_pasta_raiz" formatted="false">Drive root folder</string>
+    <string name="config_exportar_dados" formatted="false">Export local data (JSON)</string>
+    <string name="config_fonte" formatted="false">Font size</string>
+    <string name="config_fonte_grande" formatted="false">Large</string>
+    <string name="config_fonte_medio" formatted="false">Medium</string>
+    <string name="config_fonte_muito_grande" formatted="false">Extra large</string>
+    <string name="config_fonte_pequeno" formatted="false">Small</string>
+    <string name="config_idioma" formatted="false">Language</string>
+    <string name="config_importar_dados" formatted="false">Import local data (JSON)</string>
+    <string name="config_logo_direita" formatted="false">Right</string>
+    <string name="config_logo_esquerda" formatted="false">Left</string>
+    <string name="config_opcoes_app" formatted="false">App options</string>
+    <string name="config_planilha_placeholder" formatted="false">Google Sheets ID or URL</string>
+    <string name="config_planilhas_opcionais" formatted="false">Linked spreadsheets (optional, read-only)</string>
+    <string name="config_posicao_logo" formatted="false">Logo position</string>
+    <string name="config_privacidade" formatted="false">Privacy</string>
+    <string name="config_sem_planilhas" formatted="false">No spreadsheets linked.</string>
+    <string name="config_sobre" formatted="false">About</string>
+    <string name="config_tema" formatted="false">Theme</string>
+    <string name="config_tema_claro" formatted="false">Light</string>
+    <string name="config_tema_escuro" formatted="false">Dark</string>
+    <string name="config_tema_sistema" formatted="false">System</string>
+    <string name="config_titulo" formatted="false">Settings</string>
+    <string name="desenho_quadriculado" formatted="false">Grid background</string>
+    <string name="desenho_salvar" formatted="false">Save sketch</string>
+    <string name="desenho_sem_foto_fundo" formatted="false">Blank background</string>
+    <string name="desenho_titulo_campo" formatted="false">Sketch title</string>
+    <string name="equipamentos_adicionar" formatted="false">+ Add appliance</string>
+    <string name="equipamentos_adicionar_categoria" formatted="false">+ Add category</string>
+    <string name="equipamentos_confirmar_excluir_cat" formatted="false">Delete selected category from catalogue? Appliances already saved in this job are preserved.</string>
+    <string name="equipamentos_copiar_todos" formatted="false">Copy all</string>
+    <string name="equipamentos_editar_categoria" formatted="false">Edit category</string>
+    <string name="equipamentos_excluir_categoria" formatted="false">Delete category</string>
+    <string name="equipamentos_gerenciar_categorias" formatted="false">Manage categories</string>
+    <string name="equipamentos_grupo" formatted="false">Group</string>
+    <string name="equipamentos_instalacao" formatted="false">Installation</string>
+    <string name="equipamentos_mais_usadas" formatted="false">Most used</string>
+    <string name="equipamentos_marca" formatted="false">Brand</string>
+    <string name="equipamentos_medida_corte_cm" formatted="false">Cutout size (cm, use dot .)</string>
+    <string name="equipamentos_modelo" formatted="false">Model</string>
+    <string name="equipamentos_nova_categoria" formatted="false">New category</string>
+    <string name="equipamentos_observacao" formatted="false">Note</string>
+    <string name="equipamentos_origem_cliente" formatted="false">Client-owned</string>
+    <string name="equipamentos_origem_fornecido" formatted="false">Supplied</string>
+    <string name="equipamentos_referencia" formatted="false">Reference</string>
+    <string name="equipamentos_restaurar_padroes" formatted="false">Restore default categories</string>
+    <string name="equipamentos_rotulo" formatted="false">Label / Category</string>
+    <string name="equipamentos_titulo" formatted="false">Appliances &amp; fixtures</string>
+    <string name="equipamentos_vazio" formatted="false">No appliances recorded yet.</string>
+    <string name="erro_acesso_revogado" formatted="false">Drive access was revoked. Sign in with Google again.</string>
+    <string name="erro_drive_cheio" formatted="false">Your Google Drive is full. Free up space and tap Try again.</string>
+    <string name="erro_planilha_invalida" formatted="false">This spreadsheet does not match the expected format.</string>
+    <string name="fotos_anterior" formatted="false">Previous</string>
+    <string name="fotos_baixar_originais" formatted="false">Save original JPEGs</string>
+    <string name="fotos_baixar_zip" formatted="false">Download ZIP</string>
+    <string name="fotos_enviar_ou_arrastar" formatted="false">Drag photos, videos or PDFs here or click Upload files</string>
+    <string name="fotos_limpar_selecao" formatted="false">Clear selection</string>
+    <string name="fotos_mover_lixeira" formatted="false">Move selected to Bin</string>
+    <string name="fotos_original_jxl" formatted="false">Lossless JXL (original JPEG preserved)</string>
+    <string name="fotos_proxima" formatted="false">Next</string>
+    <string name="fotos_selecionadas_n" formatted="false">{n} selected</string>
+    <string name="fotos_selecionar_todas" formatted="false">Select all</string>
+    <string name="fotos_vazio" formatted="false">No photos recorded yet.</string>
+    <string name="lista_adicionar_retificacao" formatted="false">+ Add Measurement</string>
+    <string name="lista_agenda_hoje" formatted="false">Today\'s schedule</string>
+    <string name="lista_buscar_placeholder" formatted="false">Search job, FO, client or address</string>
+    <string name="lista_filtro_concluida" formatted="false">Completed</string>
+    <string name="lista_filtro_em_obra" formatted="false">On site</string>
+    <string name="lista_filtro_predio" formatted="false">Buildings</string>
+    <string name="lista_filtro_preparada" formatted="false">Prepared</string>
+    <string name="lista_filtro_todas" formatted="false">All</string>
+    <string name="lista_obras_atendidas" formatted="false">Recorded jobs</string>
+    <string name="lista_selecione_uma_obra" formatted="false">Select a job in the sidebar or create a new measurement.</string>
+    <string name="lista_tipo_obra" formatted="false">Single job</string>
+    <string name="lista_tipo_predio" formatted="false">Building (multiple apartments)</string>
+    <string name="lista_titulo" formatted="false">Jobs</string>
+    <string name="lista_vazio" formatted="false">No jobs yet. Tap + Add Measurement.</string>
+    <string name="lixeira_col_data" formatted="false">Moved at</string>
+    <string name="lixeira_col_item" formatted="false">Item</string>
+    <string name="lixeira_col_obra" formatted="false">Job</string>
+    <string name="lixeira_col_tipo" formatted="false">Type</string>
+    <string name="lixeira_confirmar_limpar" formatted="false">Type LIMPAR to confirm permanent deletion.</string>
+    <string name="lixeira_limpar" formatted="false">Empty bin</string>
+    <string name="lixeira_restaurar_selecionados" formatted="false">Restore selected</string>
+    <string name="lixeira_titulo" formatted="false">Bin</string>
+    <string name="lixeira_vazia" formatted="false">The Bin is empty.</string>
+    <string name="localizacao_abrir_mapa" formatted="false">Open in browser</string>
+    <string name="localizacao_ajustar_pino" formatted="false">Adjust pin</string>
+    <string name="localizacao_aviso_rua" formatted="false">Capture on the street, in front of the entrance, so the installation crew arrives via the right street.</string>
+    <string name="localizacao_aviso_sinal_errado" formatted="false">These coordinates look wrong (missing minus sign?)</string>
+    <string name="localizacao_capturar_agora" formatted="false">Capture location now</string>
+    <string name="localizacao_capturar_novamente" formatted="false">Capture again</string>
+    <string name="localizacao_colar_link" formatted="false">Paste link or coordinates</string>
+    <string name="localizacao_link_canonico" formatted="false">Canonical link</string>
+    <string name="localizacao_link_curto_pendente" formatted="false">Short link saved to resolve when online.</string>
+    <string name="localizacao_nenhuma" formatted="false">No coordinates recorded yet.</string>
+    <string name="localizacao_titulo" formatted="false">Site location</string>
+    <string name="notas_adicionar" formatted="false">+ Add note</string>
+    <string name="notas_confirmar_limpar_desenho" formatted="false">Confirm clearing sketch? The previous version stays in history.</string>
+    <string name="notas_copiar_todas" formatted="false">Copy all</string>
+    <string name="notas_limpar_desenho" formatted="false">Clear sketch</string>
+    <string name="notas_placeholder" formatted="false">Write job note…</string>
+    <string name="notas_ponteiro_acesso" formatted="false">Site access</string>
+    <string name="notas_tipo_alerta" formatted="false">Alert</string>
+    <string name="notas_tipo_desenho" formatted="false">Sketch</string>
+    <string name="notas_tipo_nota" formatted="false">Note</string>
+    <string name="notas_tipo_solicitar" formatted="false">Request from client</string>
+    <string name="notas_titulo" formatted="false">Notes</string>
+    <string name="notas_vazio" formatted="false">No notes recorded.</string>
+    <string name="predio_adicionar_apartamento" formatted="false">+ Add apartment</string>
+    <string name="predio_apartamento_placeholder" formatted="false">e.g. 2nd Left, Ground Right</string>
+    <string name="predio_modo_equipamentos" formatted="false">Appliances scope</string>
+    <string name="predio_no_predio" formatted="false">Whole building</string>
+    <string name="predio_por_apartamento" formatted="false">Per apartment</string>
+    <string name="privacidade_resumo" formatted="false">Obra no Bolso has no backend server and collects no personal data, telemetry or ads. Everything stays stored locally on this device. If you choose to connect your Google account, files are uploaded straight to your own Google Drive using the minimal drive.file scope. You can export or delete local data in Settings.</string>
+    <string name="retificacao_concluir" formatted="false">Complete measurement</string>
+    <string name="retificacao_enviar_arquivos_pc" formatted="false">Upload files</string>
+    <string name="retificacao_estado_concluida" formatted="false">Completed</string>
+    <string name="retificacao_estado_em_obra" formatted="false">On site</string>
+    <string name="retificacao_estado_preparada" formatted="false">Prepared on PC</string>
+    <string name="retificacao_exportar_pasta_pc" formatted="false">Export to job folder</string>
+    <string name="retificacao_historico" formatted="false">History (up to 3 versions)</string>
+    <string name="retificacao_mover_lixeira" formatted="false">Move job to Bin</string>
+    <string name="retificacao_nova" formatted="false">New measurement</string>
+    <string name="retificacao_puxar_planilha" formatted="false">Pull from spreadsheet</string>
+    <string name="retificacao_titulo" formatted="false">Measurement</string>
+    <string name="sobre_autoria" formatted="false">Developed by Giosepe Luiz dos Santos, in collaboration with Anthropic Claude Opus 4.6 / Gemini and creative tools.</string>
+    <string name="sobre_contato_email" formatted="false">Email</string>
+    <string name="sobre_contato_facebook" formatted="false">Facebook</string>
+    <string name="sobre_contato_github" formatted="false">GitHub</string>
+    <string name="sobre_contato_instagram" formatted="false">Instagram</string>
+    <string name="sobre_copiar_tecnicas" formatted="false">Copy technical information</string>
+    <string name="sobre_descricao" formatted="false">Records on-site countertop measurements (photos, access videos, appliances, notes, sketches and location) locally and, if you connect a Google account, syncs with your Google Drive.</string>
+    <string name="sobre_info_tecnicas" formatted="false">TECHNICAL INFORMATION</string>
+    <string name="sobre_privacidade" formatted="false">PRIVACY</string>
+    <string name="sobre_servico_drive_desc" formatted="false">Optional file sync to the user\'s own Google Drive (drive.file scope).</string>
+    <string name="sobre_servico_osm_desc" formatted="false">Geocoding and map display without tracking.</string>
+    <string name="sobre_servico_picker_desc" formatted="false">Explicit file selection authorised in Google Drive.</string>
+    <string name="sobre_servico_sheets_desc" formatted="false">Optional read-only lookup from user spreadsheets.</string>
+    <string name="sobre_servicos" formatted="false">SERVICES USED</string>
+    <string name="sobre_servicos_sempre" formatted="false">ALWAYS</string>
+    <string name="sobre_titulo" formatted="false">About</string>
+</resources>

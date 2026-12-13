@@ -1,0 +1,27 @@
+# Histórico de alterações (CHANGELOG)
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
+
+## [0.3.0] — 2026-12-12 (BETA)
+
+### Novo (Fase 3 · Conforto e entrega)
+- **Exportar para a pasta da obra no PC:** cria subpasta com nome normalizado, reconstrói todas as fotos JPEG XL para o `.jpg` original bit a bit e gera `RESUMO-OBRA.txt` com notas, equipamentos e link canônico.
+- **Instalador personalizado para Windows (`880×620`):** interface com paleta da marca, fonte `Space Grotesk`, dicas rotativas, escolha da pasta de destino, criação de atalhos e registro limpo de desinstalador no Windows.
+- **Verificador seguro de atualizações:** proteção anti-downgrade e conferência obrigatória de checksum SHA-256 antes de aceitar qualquer pacote.
+- **Acesso à obra completo (PC e Android):** fotos do acesso, vídeo comprimido (Media3 Transformer no Android / FFmpeg opcional no PC) com opção de silenciar áudio antes de enviar e nota registrada por ponteiro único nas Notas.
+
+## [0.2.0] — 2026-12-12 (BETA)
+
+### Novo (Fase 2 · Preparação, planilha, prédio e desenho)
+- **Agendar retificação no PC** com suporte a anexos de encomenda (PDFs e documentos), múltiplas planilhas Google Sheets opcionais somente leitura e filtro **Agenda de hoje**.
+- **Prédios e apartamentos:** ordenação natural de unidades, escolha de escopo de equipamentos (no prédio ou por apartamento) e conversão automática de vínculos antes de exclusão.
+- **Nota de desenho:** canvas no PC e no Android com fundo quadriculado alternável, desenho sobre foto da obra e dupla confirmação ao limpar mantendo histórico das 3 versões anteriores.
+- **Logotipo personalizado da empresa:** validação por *magic bytes*, higienização de SVG e posicionamento em qualquer um dos 4 cantos.
+- **Conferência antes de sair:** checklist de 6 pontos (`Régua e medidas`, `Centros e pontos`, `RT e forra`, `Equipamentos`, `Acesso à obra`, `Solicitar ao cliente`) com registro de data e hora.
+
+## [0.1.0] — 2026-12-12 (BETA)
+
+### Novo (Fase 1 · Núcleo, Desktop e Android MVP)
+- **Núcleo comum em Rust (`obra_core` + `core-ffi` UniFFI):** modelo completo com `criado_em`/`atualizado_em` obrigatórios, SQLite WAL com backup automático, operação 100% local sem exigir login Google, motor de upload retomável (`CONFIRMADO` antes de qualquer limpeza local) e JPEG XL sem perda (`libjxl` BSD-3-Clause).
+- **App Desktop (`Tauri 2 + React + TypeScript + Tailwind`):** estilo Fluent nativo, 3 temas (Sistema, Claro, Escuro), 4 tamanhos de fonte, 4 idiomas (`pt-BR`, `pt-PT`, `en-GB`, `es-ES`), upload de arquivos e arrastar-e-soltar, grade de fotos com visualizador e exportação ZIP, CRUD completo de categorias de equipamentos (inclusive categorias de fábrica), Lixeira com dupla confirmação (`LIMPAR`) e tela Sobre padrão.
+- **App Android (`Kotlin + Jetpack Compose + Material 3`):** alvos de toque mínimos de 48 dp, câmera contínua com CameraX e `fd.sync()`, localização com link canônico `https://coordenadas.arqueirover.de/?c=LAT,LNG` (6 casas) e alerta de coordenada suspeita (`38.693292,9.2983144`), Lixeira e Sobre no layout padrão.

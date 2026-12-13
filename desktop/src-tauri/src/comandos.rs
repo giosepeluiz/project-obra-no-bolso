@@ -1,0 +1,2531 @@
+//! Comandos IPC do aplicativo Desktop (`Tauri 2`), com toda regra de negócio delegada ao `obra_core`
+//! e separação em funções puras testáveis sem janela gráfica.
+
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
+use obra_core::banco::PacoteExportacaoLocal;
+use obra_core::envio::md5_hex;
+use obra_core::imagem::{
+    gerar_miniatura_512, jxl_para_jpeg_original, preparar_imagem_segura, sha256_hex,
+    ResultadoPreparoImagem,
+};
+use obra_core::modelo::{
+    agora_utc_iso, novo_id_v7, Anexo, Apartamento, CategoriaEquipamento, Conferencia,
+    ConfigSincronizada, ContextoFoto, CoordenadaPrevista, DesenhoMeta, Equipamento,
+    EquipamentoSnapshot, Foto, IndiceLixeira, ItemLixeira, LogotipoConfig,
+    ModoEquipamentosPredio, MotivoHistorico, Nota, Obra, OrigemEquipamento, OrigemNota,
+    OrigemPlanilhaObra, PlanilhaVinculada, TipoNota, TipoObra, VideoAcesso, VinculoEquipamento,
+};
+use obra_core::planilha::{LinhaObraPlanilha, TipoNotaPlanilha};
+use obra_core::regras::coordenadas::{
+    extrair_coordenadas, gerar_link_canonico, validar_coordenadas, ParCoordenadas,
+    ResultadoExtracao,
+};
+use obra_core::regras::obra::{
+    adicionar_categoria, adicionar_nota_acesso_como_ponteiro, atualizar_equipamento_com_historico,
+    categorias_iniciais, concluir_retificacao, criar_obra, desvincular_equipamento,
+    editar_categoria, editar_nota_com_historico, excluir_categoria, limpar_lixeira_definitivo,
+    mover_foto_para_lixeira, normalizar_medida_cm, ordenar_apartamentos, registrar_edicao_obra,
+    restaurar_foto_da_lixeira, validar_adicao_foto,
+};
+use obra_core::regras::pasta::normalizar_nome_pasta;
+use obra_core::regras::seguranca::{
+    validar_e_higienizar_logotipo, validar_url_externa_segura, TipoLogotipo,
+};
+use obra_core::{APP_BETA, VERSAO_APP};
+use serde::{Deserialize, Serialize};
+use tauri::State;
+use zip::write::SimpleFileOptions;
+use zip::CompressionMethod;
+
+use crate::atualizacao::{validar_atualizacao_segura, ResultadoValidacaoAtualizacao};
+use crate::estado::{ErroDesktop, EstadoApp};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BootstrapApp {
+    pub versao: String,
+    pub beta: bool,
+    pub sistema_operacional: String,
+    pub arquitetura: String,
+    pub eh_portatil: bool,
+    pub dir_dados: String,
+    pub conta_google_conectada: Option<String>,
+    pub config: ConfigSincronizada,
+    pub obras: Vec<Obra>,
+    pub total_lixeira: usize,
+    pub uso_categorias: BTreeMap<String, u64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NovaObraInput {
+    pub nome: String,
+    pub eh_predio: bool,
+    #[serde(default)]
+    pub fo: String,
+    #[serde(default)]
+    pub orc: String,
+    #[serde(default)]
+    pub cliente: String,
+    #[serde(default)]
+    pub dono_da_obra: String,
+    #[serde(default)]
+    pub telefone: String,
+    #[serde(default)]
+    pub contato: String,
+    #[serde(default)]
+    pub material: String,
+    #[serde(default)]
+    pub espessura: String,
+    #[serde(default)]
+    pub frentes: String,
+    #[serde(default)]
+    pub instalacao: String,
+    #[serde(default)]
+    pub pormenores: String,
+    #[serde(default)]
+    pub data_visita: String,
+    #[serde(default)]
+    pub tecnico: String,
+    #[serde(default)]
+    pub morada: String,
+    #[serde(default)]
+    pub coordenada_ou_link: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RespostaObra {
+    pub obra: Obra,
+    pub aviso_coordenada: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AtualizacaoObraInput {
+    pub obra_id: String,
+    pub nome: Option<String>,
+    pub fo: Option<String>,
+    pub orc: Option<String>,
+    pub cliente: Option<String>,
+    pub dono_da_obra: Option<String>,
+    pub telefone: Option<String>,
+    pub contato: Option<String>,
+    pub material: Option<String>,
+    pub espessura: Option<String>,
+    pub frentes: Option<String>,
+    pub instalacao: Option<String>,
+    pub pormenores: Option<String>,
+    pub data_visita: Option<String>,
+    pub tecnico: Option<String>,
+    pub morada: Option<String>,
+    pub coordenada_ou_link: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EquipamentoInput {
+    pub obra_id: String,
+    pub equipamento_id: Option<String>,
+    pub categoria: String,
+    pub rotulo: String,
+    pub marca: String,
+    pub modelo: String,
+    pub referencia: String,
+    pub instalacao: String,
+    pub origem_fornecido: bool,
+    pub medida_corte: String,
+    pub observacao: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RespostaUploadArquivos {
+    pub obra: Obra,
+    pub avisos: Vec<String>,
+    pub arquivos_adicionados: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RespostaCoordenada {
+    pub valida: bool,
+    pub encontrada: bool,
+    pub lat: Option<f64>,
+    pub lng: Option<f64>,
+    pub link_canonico: Option<String>,
+    pub link_curto_pendente: Option<String>,
+    pub aviso: Option<String>,
+}
+
+fn err_str(e: ErroDesktop) -> String {
+    e.to_string()
+}
+
+pub fn obter_bootstrap_impl(estado: &EstadoApp) -> Result<BootstrapApp, ErroDesktop> {
+    let config = estado.garantir_config()?;
+    let indice = estado.reconstruir_indice_local()?;
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let obras = banco
+        .listar_obras()
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    let ativas: Vec<Obra> = obras
+        .into_iter()
+        .filter(|o| o.excluido_em.is_none())
+        .collect();
+    let lixeira = banco
+        .ler_lixeira()
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+
+    let conta_google: Option<String> = banco
+        .conexao()
+        .query_row(
+            "SELECT conta_google_email FROM sincronia_estado WHERE id = 1",
+            [],
+            |r| r.get(0),
+        )
+        .ok()
+        .flatten();
+
+    Ok(BootstrapApp {
+        versao: VERSAO_APP.to_string(),
+        beta: APP_BETA,
+        sistema_operacional: std::env::consts::OS.to_string(),
+        arquitetura: std::env::consts::ARCH.to_string(),
+        eh_portatil: estado.eh_portatil,
+        dir_dados: estado.dir_dados.to_string_lossy().to_string(),
+        conta_google_conectada: conta_google,
+        config,
+        obras: ativas,
+        total_lixeira: lixeira.itens.len(),
+        uso_categorias: indice.uso_categorias,
+    })
+}
+
+fn aplicar_coordenada_se_informada(
+    banco: &obra_core::banco::BancoLocal,
+    obra: &mut Obra,
+    entrada: &str,
+    agora: &str,
+) -> Option<String> {
+    let limpo = entrada.trim();
+    if limpo.is_empty() {
+        return None;
+    }
+    let resp = interpretar_coordenadas_com_banco(banco, &obra.id, limpo);
+    if let (Some(lat), Some(lng), Some(link)) = (resp.lat, resp.lng, resp.link_canonico) {
+        let criado_em = obra
+            .localizacao
+            .prevista
+            .as_ref()
+            .map(|p| p.criado_em.clone())
+            .unwrap_or_else(|| agora.to_string());
+        obra.localizacao.prevista = Some(CoordenadaPrevista {
+            lat,
+            lon: lng,
+            fonte: "entrada_manual_pc".into(),
+            link,
+            criado_em,
+            atualizado_em: agora.to_string(),
+        });
+        obra.localizacao.link_pendente_resolucao = None;
+    } else if let Some(pendente) = resp.link_curto_pendente {
+        obra.localizacao.link_pendente_resolucao = Some(pendente);
+    }
+    resp.aviso
+}
+
+fn coletar_outras_coordenadas(
+    banco: &obra_core::banco::BancoLocal,
+    ignorar_obra_id: &str,
+) -> Vec<ParCoordenadas> {
+    let Ok(obras) = banco.listar_obras() else {
+        return Vec::new();
+    };
+    obras
+        .into_iter()
+        .filter(|o| o.id != ignorar_obra_id && o.excluido_em.is_none())
+        .filter_map(|o| {
+            o.localizacao
+                .capturada
+                .map(|c| ParCoordenadas {
+                    lat: c.lat,
+                    lng: c.lon,
+                })
+                .or_else(|| {
+                    o.localizacao.prevista.map(|p| ParCoordenadas {
+                        lat: p.lat,
+                        lng: p.lon,
+                    })
+                })
+        })
+        .collect()
+}
+
+pub fn interpretar_coordenadas_com_banco(
+    banco: &obra_core::banco::BancoLocal,
+    ignorar_obra_id: &str,
+    entrada: &str,
+) -> RespostaCoordenada {
+    match extrair_coordenadas(entrada) {
+        Ok(ResultadoExtracao::Coordenadas { par, .. }) => {
+            let outras = coletar_outras_coordenadas(banco, ignorar_obra_id);
+            let val = validar_coordenadas(par.lat, par.lng, &outras);
+            RespostaCoordenada {
+                valida: val.valida,
+                encontrada: true,
+                lat: Some(par.lat),
+                lng: Some(par.lng),
+                link_canonico: Some(gerar_link_canonico(par.lat, par.lng)),
+                link_curto_pendente: None,
+                aviso: val.aviso,
+            }
+        }
+        Ok(ResultadoExtracao::LinkCurtoPendente { url_curta }) => RespostaCoordenada {
+            valida: true,
+            encontrada: false,
+            lat: None,
+            lng: None,
+            link_canonico: None,
+            link_curto_pendente: Some(url_curta),
+            aviso: Some("Link curto guardado para resolver quando houver conexão.".into()),
+        },
+        Err(e) => RespostaCoordenada {
+            valida: false,
+            encontrada: false,
+            lat: None,
+            lng: None,
+            link_canonico: None,
+            link_curto_pendente: None,
+            aviso: Some(e.to_string()),
+        },
+    }
+}
+
+pub fn criar_obra_impl(
+    estado: &EstadoApp,
+    input: NovaObraInput,
+) -> Result<RespostaObra, ErroDesktop> {
+    let nome = input.nome.trim();
+    if nome.is_empty() {
+        return Err(ErroDesktop::Validacao("O nome da obra é obrigatório.".into()));
+    }
+    let agora = agora_utc_iso();
+    let tipo = if input.eh_predio {
+        TipoObra::Predio
+    } else {
+        TipoObra::Obra
+    };
+    let mut obra = criar_obra(nome, tipo, "pc", &estado.aparelho_id, &agora);
+
+    let campos = [
+        (&mut obra.dados.fo, input.fo),
+        (&mut obra.dados.orc, input.orc),
+        (&mut obra.dados.cliente, input.cliente),
+        (&mut obra.dados.dono_da_obra, input.dono_da_obra),
+        (&mut obra.dados.telefone, input.telefone),
+        (&mut obra.dados.contato, input.contato),
+        (&mut obra.dados.material, input.material),
+        (&mut obra.dados.espessura, input.espessura),
+        (&mut obra.dados.frentes, input.frentes),
+        (&mut obra.dados.instalacao, input.instalacao),
+        (&mut obra.dados.pormenores, input.pormenores),
+        (&mut obra.dados.data_visita, input.data_visita),
+        (&mut obra.dados.tecnico, input.tecnico),
+        (&mut obra.dados.morada, input.morada),
+    ];
+    for (destino, val) in campos {
+        let limpo = val.trim().to_string();
+        if !limpo.is_empty() {
+            destino.valor = limpo;
+        }
+    }
+
+    let coord_src = if !input.coordenada_ou_link.trim().is_empty() {
+        input.coordenada_ou_link.clone()
+    } else {
+        obra.dados.morada.valor.clone()
+    };
+
+    let aviso_coordenada = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let aviso = if !coord_src.trim().is_empty()
+            && (!input.coordenada_ou_link.trim().is_empty()
+                || coord_src.contains("coordenadas.arqueirover.de")
+                || coord_src.contains("maps."))
+        {
+            aplicar_coordenada_se_informada(&banco, &mut obra, &coord_src, &agora)
+        } else {
+            None
+        };
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        aviso
+    };
+
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(RespostaObra {
+        obra,
+        aviso_coordenada,
+    })
+}
+
+pub fn atualizar_dados_obra_impl(
+    estado: &EstadoApp,
+    input: AtualizacaoObraInput,
+) -> Result<RespostaObra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let mut aviso_coordenada = None;
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(&input.obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+
+        macro_rules! atualizar_se_mudou {
+            ($campo:expr, $novo:expr) => {
+                if let Some(val) = $novo {
+                    let limpo = val.trim().to_string();
+                    if $campo.valor != limpo {
+                        $campo.atualizar(
+                            limpo,
+                            &estado.aparelho_id,
+                            &agora,
+                            MotivoHistorico::Edicao,
+                        );
+                    }
+                }
+            };
+        }
+
+        atualizar_se_mudou!(obra.dados.nome, input.nome);
+        atualizar_se_mudou!(obra.dados.fo, input.fo);
+        atualizar_se_mudou!(obra.dados.orc, input.orc);
+        atualizar_se_mudou!(obra.dados.cliente, input.cliente);
+        atualizar_se_mudou!(obra.dados.dono_da_obra, input.dono_da_obra);
+        atualizar_se_mudou!(obra.dados.telefone, input.telefone);
+        atualizar_se_mudou!(obra.dados.contato, input.contato);
+        atualizar_se_mudou!(obra.dados.material, input.material);
+        atualizar_se_mudou!(obra.dados.espessura, input.espessura);
+        atualizar_se_mudou!(obra.dados.frentes, input.frentes);
+        atualizar_se_mudou!(obra.dados.instalacao, input.instalacao);
+        atualizar_se_mudou!(obra.dados.pormenores, input.pormenores);
+        atualizar_se_mudou!(obra.dados.data_visita, input.data_visita);
+        atualizar_se_mudou!(obra.dados.tecnico, input.tecnico);
+        atualizar_se_mudou!(obra.dados.morada, input.morada);
+
+        if let Some(coord) = input.coordenada_ou_link {
+            aviso_coordenada = aplicar_coordenada_se_informada(&banco, &mut obra, &coord, &agora);
+        }
+
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(RespostaObra {
+        obra,
+        aviso_coordenada,
+    })
+}
+
+pub fn concluir_obra_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    pendencias: Vec<String>,
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        concluir_retificacao(&mut obra, pendencias, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+pub fn adicionar_nota_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    tipo: TipoNota,
+    texto: String,
+    como_acesso: bool,
+) -> Result<Obra, ErroDesktop> {
+    let limpo = texto.trim().to_string();
+    if limpo.is_empty() {
+        return Err(ErroDesktop::Validacao("O texto da nota não pode ficar vazio.".into()));
+    }
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+
+        if como_acesso {
+            adicionar_nota_acesso_como_ponteiro(
+                &mut obra,
+                tipo,
+                limpo,
+                &estado.aparelho_id,
+                &agora,
+            );
+        } else {
+            obra.notas.push(Nota {
+                id: novo_id_v7(),
+                tipo,
+                origem: OrigemNota::Obra,
+                texto: limpo,
+                desenho: None,
+                criada_em: agora.clone(),
+                atualizado_em: agora.clone(),
+                atualizado_por: estado.aparelho_id.clone(),
+                versao: 1,
+                historico: Vec::new(),
+                excluido_em: None,
+            });
+            registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        }
+
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+pub fn editar_nota_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    nota_id: &str,
+    novo_texto: String,
+) -> Result<Obra, ErroDesktop> {
+    let limpo = novo_texto.trim().to_string();
+    if limpo.is_empty() {
+        return Err(ErroDesktop::Validacao("O texto da nota não pode ficar vazio.".into()));
+    }
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let nota = obra
+            .notas
+            .iter_mut()
+            .find(|n| n.id == nota_id && n.excluido_em.is_none())
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Nota não encontrada.".into()))?;
+        editar_nota_com_historico(
+            nota,
+            limpo,
+            &estado.aparelho_id,
+            &agora,
+            MotivoHistorico::Edicao,
+        );
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    Ok(obra)
+}
+
+pub fn excluir_nota_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    nota_id: &str,
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let nota = obra
+            .notas
+            .iter_mut()
+            .find(|n| n.id == nota_id && n.excluido_em.is_none())
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Nota não encontrada.".into()))?;
+        nota.excluido_em = Some(agora.clone());
+        nota.atualizado_em = agora.clone();
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+pub fn salvar_equipamento_impl(
+    estado: &EstadoApp,
+    input: EquipamentoInput,
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let origem = if input.origem_fornecido {
+        OrigemEquipamento::Fornecido
+    } else {
+        OrigemEquipamento::Cliente
+    };
+    let medida_norm = normalizar_medida_cm(&input.medida_corte);
+
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(&input.obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+
+        if let Some(eq_id) = input.equipamento_id.filter(|s| !s.is_empty()) {
+            let eq = obra
+                .equipamentos
+                .iter_mut()
+                .find(|e| e.id == eq_id && e.excluido_em.is_none())
+                .ok_or_else(|| ErroDesktop::NaoEncontrado("Equipamento não encontrado.".into()))?;
+            atualizar_equipamento_com_historico(
+                eq,
+                EquipamentoSnapshot {
+                    categoria: input.categoria,
+                    rotulo: input.rotulo,
+                    marca: input.marca,
+                    modelo: input.modelo,
+                    referencia: input.referencia,
+                    instalacao: input.instalacao,
+                    origem,
+                    medida_corte: medida_norm,
+                    observacao: input.observacao,
+                },
+                &estado.aparelho_id,
+                &agora,
+                MotivoHistorico::Edicao,
+            );
+        } else {
+            obra.equipamentos.push(Equipamento {
+                id: novo_id_v7(),
+                categoria: input.categoria,
+                rotulo: input.rotulo,
+                marca: input.marca,
+                modelo: input.modelo,
+                referencia: input.referencia,
+                instalacao: input.instalacao,
+                origem,
+                medida_corte: medida_norm,
+                observacao: input.observacao,
+                fotos: Vec::new(),
+                vinculo_de: None,
+                criado_em: agora.clone(),
+                atualizado_em: agora.clone(),
+                atualizado_por: estado.aparelho_id.clone(),
+                versao: 1,
+                historico: Vec::new(),
+                excluido_em: None,
+            });
+        }
+
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+pub fn excluir_equipamento_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    equipamento_id: &str,
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let eq = obra
+            .equipamentos
+            .iter_mut()
+            .find(|e| e.id == equipamento_id && e.excluido_em.is_none())
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Equipamento não encontrado.".into()))?;
+        eq.excluido_em = Some(agora.clone());
+        eq.atualizado_em = agora.clone();
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+pub fn adicionar_categoria_impl(
+    estado: &EstadoApp,
+    rotulo: &str,
+    grupo: &str,
+) -> Result<Vec<CategoriaEquipamento>, ErroDesktop> {
+    if rotulo.trim().is_empty() {
+        return Err(ErroDesktop::Validacao("O nome da categoria é obrigatório.".into()));
+    }
+    let mut cfg = estado.garantir_config()?;
+    let agora = agora_utc_iso();
+    let _ = adicionar_categoria(
+        &mut cfg.categorias_equipamento.valor,
+        rotulo,
+        if grupo.trim().is_empty() { "Outros" } else { grupo },
+        &estado.aparelho_id,
+        &agora,
+    );
+    cfg.categorias_equipamento.atualizado_em = agora.clone();
+    cfg.categorias_equipamento.atualizado_por = estado.aparelho_id.clone();
+    cfg.categorias_equipamento.versao += 1;
+
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    banco
+        .salvar_config(&cfg, &agora)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    Ok(cfg.categorias_equipamento.valor)
+}
+
+pub fn editar_categoria_impl(
+    estado: &EstadoApp,
+    id: &str,
+    novo_rotulo: &str,
+    novo_grupo: &str,
+) -> Result<Vec<CategoriaEquipamento>, ErroDesktop> {
+    if novo_rotulo.trim().is_empty() {
+        return Err(ErroDesktop::Validacao("O nome da categoria é obrigatório.".into()));
+    }
+    let mut cfg = estado.garantir_config()?;
+    let agora = agora_utc_iso();
+    editar_categoria(
+        &mut cfg.categorias_equipamento.valor,
+        id,
+        novo_rotulo,
+        if novo_grupo.trim().is_empty() { "Outros" } else { novo_grupo },
+        &estado.aparelho_id,
+        &agora,
+    )
+    .map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+    cfg.categorias_equipamento.atualizado_em = agora.clone();
+    cfg.categorias_equipamento.atualizado_por = estado.aparelho_id.clone();
+    cfg.categorias_equipamento.versao += 1;
+
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    banco
+        .salvar_config(&cfg, &agora)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    Ok(cfg.categorias_equipamento.valor)
+}
+
+pub fn excluir_categoria_impl(
+    estado: &EstadoApp,
+    id: &str,
+) -> Result<Vec<CategoriaEquipamento>, ErroDesktop> {
+    let mut cfg = estado.garantir_config()?;
+    let agora = agora_utc_iso();
+    excluir_categoria(
+        &mut cfg.categorias_equipamento.valor,
+        id,
+        &estado.aparelho_id,
+        &agora,
+    )
+    .map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+    cfg.categorias_equipamento.atualizado_em = agora.clone();
+    cfg.categorias_equipamento.atualizado_por = estado.aparelho_id.clone();
+    cfg.categorias_equipamento.versao += 1;
+
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    banco
+        .salvar_config(&cfg, &agora)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    Ok(cfg.categorias_equipamento.valor)
+}
+
+pub fn restaurar_categorias_padrao_impl(
+    estado: &EstadoApp,
+) -> Result<Vec<CategoriaEquipamento>, ErroDesktop> {
+    let mut cfg = estado.garantir_config()?;
+    let agora = agora_utc_iso();
+    let iniciais = categorias_iniciais(&estado.aparelho_id, &agora);
+
+    for padrao in iniciais {
+        if let Some(ex) = cfg
+            .categorias_equipamento
+            .valor
+            .iter_mut()
+            .find(|c| c.id == padrao.id)
+        {
+            ex.excluido_em = None;
+            ex.atualizado_em = agora.clone();
+            ex.atualizado_por = estado.aparelho_id.clone();
+            ex.versao += 1;
+        } else {
+            cfg.categorias_equipamento.valor.push(padrao);
+        }
+    }
+    cfg.categorias_equipamento.atualizado_em = agora.clone();
+    cfg.categorias_equipamento.atualizado_por = estado.aparelho_id.clone();
+    cfg.categorias_equipamento.versao += 1;
+
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    banco
+        .salvar_config(&cfg, &agora)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    Ok(cfg.categorias_equipamento.valor)
+}
+
+pub fn enviar_arquivos_obra_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    contexto: ContextoFoto,
+    caminhos: Vec<String>,
+    mutar_audio_video: bool,
+) -> Result<RespostaUploadArquivos, ErroDesktop> {
+    let dir_obra = estado.dir_midia.join(obra_id);
+    let dir_thumbs = dir_obra.join("thumbs");
+    let dir_anexos = dir_obra.join("anexos");
+    std::fs::create_dir_all(&dir_thumbs).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    std::fs::create_dir_all(&dir_anexos).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+
+    let mut avisos = Vec::new();
+    let mut adicionados = 0usize;
+
+    let obra_atualizada = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+
+        for caminho_str in caminhos {
+            let src = Path::new(&caminho_str);
+            if !src.is_file() {
+                avisos.push(format!("Arquivo não encontrado: {caminho_str}"));
+                continue;
+            }
+            let ext = src
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let agora = agora_utc_iso();
+
+            if matches!(ext.as_str(), "jpg" | "jpeg" | "png") {
+                let ativas_ctx = obra
+                    .fotos
+                    .iter()
+                    .filter(|f| f.excluido_em.is_none() && f.contexto == contexto)
+                    .count();
+                if let Err(e) = validar_adicao_foto(ativas_ctx, contexto) {
+                    avisos.push(e.to_string());
+                    continue;
+                }
+
+                let bytes =
+                    std::fs::read(src).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                let id = novo_id_v7();
+
+                if ext == "png" {
+                    let nome_arq = format!("foto_{id}.png");
+                    let dst = dir_obra.join(&nome_arq);
+                    std::fs::write(&dst, &bytes).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                    if let Ok((thumb, _, _)) = gerar_miniatura_512(&bytes) {
+                        let _ = std::fs::write(dir_thumbs.join(format!("{id}.jpg")), &thumb);
+                    }
+                    obra.fotos.push(Foto {
+                        id,
+                        contexto,
+                        arquivo: nome_arq,
+                        file_id: None,
+                        sha256: sha256_hex(&bytes),
+                        md5: md5_hex(&bytes),
+                        bytes: bytes.len() as u64,
+                        formato: "png".into(),
+                        jpeg_original_bytes: None,
+                        capturada_em: agora.clone(),
+                        atualizado_em: agora.clone(),
+                        aparelho: estado.aparelho_id.clone(),
+                        estado_envio: "SO_NO_APARELHO".into(),
+                        excluido_em: None,
+                    });
+                } else {
+                    if let Ok((thumb, _, _)) = gerar_miniatura_512(&bytes) {
+                        let _ = std::fs::write(dir_thumbs.join(format!("{id}.jpg")), &thumb);
+                    }
+                    match preparar_imagem_segura(&bytes) {
+                        ResultadoPreparoImagem::JpegXlVerificado {
+                            jxl_bytes,
+                            sha256_jxl,
+                            bytes_original,
+                            bytes_jxl,
+                            ..
+                        } => {
+                            let nome_arq = format!("foto_{id}.jxl");
+                            std::fs::write(dir_obra.join(&nome_arq), &jxl_bytes)
+                                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                            obra.fotos.push(Foto {
+                                id,
+                                contexto,
+                                arquivo: nome_arq,
+                                file_id: None,
+                                sha256: sha256_jxl,
+                                md5: md5_hex(&jxl_bytes),
+                                bytes: bytes_jxl as u64,
+                                formato: "jxl".into(),
+                                jpeg_original_bytes: Some(bytes_original as u64),
+                                capturada_em: agora.clone(),
+                                atualizado_em: agora.clone(),
+                                aparelho: estado.aparelho_id.clone(),
+                                estado_envio: "SO_NO_APARELHO".into(),
+                                excluido_em: None,
+                            });
+                        }
+                        ResultadoPreparoImagem::FallbackJpegOriginal {
+                            jpeg_bytes,
+                            sha256_jpeg,
+                            motivo_fallback,
+                            ..
+                        } => {
+                            avisos.push(format!("Fallback JPEG usado: {motivo_fallback}"));
+                            let nome_arq = format!("foto_{id}.jpg");
+                            std::fs::write(dir_obra.join(&nome_arq), &jpeg_bytes)
+                                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                            obra.fotos.push(Foto {
+                                id,
+                                contexto,
+                                arquivo: nome_arq,
+                                file_id: None,
+                                sha256: sha256_jpeg,
+                                md5: md5_hex(&jpeg_bytes),
+                                bytes: jpeg_bytes.len() as u64,
+                                formato: "jpg".into(),
+                                jpeg_original_bytes: Some(jpeg_bytes.len() as u64),
+                                capturada_em: agora.clone(),
+                                atualizado_em: agora.clone(),
+                                aparelho: estado.aparelho_id.clone(),
+                                estado_envio: "SO_NO_APARELHO".into(),
+                                excluido_em: None,
+                            });
+                        }
+                    }
+                }
+                adicionados += 1;
+            } else if matches!(ext.as_str(), "mp4" | "mov" | "mkv" | "webm") {
+                let id = novo_id_v7();
+                let nome_arq = format!("acesso_{id}.mp4");
+                let dst = dir_obra.join(&nome_arq);
+                let (comprimido, msg) = comprimir_video_se_possivel(src, &dst, mutar_audio_video)?;
+                if let Some(av) = msg {
+                    avisos.push(av);
+                }
+                let final_bytes =
+                    std::fs::read(&dst).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                obra.videos_acesso.push(VideoAcesso {
+                    id,
+                    arquivo: nome_arq,
+                    file_id: None,
+                    sha256: sha256_hex(&final_bytes),
+                    md5: md5_hex(&final_bytes),
+                    bytes: final_bytes.len() as u64,
+                    duracao_ms: 0,
+                    comprimido,
+                    audio_mutado: mutar_audio_video,
+                    criado_em: agora.clone(),
+                    atualizado_em: agora.clone(),
+                    aparelho: estado.aparelho_id.clone(),
+                    estado_envio: "SO_NO_APARELHO".into(),
+                    excluido_em: None,
+                });
+                adicionados += 1;
+            } else {
+                let id = novo_id_v7();
+                let nome_orig = src
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("anexo.bin")
+                    .to_string();
+                let nome_seguro = nome_orig.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+                let nome_arq = format!("{id}_{nome_seguro}");
+                let dst = dir_anexos.join(&nome_arq);
+                let bytes =
+                    std::fs::read(src).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                std::fs::write(&dst, &bytes).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                obra.anexos.push(Anexo {
+                    id,
+                    arquivo: nome_arq,
+                    nome_original: nome_orig,
+                    file_id: None,
+                    sha256: sha256_hex(&bytes),
+                    bytes: bytes.len() as u64,
+                    criado_em: agora.clone(),
+                    atualizado_em: agora.clone(),
+                    excluido_em: None,
+                });
+                adicionados += 1;
+            }
+        }
+
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora_utc_iso());
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(RespostaUploadArquivos {
+        obra: obra_atualizada,
+        avisos,
+        arquivos_adicionados: adicionados,
+    })
+}
+
+fn comprimir_video_se_possivel(
+    src: &Path,
+    dst: &Path,
+    mutar_audio: bool,
+) -> Result<(bool, Option<String>), ErroDesktop> {
+    let mut cmd = std::process::Command::new("ffmpeg");
+    cmd.arg("-y").arg("-i").arg(src);
+    cmd.args(["-c:v", "libx264", "-preset", "fast", "-crf", "28"]);
+    cmd.args(["-vf", "scale='min(1280,iw)':-2"]);
+    if mutar_audio {
+        cmd.arg("-an");
+    } else {
+        cmd.args(["-c:a", "aac", "-b:a", "96k"]);
+    }
+    cmd.arg(dst);
+
+    match cmd.output() {
+        Ok(out) if out.status.success() && dst.exists() => Ok((true, None)),
+        _ => {
+            std::fs::copy(src, dst).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            let aviso = if mutar_audio {
+                "FFmpeg não encontrado neste PC; vídeo anexado sem compressão nem remoção de áudio."
+            } else {
+                "FFmpeg não encontrado neste PC; vídeo anexado em cópia original."
+            };
+            Ok((false, Some(aviso.into())))
+        }
+    }
+}
+
+pub fn ler_foto_data_url_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    foto_id: &str,
+    miniatura: bool,
+) -> Result<String, ErroDesktop> {
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let obra = banco
+        .ler_obra(obra_id)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+    let foto = obra
+        .fotos
+        .iter()
+        .find(|f| f.id == foto_id)
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Foto não encontrada.".into()))?;
+
+    let dir_obra = estado.dir_midia.join(obra_id);
+    if miniatura {
+        let thumb = dir_obra.join("thumbs").join(format!("{foto_id}.jpg"));
+        if thumb.exists() {
+            let bytes = std::fs::read(&thumb).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            return Ok(format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)));
+        }
+    }
+
+    let orig = dir_obra.join(&foto.arquivo);
+    let dados = std::fs::read(&orig).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    if foto.formato == "png" {
+        return Ok(format!("data:image/png;base64,{}", BASE64.encode(dados)));
+    }
+    let jpeg = if foto.formato == "jxl" {
+        jxl_para_jpeg_original(&dados).map_err(|e| ErroDesktop::Midia(e.to_string()))?
+    } else {
+        dados
+    };
+    Ok(format!("data:image/jpeg;base64,{}", BASE64.encode(jpeg)))
+}
+
+pub fn exportar_fotos_selecionadas_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    foto_ids: &[String],
+    destino: &Path,
+    em_zip: bool,
+) -> Result<usize, ErroDesktop> {
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?
+    };
+
+    let selecionadas: Vec<&Foto> = obra
+        .fotos
+        .iter()
+        .filter(|f| f.excluido_em.is_none() && (foto_ids.is_empty() || foto_ids.contains(&f.id)))
+        .collect();
+    if selecionadas.is_empty() {
+        return Err(ErroDesktop::Validacao("Nenhuma foto selecionada para exportar.".into()));
+    }
+
+    let dir_obra = estado.dir_midia.join(obra_id);
+    let mut exportadas = 0usize;
+
+    if em_zip {
+        if let Some(pai) = destino.parent() {
+            std::fs::create_dir_all(pai).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        }
+        let arq = File::create(destino).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        let mut zip = zip::ZipWriter::new(arq);
+        let opcoes = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+
+        for foto in selecionadas {
+            let dados = std::fs::read(dir_obra.join(&foto.arquivo))
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados)?;
+            zip.start_file(&nome_saida, opcoes)
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            zip.write_all(&bytes_saida)
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            exportadas += 1;
+        }
+        zip.finish().map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    } else {
+        std::fs::create_dir_all(destino).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        for foto in selecionadas {
+            let dados = std::fs::read(dir_obra.join(&foto.arquivo))
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados)?;
+            std::fs::write(destino.join(&nome_saida), &bytes_saida)
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            exportadas += 1;
+        }
+    }
+
+    Ok(exportadas)
+}
+
+fn reconstruir_saida_foto(foto: &Foto, dados: Vec<u8>) -> Result<(String, Vec<u8>), ErroDesktop> {
+    if foto.formato == "jxl" {
+        let jpeg = jxl_para_jpeg_original(&dados).map_err(|e| ErroDesktop::Midia(e.to_string()))?;
+        let nome = foto
+            .arquivo
+            .strip_suffix(".jxl")
+            .map(|b| format!("{b}.jpg"))
+            .unwrap_or_else(|| format!("{}.jpg", foto.id));
+        Ok((nome, jpeg))
+    } else {
+        Ok((foto.arquivo.clone(), dados))
+    }
+}
+
+pub fn listar_lixeira_impl(estado: &EstadoApp) -> Result<IndiceLixeira, ErroDesktop> {
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    banco
+        .ler_lixeira()
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))
+}
+
+pub fn mover_foto_lixeira_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    foto_id: &str,
+) -> Result<(Obra, IndiceLixeira), ErroDesktop> {
+    let agora = agora_utc_iso();
+    let res = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let mut lixeira = banco
+            .ler_lixeira()
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        mover_foto_para_lixeira(&mut obra, &mut lixeira, foto_id, &estado.aparelho_id, &agora)
+            .map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        banco
+            .salvar_lixeira(&lixeira)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        (obra, lixeira)
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(res)
+}
+
+pub fn mover_obra_lixeira_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+) -> Result<IndiceLixeira, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let lixeira = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        if obra.excluido_em.is_some() {
+            return Err(ErroDesktop::Validacao("Esta obra já está na Lixeira.".into()));
+        }
+        obra.excluido_em = Some(agora.clone());
+        obra.atualizado_em = agora.clone();
+        obra.versao += 1;
+
+        let mut lixeira = banco
+            .ler_lixeira()
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        lixeira.itens.push(ItemLixeira {
+            item_id: obra.id.clone(),
+            tipo: "obra".into(),
+            obra_id: obra.id.clone(),
+            obra_nome: obra.dados.nome.valor.clone(),
+            descricao: obra.dados.nome.valor.clone(),
+            caminho_original: obra.dados.nome.valor.clone(),
+            pasta_original_id: None,
+            nome_original: obra.dados.nome.valor.clone(),
+            movido_em: agora.clone(),
+            movido_por: estado.aparelho_id.clone(),
+        });
+        lixeira.atualizado_em = agora;
+
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        banco
+            .salvar_lixeira(&lixeira)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        lixeira
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(lixeira)
+}
+
+pub fn restaurar_itens_lixeira_impl(
+    estado: &EstadoApp,
+    item_ids: &[String],
+) -> Result<IndiceLixeira, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let lixeira_atualizada = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut lixeira = banco
+            .ler_lixeira()
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+
+        for id in item_ids {
+            let Some(item) = lixeira.itens.iter().find(|i| &i.item_id == id).cloned() else {
+                continue;
+            };
+            if let Some(mut obra) = banco
+                .ler_obra(&item.obra_id)
+                .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            {
+                if item.tipo == "obra" {
+                    obra.excluido_em = None;
+                    obra.atualizado_em = agora.clone();
+                    obra.versao += 1;
+                    lixeira.itens.retain(|i| i.item_id != *id);
+                    lixeira.atualizado_em = agora.clone();
+                } else {
+                    restaurar_foto_da_lixeira(&mut obra, &mut lixeira, id, true, &agora)
+                        .map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+                }
+                banco
+                    .salvar_obra(&obra, None)
+                    .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+            }
+        }
+        banco
+            .salvar_lixeira(&lixeira)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        lixeira
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(lixeira_atualizada)
+}
+
+/// Exige confirmação exata `"LIMPAR"` validada no backend Rust (`T-010` / regra de dupla confirmação).
+pub fn limpar_lixeira_definitivo_impl(
+    estado: &EstadoApp,
+    confirmacao_texto: &str,
+) -> Result<usize, ErroDesktop> {
+    if confirmacao_texto.trim() != "LIMPAR" {
+        return Err(ErroDesktop::Validacao(
+            "Confirmação recusada: digite exatamente LIMPAR para apagar definitivamente.".into(),
+        ));
+    }
+
+    let mut total_removidos = 0usize;
+    {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut lixeira = banco
+            .ler_lixeira()
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        let obras = banco
+            .listar_obras()
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+
+        for mut obra in obras {
+            let na_lixeira_obra = lixeira
+                .itens
+                .iter()
+                .any(|i| i.item_id == obra.id && i.tipo == "obra");
+            if na_lixeira_obra && obra.excluido_em.is_some() {
+                let dir_obra = estado.dir_midia.join(&obra.id);
+                if dir_obra.exists() {
+                    let _ = std::fs::remove_dir_all(&dir_obra);
+                }
+                banco
+                    .conexao()
+                    .execute("DELETE FROM obra_cache WHERE obra_id = ?1", [&obra.id])
+                    .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+                lixeira.itens.retain(|i| i.obra_id != obra.id);
+                total_removidos += 1;
+                continue;
+            }
+
+            let removidas = limpar_lixeira_definitivo(&mut obra, &mut lixeira);
+            if !removidas.is_empty() {
+                for foto in &removidas {
+                    let arq = estado.dir_midia.join(&obra.id).join(&foto.arquivo);
+                    if arq.exists() {
+                        let _ = std::fs::remove_file(&arq);
+                    }
+                    let thumb = estado
+                        .dir_midia
+                        .join(&obra.id)
+                        .join("thumbs")
+                        .join(format!("{}.jpg", foto.id));
+                    if thumb.exists() {
+                        let _ = std::fs::remove_file(&thumb);
+                    }
+                }
+                total_removidos += removidas.len();
+                banco
+                    .salvar_obra(&obra, None)
+                    .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+            }
+        }
+
+        lixeira.atualizado_em = agora_utc_iso();
+        banco
+            .salvar_lixeira(&lixeira)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    }
+
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(total_removidos)
+}
+
+pub fn salvar_config_impl(
+    estado: &EstadoApp,
+    config: ConfigSincronizada,
+) -> Result<ConfigSincronizada, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    banco
+        .salvar_config(&config, &agora)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    Ok(config)
+}
+
+pub fn adicionar_planilha_config_impl(
+    estado: &EstadoApp,
+    spreadsheet_id_ou_url: &str,
+    nome: &str,
+) -> Result<ConfigSincronizada, ErroDesktop> {
+    let limpo = extrair_id_planilha(spreadsheet_id_ou_url).ok_or_else(|| {
+        ErroDesktop::Validacao("Informe um ID ou URL válida do Google Sheets.".into())
+    })?;
+    let mut cfg = estado.garantir_config()?;
+    let agora = agora_utc_iso();
+    if !cfg
+        .planilhas
+        .valor
+        .iter()
+        .any(|p| p.spreadsheet_id == limpo)
+    {
+        cfg.planilhas.valor.push(PlanilhaVinculada {
+            spreadsheet_id: limpo.clone(),
+            nome: if nome.trim().is_empty() {
+                format!("Planilha {limpo}")
+            } else {
+                nome.trim().to_string()
+            },
+            dono: "conta_google".into(),
+            ativa: true,
+            adicionada_em: agora.clone(),
+            ultima_leitura_em: None,
+        });
+        cfg.planilhas.atualizado_em = agora.clone();
+        cfg.planilhas.atualizado_por = estado.aparelho_id.clone();
+        cfg.planilhas.versao += 1;
+    }
+    salvar_config_impl(estado, cfg)
+}
+
+pub fn remover_planilha_config_impl(
+    estado: &EstadoApp,
+    spreadsheet_id: &str,
+) -> Result<ConfigSincronizada, ErroDesktop> {
+    let mut cfg = estado.garantir_config()?;
+    let agora = agora_utc_iso();
+    cfg.planilhas
+        .valor
+        .retain(|p| p.spreadsheet_id != spreadsheet_id);
+    cfg.planilhas.atualizado_em = agora;
+    cfg.planilhas.atualizado_por = estado.aparelho_id.clone();
+    cfg.planilhas.versao += 1;
+    salvar_config_impl(estado, cfg)
+}
+
+fn extrair_id_planilha(entrada: &str) -> Option<String> {
+    let s = entrada.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if let Some(idx) = s.find("/spreadsheets/d/") {
+        let resto = &s[idx + "/spreadsheets/d/".len()..];
+        let id = resto.split(['/', '?', '#']).next().unwrap_or("").trim();
+        if !id.is_empty() {
+            return Some(id.to_string());
+        }
+    }
+    if s.chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        && s.len() >= 10
+    {
+        return Some(s.to_string());
+    }
+    None
+}
+
+pub fn exportar_dados_locais_impl(estado: &EstadoApp, destino: &Path) -> Result<usize, ErroDesktop> {
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let pacote = banco
+        .exportar_dados(&agora_utc_iso())
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    let json =
+        serde_json::to_string_pretty(&pacote).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    std::fs::write(destino, json).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    Ok(pacote.obras.len())
+}
+
+pub fn importar_dados_locais_impl(estado: &EstadoApp, origem: &Path) -> Result<usize, ErroDesktop> {
+    let raw = std::fs::read_to_string(origem).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let pacote: PacoteExportacaoLocal =
+        serde_json::from_str(&raw).map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+    let n = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        banco
+            .importar_dados(&pacote, &agora_utc_iso())
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(n)
+}
+
+pub fn apagar_dados_locais_seguro_impl(estado: &EstadoApp) -> Result<(), ErroDesktop> {
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    banco
+        .apagar_dados_locais_se_seguro()
+        .map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+    Ok(())
+}
+
+// ---------- Wrappers Tauri IPC ----------
+
+#[tauri::command]
+pub fn obter_bootstrap(estado: State<'_, EstadoApp>) -> Result<BootstrapApp, String> {
+    obter_bootstrap_impl(&estado).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn criar_obra_cmd(
+    estado: State<'_, EstadoApp>,
+    input: NovaObraInput,
+) -> Result<RespostaObra, String> {
+    criar_obra_impl(&estado, input).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn atualizar_dados_obra_cmd(
+    estado: State<'_, EstadoApp>,
+    input: AtualizacaoObraInput,
+) -> Result<RespostaObra, String> {
+    atualizar_dados_obra_impl(&estado, input).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn concluir_obra_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    pendencias: Vec<String>,
+) -> Result<Obra, String> {
+    concluir_obra_impl(&estado, &obra_id, pendencias).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn adicionar_nota_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    tipo: TipoNota,
+    texto: String,
+    como_acesso: bool,
+) -> Result<Obra, String> {
+    adicionar_nota_impl(&estado, &obra_id, tipo, texto, como_acesso).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn editar_nota_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    nota_id: String,
+    novo_texto: String,
+) -> Result<Obra, String> {
+    editar_nota_impl(&estado, &obra_id, &nota_id, novo_texto).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn excluir_nota_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    nota_id: String,
+) -> Result<Obra, String> {
+    excluir_nota_impl(&estado, &obra_id, &nota_id).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn salvar_equipamento_cmd(
+    estado: State<'_, EstadoApp>,
+    input: EquipamentoInput,
+) -> Result<Obra, String> {
+    salvar_equipamento_impl(&estado, input).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn excluir_equipamento_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    equipamento_id: String,
+) -> Result<Obra, String> {
+    excluir_equipamento_impl(&estado, &obra_id, &equipamento_id).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn adicionar_categoria_cmd(
+    estado: State<'_, EstadoApp>,
+    rotulo: String,
+    grupo: String,
+) -> Result<Vec<CategoriaEquipamento>, String> {
+    adicionar_categoria_impl(&estado, &rotulo, &grupo).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn editar_categoria_cmd(
+    estado: State<'_, EstadoApp>,
+    id: String,
+    novo_rotulo: String,
+    novo_grupo: String,
+) -> Result<Vec<CategoriaEquipamento>, String> {
+    editar_categoria_impl(&estado, &id, &novo_rotulo, &novo_grupo).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn excluir_categoria_cmd(
+    estado: State<'_, EstadoApp>,
+    id: String,
+) -> Result<Vec<CategoriaEquipamento>, String> {
+    excluir_categoria_impl(&estado, &id).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn restaurar_categorias_padrao_cmd(
+    estado: State<'_, EstadoApp>,
+) -> Result<Vec<CategoriaEquipamento>, String> {
+    restaurar_categorias_padrao_impl(&estado).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn enviar_arquivos_obra_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    contexto: ContextoFoto,
+    caminhos: Vec<String>,
+    mutar_audio_video: bool,
+) -> Result<RespostaUploadArquivos, String> {
+    enviar_arquivos_obra_impl(&estado, &obra_id, contexto, caminhos, mutar_audio_video)
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub fn ler_foto_data_url_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    foto_id: String,
+    miniatura: bool,
+) -> Result<String, String> {
+    ler_foto_data_url_impl(&estado, &obra_id, &foto_id, miniatura).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn exportar_fotos_selecionadas_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    foto_ids: Vec<String>,
+    destino: String,
+    em_zip: bool,
+) -> Result<usize, String> {
+    exportar_fotos_selecionadas_impl(&estado, &obra_id, &foto_ids, Path::new(&destino), em_zip)
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub fn interpretar_coordenadas_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: Option<String>,
+    entrada: String,
+) -> Result<RespostaCoordenada, String> {
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| "Falha ao travar banco".to_string())?;
+    Ok(interpretar_coordenadas_com_banco(
+        &banco,
+        obra_id.as_deref().unwrap_or(""),
+        &entrada,
+    ))
+}
+
+#[tauri::command]
+pub fn listar_lixeira_cmd(estado: State<'_, EstadoApp>) -> Result<IndiceLixeira, String> {
+    listar_lixeira_impl(&estado).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn mover_foto_lixeira_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    foto_id: String,
+) -> Result<(Obra, IndiceLixeira), String> {
+    mover_foto_lixeira_impl(&estado, &obra_id, &foto_id).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn mover_obra_lixeira_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+) -> Result<IndiceLixeira, String> {
+    mover_obra_lixeira_impl(&estado, &obra_id).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn restaurar_itens_lixeira_cmd(
+    estado: State<'_, EstadoApp>,
+    item_ids: Vec<String>,
+) -> Result<IndiceLixeira, String> {
+    restaurar_itens_lixeira_impl(&estado, &item_ids).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn limpar_lixeira_definitivo_cmd(
+    estado: State<'_, EstadoApp>,
+    confirmacao_texto: String,
+) -> Result<usize, String> {
+    limpar_lixeira_definitivo_impl(&estado, &confirmacao_texto).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn salvar_config_cmd(
+    estado: State<'_, EstadoApp>,
+    config: ConfigSincronizada,
+) -> Result<ConfigSincronizada, String> {
+    salvar_config_impl(&estado, config).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn adicionar_planilha_config_cmd(
+    estado: State<'_, EstadoApp>,
+    spreadsheet_id_ou_url: String,
+    nome: String,
+) -> Result<ConfigSincronizada, String> {
+    adicionar_planilha_config_impl(&estado, &spreadsheet_id_ou_url, &nome).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn remover_planilha_config_cmd(
+    estado: State<'_, EstadoApp>,
+    spreadsheet_id: String,
+) -> Result<ConfigSincronizada, String> {
+    remover_planilha_config_impl(&estado, &spreadsheet_id).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn exportar_dados_locais_cmd(
+    estado: State<'_, EstadoApp>,
+    destino: String,
+) -> Result<usize, String> {
+    exportar_dados_locais_impl(&estado, PathBuf::from(destino).as_path()).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn importar_dados_locais_cmd(
+    estado: State<'_, EstadoApp>,
+    origem: String,
+) -> Result<usize, String> {
+    importar_dados_locais_impl(&estado, PathBuf::from(origem).as_path()).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn apagar_dados_locais_seguro_cmd(estado: State<'_, EstadoApp>) -> Result<(), String> {
+    apagar_dados_locais_seguro_impl(&estado).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn abrir_link_externo_cmd(url: String) -> Result<(), String> {
+    let validada = validar_url_externa_segura(&url).map_err(|e| e.to_string())?;
+    open::that_detached(validada).map_err(|e| format!("Não foi possível abrir o link: {e}"))
+}
+
+// ---------- Fase 2 e Fase 3: Conferência, Prédio, Desenho, Logotipo, Planilha, Exportação de Pasta e Atualização ----------
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotaDesenhoInput {
+    pub obra_id: String,
+    pub nota_id: Option<String>,
+    pub titulo: String,
+    pub png_base64: String,
+    pub tracos_json: String,
+    pub fundo_foto_id: Option<String>,
+    pub quadriculado: bool,
+    pub limpar_com_historico: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RespostaExportacaoPasta {
+    pub pasta_final: String,
+    pub fotos_exportadas: usize,
+    pub arquivos_totais: usize,
+}
+
+pub fn atualizar_conferencia_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    mut conferencia: Conferencia,
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    conferencia.atualizado_em = Some(agora.clone());
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        obra.conferencia = conferencia;
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+pub fn adicionar_apartamento_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    nome: &str,
+) -> Result<Obra, ErroDesktop> {
+    let limpo = nome.trim();
+    if limpo.is_empty() {
+        return Err(ErroDesktop::Validacao("O nome do apartamento é obrigatório.".into()));
+    }
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let predio = obra
+            .predio
+            .as_mut()
+            .ok_or_else(|| ErroDesktop::Validacao("Esta obra não está configurada como prédio.".into()))?;
+
+        predio.apartamentos.push(Apartamento {
+            id: novo_id_v7(),
+            nome: limpo.to_string(),
+            ordem: limpo.to_uppercase(),
+            pasta_id: None,
+            fotos: Vec::new(),
+            notas: Vec::new(),
+            conferencia: Conferencia::default(),
+            equipamentos: Vec::new(),
+            criado_em: agora.clone(),
+            atualizado_em: agora.clone(),
+            excluido_em: None,
+        });
+        ordenar_apartamentos(&mut predio.apartamentos);
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+pub fn atualizar_modo_equipamentos_predio_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    modo: ModoEquipamentosPredio,
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let predio = obra
+            .predio
+            .as_mut()
+            .ok_or_else(|| ErroDesktop::Validacao("Esta obra não é um prédio.".into()))?;
+        predio.equipamentos_no = modo;
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    Ok(obra)
+}
+
+pub fn vincular_equipamento_apartamento_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    apartamento_destino_id: &str,
+    apartamento_origem_id: &str,
+    equipamento_origem_id: &str,
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let predio = obra
+            .predio
+            .as_mut()
+            .ok_or_else(|| ErroDesktop::Validacao("Esta obra não é um prédio.".into()))?;
+
+        let orig = predio
+            .apartamentos
+            .iter()
+            .find(|a| a.id == apartamento_origem_id)
+            .and_then(|a| a.equipamentos.iter().find(|e| e.id == equipamento_origem_id))
+            .cloned()
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Equipamento de origem não encontrado.".into()))?;
+
+        let apt_dest = predio
+            .apartamentos
+            .iter_mut()
+            .find(|a| a.id == apartamento_destino_id)
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Apartamento destino não encontrado.".into()))?;
+
+        apt_dest.equipamentos.push(Equipamento {
+            id: novo_id_v7(),
+            vinculo_de: Some(VinculoEquipamento {
+                apartamento_id: apartamento_origem_id.to_string(),
+                equipamento_id: equipamento_origem_id.to_string(),
+            }),
+            criado_em: agora.clone(),
+            atualizado_em: agora.clone(),
+            atualizado_por: estado.aparelho_id.clone(),
+            versao: 1,
+            historico: Vec::new(),
+            excluido_em: None,
+            ..orig
+        });
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    Ok(obra)
+}
+
+pub fn desvincular_equipamento_apartamento_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    apartamento_id: &str,
+    equipamento_id: &str,
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        desvincular_equipamento(
+            &mut obra,
+            apartamento_id,
+            equipamento_id,
+            &estado.aparelho_id,
+            &agora,
+        )
+        .map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    Ok(obra)
+}
+
+pub fn salvar_nota_desenho_impl(
+    estado: &EstadoApp,
+    input: NotaDesenhoInput,
+) -> Result<Obra, ErroDesktop> {
+    let raw_b64 = input
+        .png_base64
+        .split(',')
+        .next_back()
+        .unwrap_or(&input.png_base64);
+    let png_bytes = BASE64
+        .decode(raw_b64.trim())
+        .map_err(|e| ErroDesktop::Validacao(format!("PNG de desenho inválido: {e}")))?;
+
+    let dir_desenhos = estado.dir_midia.join(&input.obra_id).join("desenhos");
+    std::fs::create_dir_all(&dir_desenhos).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+
+    let agora = agora_utc_iso();
+    let nota_id = input
+        .nota_id
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(novo_id_v7);
+    let nome_png = format!("desenho_{nota_id}.png");
+    let nome_tracos = format!("desenho_{nota_id}.json");
+    std::fs::write(dir_desenhos.join(&nome_png), &png_bytes)
+        .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    std::fs::write(dir_desenhos.join(&nome_tracos), input.tracos_json.as_bytes())
+        .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(&input.obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+
+        let meta = DesenhoMeta {
+            png: nome_png,
+            tracos: nome_tracos,
+            fundo_foto_id: input.fundo_foto_id,
+            quadriculado: input.quadriculado,
+        };
+
+        if let Some(ex) = obra.notas.iter_mut().find(|n| n.id == nota_id) {
+            let motivo = if input.limpar_com_historico {
+                MotivoHistorico::LimpezaDesenho
+            } else {
+                MotivoHistorico::Edicao
+            };
+            editar_nota_com_historico(
+                ex,
+                if input.titulo.trim().is_empty() {
+                    ex.texto.clone()
+                } else {
+                    input.titulo.trim().to_string()
+                },
+                &estado.aparelho_id,
+                &agora,
+                motivo,
+            );
+            ex.desenho = Some(meta);
+        } else {
+            obra.notas.push(Nota {
+                id: nota_id,
+                tipo: TipoNota::Desenho,
+                origem: OrigemNota::Obra,
+                texto: if input.titulo.trim().is_empty() {
+                    "Desenho da obra".into()
+                } else {
+                    input.titulo.trim().to_string()
+                },
+                desenho: Some(meta),
+                criada_em: agora.clone(),
+                atualizado_em: agora.clone(),
+                atualizado_por: estado.aparelho_id.clone(),
+                versao: 1,
+                historico: Vec::new(),
+                excluido_em: None,
+            });
+        }
+
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+pub fn ler_desenho_data_url_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    nome_png: &str,
+) -> Result<String, ErroDesktop> {
+    if nome_png.contains("..") || nome_png.contains('/') || nome_png.contains('\\') {
+        return Err(ErroDesktop::Validacao("Nome de arquivo de desenho inválido.".into()));
+    }
+    let path = estado.dir_midia.join(obra_id).join("desenhos").join(nome_png);
+    let bytes = std::fs::read(&path).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    Ok(format!("data:image/png;base64,{}", BASE64.encode(bytes)))
+}
+
+pub fn salvar_logotipo_empresa_impl(
+    estado: &EstadoApp,
+    caminho: &Path,
+) -> Result<ConfigSincronizada, ErroDesktop> {
+    let raw = std::fs::read(caminho).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let validado =
+        validar_e_higienizar_logotipo(&raw).map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+    let ext = match validado.tipo {
+        TipoLogotipo::Png => "png",
+        TipoLogotipo::Jpeg => "jpg",
+        TipoLogotipo::Svg => "svg",
+    };
+    let nome_arquivo = format!("logotipo_empresa.{ext}");
+    let dst = estado.dir_dados.join(&nome_arquivo);
+    std::fs::write(&dst, &validado.bytes).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+
+    let agora = agora_utc_iso();
+    let mut cfg = estado.garantir_config()?;
+    cfg.logotipo.valor = Some(LogotipoConfig {
+        arquivo: nome_arquivo,
+        file_id: None,
+        sha256: sha256_hex(&validado.bytes),
+    });
+    cfg.logotipo.atualizado_em = agora.clone();
+    cfg.logotipo.atualizado_por = estado.aparelho_id.clone();
+    cfg.logotipo.versao += 1;
+
+    salvar_config_impl(estado, cfg)
+}
+
+pub fn ler_logotipo_empresa_data_url_impl(estado: &EstadoApp) -> Result<Option<String>, ErroDesktop> {
+    let cfg = estado.garantir_config()?;
+    let Some(logo) = cfg.logotipo.valor else {
+        return Ok(None);
+    };
+    if logo.arquivo.contains("..") || logo.arquivo.contains('/') || logo.arquivo.contains('\\') {
+        return Err(ErroDesktop::Validacao("Nome de logotipo inválido.".into()));
+    }
+    let path = estado.dir_dados.join(&logo.arquivo);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let bytes = std::fs::read(&path).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let mime = if logo.arquivo.ends_with(".svg") {
+        "image/svg+xml"
+    } else if logo.arquivo.ends_with(".jpg") {
+        "image/jpeg"
+    } else {
+        "image/png"
+    };
+    Ok(Some(format!("data:{mime};base64,{}", BASE64.encode(bytes))))
+}
+
+pub fn importar_linha_planilha_impl(
+    estado: &EstadoApp,
+    linha: LinhaObraPlanilha,
+    spreadsheet_id: &str,
+) -> Result<RespostaObra, ErroDesktop> {
+    let nome_base = if !linha.cliente.trim().is_empty() {
+        linha.cliente.clone()
+    } else if !linha.fo.trim().is_empty() {
+        linha.fo.clone()
+    } else {
+        format!("Linha {}", linha.linha_numero)
+    };
+    let eh_predio = linha.apartamento_negrito.is_some();
+    let input = NovaObraInput {
+        nome: nome_base,
+        eh_predio,
+        fo: linha.fo.clone(),
+        orc: linha.orc.clone(),
+        cliente: linha.cliente.clone(),
+        dono_da_obra: String::new(),
+        telefone: linha.telefone.clone(),
+        contato: linha.contato.clone(),
+        material: linha.material.clone(),
+        espessura: linha.espessura.clone(),
+        frentes: String::new(),
+        instalacao: linha.instalacao.clone(),
+        pormenores: linha.pormenores.clone(),
+        data_visita: linha.dia_bloco.clone(),
+        tecnico: linha.tecnico.clone(),
+        morada: linha.morada.clone(),
+        coordenada_ou_link: linha.link_morada.clone().unwrap_or_default(),
+    };
+    let mut res = criar_obra_impl(estado, input)?;
+    let agora = agora_utc_iso();
+    for np in &linha.notas {
+        res.obra.notas.push(Nota {
+            id: novo_id_v7(),
+            tipo: match np.tipo {
+                TipoNotaPlanilha::Nota => TipoNota::Nota,
+                TipoNotaPlanilha::SolicitarCliente => TipoNota::SolicitarCliente,
+                TipoNotaPlanilha::Alerta => TipoNota::Alerta,
+            },
+            origem: OrigemNota::Obra,
+            texto: np.texto.clone(),
+            desenho: None,
+            criada_em: agora.clone(),
+            atualizado_em: agora.clone(),
+            atualizado_por: estado.aparelho_id.clone(),
+            versao: 1,
+            historico: Vec::new(),
+            excluido_em: None,
+        });
+    }
+    res.obra.planilha = Some(OrigemPlanilhaObra {
+        spreadsheet_id: spreadsheet_id.to_string(),
+        aba: linha.aba,
+        linha: linha.linha_numero,
+        importada_em: agora,
+    });
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    banco
+        .salvar_obra(&res.obra, None)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    Ok(res)
+}
+
+pub fn listar_agenda_hoje_impl(
+    estado: &EstadoApp,
+    tecnico_filtro: &str,
+    data_hoje: &str,
+) -> Result<Vec<Obra>, ErroDesktop> {
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let obras = banco
+        .listar_obras()
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    let tec_low = tecnico_filtro.trim().to_ascii_lowercase();
+    let dia_low = data_hoje.trim().to_ascii_lowercase();
+    Ok(obras
+        .into_iter()
+        .filter(|o| {
+            o.excluido_em.is_none()
+                && (tec_low.is_empty()
+                    || o.dados.tecnico.valor.to_ascii_lowercase().contains(&tec_low))
+                && (dia_low.is_empty()
+                    || o.dados.data_visita.valor.to_ascii_lowercase().contains(&dia_low))
+        })
+        .collect())
+}
+
+/// Fase 3: exporta toda a obra para uma pasta local no PC escolhida pelo usuário,
+/// reconstruindo todas as fotos `.jxl` para `.jpg` original e gerando `RESUMO-OBRA.txt`.
+pub fn exportar_pasta_obra_pc_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    pasta_destino_raiz: &Path,
+) -> Result<RespostaExportacaoPasta, ErroDesktop> {
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?
+    };
+
+    let nome_norm = normalizar_nome_pasta(
+        (!obra.dados.fo.valor.trim().is_empty()).then_some(obra.dados.fo.valor.as_str()),
+        (!obra.dados.cliente.valor.trim().is_empty()).then_some(obra.dados.cliente.valor.as_str()),
+        &obra.dados.nome.valor,
+    );
+    let pasta_obra = pasta_destino_raiz.join(&nome_norm.nome);
+    let pasta_fotos = pasta_obra.join("FOTOS");
+    let pasta_acesso = pasta_obra.join("ACESSO A OBRA");
+    let pasta_anexos = pasta_obra.join("ANEXOS");
+    let pasta_desenhos = pasta_obra.join("DESENHOS");
+
+    std::fs::create_dir_all(&pasta_fotos).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let dir_midia_obra = estado.dir_midia.join(obra_id);
+
+    let mut fotos_exportadas = 0usize;
+    let mut arquivos_totais = 0usize;
+
+    for foto in obra.fotos.iter().filter(|f| f.excluido_em.is_none()) {
+        let src = dir_midia_obra.join(&foto.arquivo);
+        if !src.exists() {
+            continue;
+        }
+        let dados = std::fs::read(&src).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados)?;
+        let dir_alvo = if foto.contexto == ContextoFoto::AcessoObra {
+            std::fs::create_dir_all(&pasta_acesso)
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            &pasta_acesso
+        } else {
+            &pasta_fotos
+        };
+        std::fs::write(dir_alvo.join(&nome_saida), &bytes_saida)
+            .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        fotos_exportadas += 1;
+        arquivos_totais += 1;
+    }
+
+    for video in obra.videos_acesso.iter().filter(|v| v.excluido_em.is_none()) {
+        let src = dir_midia_obra.join(&video.arquivo);
+        if src.exists() {
+            std::fs::create_dir_all(&pasta_acesso)
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            std::fs::copy(&src, pasta_acesso.join(&video.arquivo))
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            arquivos_totais += 1;
+        }
+    }
+
+    for anexo in obra.anexos.iter().filter(|a| a.excluido_em.is_none()) {
+        let src = dir_midia_obra.join("anexos").join(&anexo.arquivo);
+        if src.exists() {
+            std::fs::create_dir_all(&pasta_anexos)
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            std::fs::copy(&src, pasta_anexos.join(&anexo.nome_original))
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            arquivos_totais += 1;
+        }
+    }
+
+    for nota in obra.notas.iter().filter(|n| n.excluido_em.is_none()) {
+        if let Some(ref d) = nota.desenho {
+            let src = dir_midia_obra.join("desenhos").join(&d.png);
+            if src.exists() {
+                std::fs::create_dir_all(&pasta_desenhos)
+                    .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                std::fs::copy(&src, pasta_desenhos.join(&d.png))
+                    .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                arquivos_totais += 1;
+            }
+        }
+    }
+
+    let link_loc = obra
+        .localizacao
+        .capturada
+        .as_ref()
+        .map(|c| c.link.as_str())
+        .or_else(|| obra.localizacao.prevista.as_ref().map(|p| p.link.as_str()))
+        .unwrap_or("(sem localização)");
+
+    let mut resumo = String::new();
+    resumo.push_str(&format!("OBRA: {}\n", obra.dados.nome.valor));
+    resumo.push_str(&format!("FO: {}\n", obra.dados.fo.valor));
+    resumo.push_str(&format!("CLIENTE: {}\n", obra.dados.cliente.valor));
+    resumo.push_str(&format!("MORADA: {}\n", obra.dados.morada.valor));
+    resumo.push_str(&format!("LOCALIZAÇÃO CANÔNICA: {link_loc}\n\nNOTAS:\n"));
+    for n in obra.notas.iter().filter(|n| n.excluido_em.is_none()) {
+        let origem = if n.origem == OrigemNota::AcessoObra {
+            " [Acesso à obra]"
+        } else {
+            ""
+        };
+        resumo.push_str(&format!("- [{}]{}: {}\n", n.criada_em, origem, n.texto));
+    }
+    resumo.push_str("\nEQUIPAMENTOS:\n");
+    for eq in obra.equipamentos.iter().filter(|e| e.excluido_em.is_none()) {
+        resumo.push_str(&format!(
+            "- {} | {} {} | corte: {} cm | {}\n",
+            eq.rotulo, eq.marca, eq.modelo, eq.medida_corte, eq.observacao
+        ));
+    }
+    std::fs::write(pasta_obra.join("RESUMO-OBRA.txt"), resumo.as_bytes())
+        .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    arquivos_totais += 1;
+
+    Ok(RespostaExportacaoPasta {
+        pasta_final: pasta_obra.to_string_lossy().to_string(),
+        fotos_exportadas,
+        arquivos_totais,
+    })
+}
+
+#[tauri::command]
+pub fn atualizar_conferencia_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    conferencia: Conferencia,
+) -> Result<Obra, String> {
+    atualizar_conferencia_impl(&estado, &obra_id, conferencia).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn adicionar_apartamento_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    nome: String,
+) -> Result<Obra, String> {
+    adicionar_apartamento_impl(&estado, &obra_id, &nome).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn atualizar_modo_equipamentos_predio_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    modo: ModoEquipamentosPredio,
+) -> Result<Obra, String> {
+    atualizar_modo_equipamentos_predio_impl(&estado, &obra_id, modo).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn vincular_equipamento_apartamento_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    apartamento_destino_id: String,
+    apartamento_origem_id: String,
+    equipamento_origem_id: String,
+) -> Result<Obra, String> {
+    vincular_equipamento_apartamento_impl(
+        &estado,
+        &obra_id,
+        &apartamento_destino_id,
+        &apartamento_origem_id,
+        &equipamento_origem_id,
+    )
+    .map_err(err_str)
+}
+
+#[tauri::command]
+pub fn desvincular_equipamento_apartamento_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    apartamento_id: String,
+    equipamento_id: String,
+) -> Result<Obra, String> {
+    desvincular_equipamento_apartamento_impl(&estado, &obra_id, &apartamento_id, &equipamento_id)
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub fn salvar_nota_desenho_cmd(
+    estado: State<'_, EstadoApp>,
+    input: NotaDesenhoInput,
+) -> Result<Obra, String> {
+    salvar_nota_desenho_impl(&estado, input).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn ler_desenho_data_url_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    nome_png: String,
+) -> Result<String, String> {
+    ler_desenho_data_url_impl(&estado, &obra_id, &nome_png).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn salvar_logotipo_empresa_cmd(
+    estado: State<'_, EstadoApp>,
+    caminho: String,
+) -> Result<ConfigSincronizada, String> {
+    salvar_logotipo_empresa_impl(&estado, Path::new(&caminho)).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn ler_logotipo_empresa_data_url_cmd(
+    estado: State<'_, EstadoApp>,
+) -> Result<Option<String>, String> {
+    ler_logotipo_empresa_data_url_impl(&estado).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn importar_linha_planilha_cmd(
+    estado: State<'_, EstadoApp>,
+    linha: LinhaObraPlanilha,
+    spreadsheet_id: String,
+) -> Result<RespostaObra, String> {
+    importar_linha_planilha_impl(&estado, linha, &spreadsheet_id).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn listar_agenda_hoje_cmd(
+    estado: State<'_, EstadoApp>,
+    tecnico_filtro: String,
+    data_hoje: String,
+) -> Result<Vec<Obra>, String> {
+    listar_agenda_hoje_impl(&estado, &tecnico_filtro, &data_hoje).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn exportar_pasta_obra_pc_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    pasta_destino_raiz: String,
+) -> Result<RespostaExportacaoPasta, String> {
+    exportar_pasta_obra_pc_impl(&estado, &obra_id, Path::new(&pasta_destino_raiz)).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn verificar_atualizacao_local_cmd(
+    versao_candidata: String,
+    sha256_esperado: String,
+    caminho_pacote: String,
+) -> Result<ResultadoValidacaoAtualizacao, String> {
+    let bytes = std::fs::read(&caminho_pacote)
+        .map_err(|e| format!("Falha ao ler pacote de atualização: {e}"))?;
+    Ok(validar_atualizacao_segura(
+        VERSAO_APP,
+        &versao_candidata,
+        &sha256_esperado,
+        &bytes,
+    ))
+}

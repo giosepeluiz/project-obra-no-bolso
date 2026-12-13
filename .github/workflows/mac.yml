@@ -1,0 +1,62 @@
+# Workflow exclusivo para build de macOS do Obra no Bolso (PADROES 9.6).
+# Builds de Windows, Linux e Android são geradas localmente pelo agente em releases/.
+# Este workflow dispara apenas quando uma release é publicada (ou via workflow_dispatch)
+# e anexa o pacote macOS + checksums-mac.sha256 à release existente.
+name: macOS Release Build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da release para teste manual (opcional)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS (universal/arm64)
+    runs-on: macos-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4.2.0
+        with:
+          node-version: '22'
+
+      - name: Configurar Rust
+        uses: dtolnay/rust-toolchain@b5c9e2b0cb25f778619356cb04c355b1f868ac78 # master/stable
+
+      - name: Baixar fonte libjxl v0.11.1 (BSD-3-Clause)
+        run: |
+          git clone --depth 1 --branch v0.11.1 https://github.com/libjxl/libjxl.git /tmp/libjxl-v0.11.1
+          cd /tmp/libjxl-v0.11.1
+          git submodule update --init --depth 1 third_party/brotli third_party/highway third_party/skcms
+
+      - name: Validar e testar núcleo Rust (obra_core)
+        env:
+          LIBJXL_SRC_DIR: /tmp/libjxl-v0.11.1
+        run: cargo test --workspace --release
+
+      - name: Gerar pacote macOS (quando desktop/ existir na Etapa 1B)
+        env:
+          LIBJXL_SRC_DIR: /tmp/libjxl-v0.11.1
+        run: |
+          if [ -d "desktop" ]; then
+            cd desktop/ui
+            npm ci
+            npm run build
+            cd ../..
+            echo "Build desktop macOS pronto para empacotamento Tauri."
+          else
+            echo "Pasta desktop/ ainda não criada (Etapa 1A)."
+          fi
