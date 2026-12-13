@@ -26,6 +26,9 @@
   .progress-wrap { width: 100%; height: 10px; background: #ECE9E1; border-radius: 99px; overflow: hidden; margin-top: 10px; }
   .progress-bar { height: 100%; width: 0%; background: #1F3A5F; transition: width 0.2s; }
   .status { font-size: 12px; color: #525A66; margin-top: 6px; min-height: 16px; }
+  .linha { display: flex; gap: 8px; }
+  .linha input { flex: 1; }
+  [hidden] { display: none !important; }
   footer { display: flex; justify-content: flex-end; gap: 10px; }
   button.btn { padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #D7D3C9; background: #FFFFFF; color: #15191E; }
   button.primary { background: #1F3A5F; color: #FFFFFF; border-color: #1F3A5F; }
@@ -37,7 +40,7 @@
   <img src="/brand/simbolo-128.png" alt="Obra no Bolso">
   <div>
     <div class="marca"><b>Obra</b> no <b>Bolso</b> <span class="beta">BETA</span></div>
-    <div class="sub" id="versaoSub">Versão 0.3.0 · Instalador para Windows</div>
+    <div class="sub" id="versaoSub">Instalador para Windows</div>
   </div>
 </header>
 <main>
@@ -49,10 +52,11 @@
 
   <div class="card">
     <label for="destino">Pasta de instalação</label>
-    <div style="display:flex; gap:8px;">
-      <input id="destino" type="text" value="" style="flex:1" />
+    <div class="linha">
+      <input id="destino" type="text" value="" />
       <button class="btn" id="btnProcurar" type="button" onclick="procurarPasta()">Procurar…</button>
-    </div>    <label class="check"><input id="atalhoDesk" type="checkbox" checked> Criar atalho na Área de Trabalho</label>
+    </div>
+    <label class="check"><input id="atalhoDesk" type="checkbox" checked> Criar atalho na Área de Trabalho</label>
     <div class="progress-wrap"><div class="progress-bar" id="bar"></div></div>
     <div class="status" id="status">Pronto para instalar.</div>
   </div>
@@ -60,7 +64,7 @@
   <footer>
     <button class="btn" id="btnCancelar" onclick="window.close()">Cancelar</button>
     <button class="btn primary" id="btnInstalar" onclick="instalar()">Instalar</button>
-    <button class="btn primary" id="btnAbrir" style="display:none" onclick="abrirApp()">Abrir Obra no Bolso</button>
+    <button class="btn primary" id="btnAbrir" hidden onclick="abrirApp()">Abrir Obra no Bolso</button>
   </footer>
 </main>
 <script>
@@ -124,9 +128,10 @@ async function instalar() {
     const destino = document.getElementById("destino").value;
     const atalhoDesktop = document.getElementById("atalhoDesk").checked;
     exeInstalado = await invoke("executar_instalacao", { destino, atalhoDesktop });
-    document.getElementById("btnInstalar").style.display = "none";
+    document.getElementById("status").textContent = "Instalado em " + exeInstalado.replace(/\\[^\\]+$/, "");
+    document.getElementById("btnInstalar").hidden = true;
     document.getElementById("btnCancelar").textContent = "Concluir";
-    document.getElementById("btnAbrir").style.display = "inline-block";
+    document.getElementById("btnAbrir").hidden = false;
   } catch (e) {
     document.getElementById("status").textContent = "Erro: " + e;
     btn.disabled = false;

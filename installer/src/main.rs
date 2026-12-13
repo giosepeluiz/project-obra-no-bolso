@@ -39,10 +39,7 @@ fn executar_instalacao(
     destino: String,
     atalho_desktop: bool,
 ) -> Result<String, String> {
-    let dir_destino = PathBuf::from(destino.trim());
-    if destino.trim().is_empty() {
-        return Err("Informe uma pasta de instalação válida.".into());
-    }
+    let dir_destino = resolver_destino(&destino)?;
     fs::create_dir_all(&dir_destino).map_err(|e| format!("Falha ao criar pasta: {e}"))?;
 
     let _ = window.emit(
@@ -57,6 +54,9 @@ fn executar_instalacao(
     let mut archive = ZipArchive::new(reader).map_err(|e| format!("Pacote inválido: {e}"))?;
     let total = archive.len().max(1);
 
+    // Só o que for gravado aqui poderá ser apagado pelo desinstalador.
+    let mut arquivos: Vec<PathBuf> = Vec::new();
+
     for i in 0..total {
         let mut entry = archive
             .by_index(i)
@@ -64,6 +64,10 @@ fn executar_instalacao(
         let Some(nome_seguro) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
             continue;
         };
+        // O marcador de modo portátil não pertence à instalação fixa.
+        if nome_seguro == Path::new(".portable") {
+            continue;
+        }
         let saida = dir_destino.join(&nome_seguro);
         if entry.is_dir() {
             fs::create_dir_all(&saida).map_err(|e| e.to_string())?;
@@ -73,6 +77,7 @@ fn executar_instalacao(
             }
             let mut out = File::create(&saida).map_err(|e| e.to_string())?;
             std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+            arquivos.push(nome_seguro.clone());
         }
         let pct = 15 + (((i + 1) * 65) / total) as u8;
         let _ = window.emit(
@@ -84,19 +89,10 @@ fn executar_instalacao(
         );
     }
 
-    // Remove marcador portátil se veio no zip, pois instalação fixa usa %LOCALAPPDATA%\ObraNoBolso
-    let marcador_portatil = dir_destino.join(".portable");
-    if marcador_portatil.exists() {
-        let _ = fs::remove_file(&marcador_portatil);
-    }
-
     let exe_path = dir_destino.join("obra-no-bolso-desktop.exe");
     let desinst_path = dir_destino.join("desinstalar.cmd");
-    let script_desinst = format!(
-        "@echo off\r\nreg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ObraNoBolso\" /f >nul 2>&1\r\nrd /s /q \"{}\"\r\n",
-        dir_destino.display()
-    );
-    fs::write(&desinst_path, script_desinst).map_err(|e| e.to_string())?;
+    let script = script_desinstalacao(&arquivos, true);
+    fs::write(&desinst_path, script).map_err(|e| e.to_string())?;
 
     let _ = window.emit(
         "progresso",
@@ -153,6 +149,63 @@ fn abrir_aplicativo_instalado(exe_path: String) -> Result<(), String> {
     open::that_detached(p).map_err(|e| e.to_string())
 }
 
+/// Decide onde instalar. Exige caminho completo e, se a pasta escolhida já tiver
+/// arquivos que não são do app (ou for a raiz de um disco), usa a subpasta `ObraNoBolso`.
+fn resolver_destino(destino: &str) -> Result<PathBuf, String> {
+    let dir = PathBuf::from(destino.trim());
+    if !dir.is_absolute() {
+        return Err("Informe o caminho completo da pasta de instalação.".into());
+    }
+    let instalacao_anterior = dir.join("obra-no-bolso-desktop.exe").is_file()
+        && dir.join("desinstalar.cmd").is_file();
+    let ocupada = fs::read_dir(&dir)
+        .map(|mut itens| itens.next().is_some())
+        .unwrap_or(false);
+    if dir.parent().is_none() || (ocupada && !instalacao_anterior) {
+        return Ok(dir.join("ObraNoBolso"));
+    }
+    Ok(dir)
+}
+
+/// Gera o desinstalador. Apaga somente os arquivos instalados, um a um, e remove
+/// pastas apenas se ficarem vazias: nunca usa exclusão recursiva.
+/// Os caminhos são relativos a `%~dp0`, para não depender de acentos no caminho.
+/// `limpar_sistema` também remove os atalhos e o registro no Windows.
+fn script_desinstalacao(arquivos: &[PathBuf], limpar_sistema: bool) -> String {
+    let mut linhas = vec!["@echo off".to_string(), "cd /d \"%TEMP%\"".to_string()];
+    if limpar_sistema {
+        linhas.push(
+            r#"reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\ObraNoBolso" /f >nul 2>&1"#
+                .to_string(),
+        );
+        linhas.push(
+            r#"powershell -NoProfile -NonInteractive -Command "foreach ($p in 'Programs','DesktopDirectory') { Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath($p)) 'Obra no Bolso.lnk') -ErrorAction SilentlyContinue }""#
+                .to_string(),
+        );
+    }
+    let mut pastas: Vec<String> = Vec::new();
+    for arquivo in arquivos {
+        let relativo = arquivo.to_string_lossy().replace('/', "\\").replace('%', "%%");
+        linhas.push(format!("del /f /q \"%~dp0{relativo}\" >nul 2>&1"));
+        let mut pai = arquivo.parent();
+        while let Some(p) = pai.filter(|p| !p.as_os_str().is_empty()) {
+            let nome = p.to_string_lossy().replace('/', "\\").replace('%', "%%");
+            if !pastas.contains(&nome) {
+                pastas.push(nome);
+            }
+            pai = p.parent();
+        }
+    }
+    // Mais fundas primeiro, para que as de cima possam ficar vazias.
+    pastas.sort_by_key(|p| std::cmp::Reverse(p.matches('\\').count()));
+    for pasta in pastas {
+        linhas.push(format!("rmdir \"%~dp0{pasta}\" >nul 2>&1"));
+    }
+    // O próprio script sai por último; a pasta só cai se não sobrar nada do usuário.
+    linhas.push("(goto) 2>nul & del /f /q \"%~f0\" & rmdir \"%~dp0.\" >nul 2>&1".to_string());
+    linhas.join("\r\n") + "\r\n"
+}
+
 fn registrar_desinstalador(dir: &Path, exe: &Path, desinst: &Path) {
     let chave = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\ObraNoBolso";
     let versao = env!("CARGO_PKG_VERSION");
@@ -162,7 +215,7 @@ fn registrar_desinstalador(dir: &Path, exe: &Path, desinst: &Path) {
         ("Publisher", "Giosepe Luiz dos Santos"),
         ("InstallLocation", &dir.to_string_lossy()),
         ("DisplayIcon", &exe.to_string_lossy()),
-        ("UninstallString", &desinst.to_string_lossy()),
+        ("UninstallString", &format!("\"{}\"", desinst.display())),
     ];
     for (nome, valor) in pares {
         let _ = std::process::Command::new("reg")
@@ -205,4 +258,72 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("Erro ao iniciar instalador do Obra no Bolso");
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// Pasta temporária exclusiva do teste, com acento e espaço de propósito.
+    fn pasta_teste(nome: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("obra instalação {nome} {}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn destino_recusa_vazio_e_relativo() {
+        for ruim in ["", "   ", "pasta", r"..\x", r"%LOCALAPPDATA%\Programs"] {
+            assert!(resolver_destino(ruim).is_err(), "aceitou {ruim:?}");
+        }
+    }
+
+    #[test]
+    fn destino_protege_pasta_com_arquivos_e_raiz_do_disco() {
+        let p = pasta_teste("destino");
+        assert_eq!(resolver_destino(p.to_str().unwrap()).unwrap(), p);
+        fs::write(p.join("meu.txt"), "x").unwrap();
+        assert_eq!(resolver_destino(p.to_str().unwrap()).unwrap(), p.join("ObraNoBolso"));
+        assert_eq!(resolver_destino(r"C:\").unwrap(), PathBuf::from(r"C:\ObraNoBolso"));
+        // Atualização por cima de uma instalação anterior mantém a mesma pasta.
+        fs::write(p.join("obra-no-bolso-desktop.exe"), "x").unwrap();
+        fs::write(p.join("desinstalar.cmd"), "x").unwrap();
+        assert_eq!(resolver_destino(p.to_str().unwrap()).unwrap(), p);
+        fs::remove_dir_all(&p).unwrap();
+    }
+
+    #[test]
+    fn desinstalador_apaga_so_o_que_instalou() {
+        let p = pasta_teste("remove");
+        let arquivos: Vec<PathBuf> = ["app.exe", "LICENSE", "docs/a/b.txt"].iter().map(PathBuf::from).collect();
+        for a in &arquivos {
+            fs::create_dir_all(p.join(a).parent().unwrap()).unwrap();
+            fs::write(p.join(a), "x").unwrap();
+        }
+        fs::write(p.join("foto do usuário.jpg"), "x").unwrap();
+        fs::write(p.join("desinstalar.cmd"), script_desinstalacao(&arquivos, false)).unwrap();
+        std::process::Command::new("cmd").arg("/c").arg(p.join("desinstalar.cmd")).output().unwrap();
+        assert!(p.join("foto do usuário.jpg").is_file(), "apagou arquivo do usuário");
+        for a in &arquivos {
+            assert!(!p.join(a).exists(), "sobrou {a:?}");
+        }
+        assert!(!p.join("docs").exists() && !p.join("desinstalar.cmd").exists());
+        fs::remove_dir_all(&p).unwrap();
+    }
+
+    #[test]
+    fn desinstalador_remove_a_pasta_vazia() {
+        let p = pasta_teste("vazia");
+        fs::write(p.join("app.exe"), "x").unwrap();
+        fs::write(p.join("desinstalar.cmd"), script_desinstalacao(&[PathBuf::from("app.exe")], false)).unwrap();
+        std::process::Command::new("cmd").arg("/c").arg(p.join("desinstalar.cmd")).output().unwrap();
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn desinstalador_nunca_usa_exclusao_recursiva() {
+        let s = script_desinstalacao(&[PathBuf::from("a/b.txt")], true);
+        assert!(!s.to_lowercase().contains("/s ") && !s.contains("-Recurse"));
+    }
 }

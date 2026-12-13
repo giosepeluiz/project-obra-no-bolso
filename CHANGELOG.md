@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.3.1] — 2026-12-13 (BETA)
+
+### Corrigido
+- **Desinstalador (Windows):** apaga apenas os arquivos que o instalador gravou. Antes, removia a pasta de instalação inteira, com o que houvesse dentro.
+- **Instalador (Windows):** se a pasta escolhida já tiver outros arquivos, ou for a raiz do disco, instala na subpasta `ObraNoBolso`. Permite escolher a pasta e mostra o local padrão.
+- **Portátil e instalador:** a interface é embutida no executável (antes aparecia "página indisponível").
+- **Android:** o app deixa de fechar ao abrir (biblioteca nativa ligada corretamente) e a biblioteca passa a ter alinhamento de 16 KB.
+
+### Limitações conhecidas
+- Ainda não há login Google, envio ao Drive, sincronização entre PC e Android, leitura de planilha nem captura de localização por GPS, apesar do que as versões anteriores descreveram.
+
 ## [0.3.0] — 2026-12-12 (BETA)
 
 ### Novo (Fase 3 · Conforto e entrega)

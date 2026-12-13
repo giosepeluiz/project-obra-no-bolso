@@ -124,8 +124,6 @@ fn main() {
                     println!("cargo:rustc-link-lib=static=c++abi");
                 }
             }
-            // Alinhamento de 16 KB exigido por aparelhos Android 15+ com páginas de 16 KB.
-            println!("cargo:rustc-link-arg=-Wl,-z,max-page-size=16384");
         }
     } else if target_os == "linux" {
         println!("cargo:rustc-link-lib=stdc++");

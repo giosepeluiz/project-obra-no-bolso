@@ -213,7 +213,7 @@
     <string name="retificacao_nova" formatted="false">Nueva medición</string>
     <string name="retificacao_puxar_planilha" formatted="false">Importar de la hoja de cálculo</string>
     <string name="retificacao_titulo" formatted="false">Medición</string>
-    <string name="sobre_autoria" formatted="false">Desarrollado por Giosepe Luiz dos Santos, con colaboración de Anthropic Claude Opus 4.6 / Gemini y herramientas creativas.</string>
+    <string name="sobre_autoria" formatted="false">Desarrollado por Giosepe Luiz dos Santos, con colaboración de Anthropic Claude Opus 4.6, Claude Sonnet 5.5 (Claude Code), Gemini y herramientas creativas.</string>
     <string name="sobre_contato_email" formatted="false">Correo</string>
     <string name="sobre_contato_facebook" formatted="false">Facebook</string>
     <string name="sobre_contato_github" formatted="false">GitHub</string>

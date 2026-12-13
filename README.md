@@ -4,6 +4,9 @@
 
 ---
 
+> [!WARNING]
+> Versão beta em construção: **o envio ao Google Drive, a sincronização entre PC e Android, a leitura de planilha e a captura por GPS ainda não funcionam.** Hoje os dados ficam só no aparelho.
+
 ## O que ele faz
 
 - **Funciona 100% no seu aparelho:** você não precisa de internet nem de conta Google para usar no dia a dia. Tudo fica salvo localmente em banco SQLite.
@@ -22,8 +25,8 @@
 
 As compilações prontas ficam disponíveis na aba **Releases** deste repositório:
 
-- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.3.0-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.3.0-windows-x64-portatil.zip`).
-- **Android (APK):** `ObraNoBolso-0.3.0-android-debug.apk` (Android 8.0 / API 26 ou superior).
+- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.3.1-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.3.1-windows-x64-portatil.zip`).
+- **Android (APK):** `ObraNoBolso-0.3.1-android-debug.apk` (Android 8.0 / API 26 ou superior).
 - **macOS:** workflow pronto em `.github/workflows/mac.yml` para geração da build Apple em runner macOS.
 
 ---
@@ -44,7 +47,7 @@ O registro completo de mudanças está em [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Autor
 
-Desenvolvido por **Giosepe Luiz dos Santos**, com colaboração de Claude Opus / Gemini e ferramentas de criação.
+Desenvolvido por **Giosepe Luiz dos Santos**, com colaboração de Claude Opus, Claude Sonnet 5.5 (Claude Code) e Gemini e ferramentas de criação.
 
 - Instagram: [@giosepeluiz](https://instagram.com/giosepeluiz)
 - GitHub: [giosepeluiz](https://github.com/giosepeluiz)

@@ -213,7 +213,7 @@
     <string name="retificacao_nova" formatted="false">Nova retificação</string>
     <string name="retificacao_puxar_planilha" formatted="false">Puxar dados da folha de cálculo</string>
     <string name="retificacao_titulo" formatted="false">Retificação</string>
-    <string name="sobre_autoria" formatted="false">Desenvolvido por Giosepe Luiz dos Santos, com colaboração de Anthropic Claude Opus 4.6 / Gemini e ferramentas de criação.</string>
+    <string name="sobre_autoria" formatted="false">Desenvolvido por Giosepe Luiz dos Santos, com colaboração de Anthropic Claude Opus 4.6, Claude Sonnet 5.5 (Claude Code), Gemini e ferramentas de criação.</string>
     <string name="sobre_contato_email" formatted="false">E-mail</string>
     <string name="sobre_contato_facebook" formatted="false">Facebook</string>
     <string name="sobre_contato_github" formatted="false">GitHub</string>
