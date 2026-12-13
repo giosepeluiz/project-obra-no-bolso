@@ -2,6 +2,15 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.3.3] — 2026-12-13 (BETA)
+
+### Corrigido
+- **PC:** ficheiro vazio ou que não é imagem deixa de ser aceite como foto.
+- **PC:** anexos com o mesmo nome já não se sobrescrevem na exportação.
+- **PC:** limpar ou refazer um desenho guarda as 3 versões anteriores (ainda sem botão para as restaurar).
+- **PC e Android:** apartamento repetido é recusado; nomes têm limite de 200 letras.
+- **PC e Android:** o botão "Adicionar Retificação" mostrava dois sinais de "+"; no PC, a lista mostrava "FO FO".
+
 ## [0.3.2] — 2026-12-13 (BETA)
 
 ### Adicionado

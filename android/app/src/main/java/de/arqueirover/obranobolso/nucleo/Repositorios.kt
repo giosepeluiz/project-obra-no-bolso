@@ -11,6 +11,7 @@ import de.arqueirover.obranobolso.dados.ItemLixeiraEntity
 import de.arqueirover.obranobolso.dados.NotaEntity
 import de.arqueirover.obranobolso.dados.ObraEntity
 import de.arqueirover.obranobolso.dados.VideoAcessoEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -49,7 +50,7 @@ class ObraRepository(
 
         val obra = ObraEntity(
             id = id,
-            nome = nome.trim(),
+            nome = nome.trim().take(200),
             fo = fo.trim(),
             cliente = cliente.trim(),
             telefone = "",
@@ -376,6 +377,9 @@ class ObraRepository(
     }
 
     suspend fun adicionarApartamento(obraId: String, nome: String) {
+        // Não repete apartamento no mesmo prédio.
+        val existentes = db.obraDao().observarApartamentos(obraId).first()
+        if (existentes.any { it.nome.equals(nome.trim(), ignoreCase = true) }) return
         val agora = RegrasLocal.agoraIsoUtc()
         db.obraDao().salvarApartamento(
             ApartamentoEntity(

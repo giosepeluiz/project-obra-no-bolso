@@ -150,7 +150,7 @@
     <string name="fotos_selecionadas_n" formatted="false">{n} selected</string>
     <string name="fotos_selecionar_todas" formatted="false">Select all</string>
     <string name="fotos_vazio" formatted="false">No photos recorded yet.</string>
-    <string name="lista_adicionar_retificacao" formatted="false">+ Add Measurement</string>
+    <string name="lista_adicionar_retificacao" formatted="false">Add Measurement</string>
     <string name="lista_agenda_hoje" formatted="false">Today\'s schedule</string>
     <string name="lista_buscar_placeholder" formatted="false">Search job, FO, client or address</string>
     <string name="lista_filtro_concluida" formatted="false">Completed</string>

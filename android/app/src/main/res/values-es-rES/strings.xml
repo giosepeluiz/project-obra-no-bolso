@@ -150,7 +150,7 @@
     <string name="fotos_selecionadas_n" formatted="false">{n} seleccionada(s)</string>
     <string name="fotos_selecionar_todas" formatted="false">Seleccionar todas</string>
     <string name="fotos_vazio" formatted="false">Aún no hay fotos registradas.</string>
-    <string name="lista_adicionar_retificacao" formatted="false">+ Añadir Medición</string>
+    <string name="lista_adicionar_retificacao" formatted="false">Añadir Medición</string>
     <string name="lista_agenda_hoje" formatted="false">Agenda de hoy</string>
     <string name="lista_buscar_placeholder" formatted="false">Buscar obra, FO, cliente o dirección</string>
     <string name="lista_filtro_concluida" formatted="false">Completadas</string>

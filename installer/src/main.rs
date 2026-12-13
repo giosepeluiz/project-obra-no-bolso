@@ -264,6 +264,20 @@ fn main() {
 mod testes {
     use super::*;
 
+    /// Impede publicar um instalador com o pacote interno cortado ou corrompido.
+    #[test]
+    fn pacote_interno_esta_integro() {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(PAYLOAD_ZIP)).expect("pacote inválido");
+        let mut nomes = Vec::new();
+        for i in 0..zip.len() {
+            let mut entrada = zip.by_index(i).unwrap();
+            // Ler até ao fim confere o CRC de cada arquivo.
+            std::io::copy(&mut entrada, &mut std::io::sink()).unwrap();
+            nomes.push(entrada.name().to_string());
+        }
+        assert!(nomes.iter().any(|n| n == "obra-no-bolso-desktop.exe"), "{nomes:?}");
+    }
+
     /// Pasta temporária exclusiva do teste, com acento e espaço de propósito.
     fn pasta_teste(nome: &str) -> PathBuf {
         let p = std::env::temp_dir().join(format!("obra instalação {nome} {}", std::process::id()));

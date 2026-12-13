@@ -316,7 +316,7 @@ export function ObraDetalhe({
             )}
           </div>
           <p className="mt-1 text-xs text-[var(--color-muted-foreground)]">
-            {obra.dados.fo.valor ? `FO ${obra.dados.fo.valor} · ` : ""}
+            {obra.dados.fo.valor ? `FO ${obra.dados.fo.valor.replace(/^FO\s*/i, "")} · ` : ""}
             {t("comum.criado_em")}: {formatarDataHora(obra.criadoEm, idioma)} ·{" "}
             {t("comum.atualizado_em")}: {formatarDataHora(obra.atualizadoEm, idioma)}
           </p>

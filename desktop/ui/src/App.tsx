@@ -263,7 +263,7 @@ export function App({ api }: AppProps) {
                     >
                       <p className="truncate text-sm font-semibold">{o.dados.nome.valor}</p>
                       <p className="mt-0.5 truncate text-[11px] text-[var(--color-muted-foreground)]">
-                        {o.dados.fo.valor ? `FO ${o.dados.fo.valor} · ` : ""}
+                        {o.dados.fo.valor ? `FO ${o.dados.fo.valor.replace(/^FO\s*/i, "")} · ` : ""}
                         {o.dados.cliente.valor || o.dados.morada.valor || o.estado}
                       </p>
                     </button>

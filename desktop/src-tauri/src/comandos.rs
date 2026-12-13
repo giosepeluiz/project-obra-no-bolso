@@ -311,6 +311,20 @@ pub fn interpretar_coordenadas_com_banco(
     }
 }
 
+const MAX_NOME: usize = 200;
+const MAX_TEXTO: usize = 4000;
+
+/// Recusa textos absurdamente longos, que travam listas e nomes de pasta.
+fn validar_tamanhos(nome: Option<&str>, textos: &[&String]) -> Result<(), ErroDesktop> {
+    if nome.is_some_and(|n| n.trim().chars().count() > MAX_NOME) {
+        return Err(ErroDesktop::Validacao(format!("O nome da obra pode ter até {MAX_NOME} letras.")));
+    }
+    if textos.iter().any(|t| t.chars().count() > MAX_TEXTO) {
+        return Err(ErroDesktop::Validacao(format!("Cada campo pode ter até {MAX_TEXTO} letras.")));
+    }
+    Ok(())
+}
+
 pub fn criar_obra_impl(
     estado: &EstadoApp,
     input: NovaObraInput,
@@ -319,6 +333,10 @@ pub fn criar_obra_impl(
     if nome.is_empty() {
         return Err(ErroDesktop::Validacao("O nome da obra é obrigatório.".into()));
     }
+    validar_tamanhos(Some(nome), &[&input.fo, &input.orc, &input.cliente, &input.dono_da_obra,
+        &input.telefone, &input.contato, &input.material, &input.espessura, &input.frentes,
+        &input.instalacao, &input.pormenores, &input.data_visita, &input.tecnico, &input.morada,
+        &input.coordenada_ou_link])?;
     let agora = agora_utc_iso();
     let tipo = if input.eh_predio {
         TipoObra::Predio
@@ -387,6 +405,14 @@ pub fn atualizar_dados_obra_impl(
     estado: &EstadoApp,
     input: AtualizacaoObraInput,
 ) -> Result<RespostaObra, ErroDesktop> {
+    let textos: Vec<&String> = [&input.fo, &input.orc, &input.cliente, &input.dono_da_obra,
+        &input.telefone, &input.contato, &input.material, &input.espessura, &input.frentes,
+        &input.instalacao, &input.pormenores, &input.data_visita, &input.tecnico, &input.morada,
+        &input.coordenada_ou_link]
+        .into_iter()
+        .flatten()
+        .collect();
+    validar_tamanhos(input.nome.as_deref(), &textos)?;
     let agora = agora_utc_iso();
     let mut aviso_coordenada = None;
     let obra = {
@@ -892,6 +918,11 @@ pub fn enviar_arquivos_obra_impl(
 
                 let bytes =
                     std::fs::read(src).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                // Só entra como foto o que realmente abre como imagem.
+                if gerar_miniatura_512(&bytes).is_err() {
+                    avisos.push(format!("Não é uma imagem válida e ficou de fora: {caminho_str}"));
+                    continue;
+                }
                 let id = novo_id_v7();
 
                 if ext == "png" {
@@ -1870,6 +1901,14 @@ pub fn adicionar_apartamento_impl(
             .as_mut()
             .ok_or_else(|| ErroDesktop::Validacao("Esta obra não está configurada como prédio.".into()))?;
 
+        if predio
+            .apartamentos
+            .iter()
+            .any(|a| a.excluido_em.is_none() && a.nome.to_uppercase() == limpo.to_uppercase())
+        {
+            return Err(ErroDesktop::Validacao(format!("Já existe o apartamento {limpo}.")));
+        }
+
         predio.apartamentos.push(Apartamento {
             id: novo_id_v7(),
             nome: limpo.to_string(),
@@ -2015,6 +2054,26 @@ pub fn desvincular_equipamento_apartamento_impl(
     Ok(obra)
 }
 
+/// Antes de gravar por cima, copia o desenho atual para `.vN` e mantém as 3 versões anteriores.
+fn guardar_versao_desenho(pasta: &Path, nota_id: &str) -> Result<(), ErroDesktop> {
+    for ext in ["png", "json"] {
+        let atual = pasta.join(format!("desenho_{nota_id}.{ext}"));
+        if !atual.exists() {
+            continue;
+        }
+        let versao = |n: u8| pasta.join(format!("desenho_{nota_id}.v{n}.{ext}"));
+        // v1 é a mais recente; a v3 é substituída pela v2.
+        for n in [2u8, 1] {
+            if versao(n).exists() {
+                std::fs::rename(versao(n), versao(n + 1))
+                    .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            }
+        }
+        std::fs::copy(&atual, versao(1)).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    }
+    Ok(())
+}
+
 pub fn salvar_nota_desenho_impl(
     estado: &EstadoApp,
     input: NotaDesenhoInput,
@@ -2038,6 +2097,7 @@ pub fn salvar_nota_desenho_impl(
         .unwrap_or_else(novo_id_v7);
     let nome_png = format!("desenho_{nota_id}.png");
     let nome_tracos = format!("desenho_{nota_id}.json");
+    guardar_versao_desenho(&dir_desenhos, &nota_id)?;
     std::fs::write(dir_desenhos.join(&nome_png), &png_bytes)
         .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     std::fs::write(dir_desenhos.join(&nome_tracos), input.tracos_json.as_bytes())
@@ -2271,6 +2331,28 @@ pub fn listar_agenda_hoje_impl(
 
 /// Fase 3: exporta toda a obra para uma pasta local no PC escolhida pelo usuário,
 /// reconstruindo todas as fotos `.jxl` para `.jpg` original e gerando `RESUMO-OBRA.txt`.
+/// Nome para copiar `origem` para `pasta` sem sobrescrever um arquivo diferente.
+/// Usa só o nome final (sem pastas) e acrescenta " (2)", " (3)"… se preciso.
+fn nome_livre(pasta: &Path, nome: &str, origem: &Path) -> Result<String, ErroDesktop> {
+    let erro = |e: std::io::Error| ErroDesktop::Arquivo(e.to_string());
+    let base = Path::new(nome).file_name().and_then(|n| n.to_str()).unwrap_or("anexo");
+    let (raiz, ext) = match base.rsplit_once('.') {
+        Some((r, e)) if !r.is_empty() => (r, format!(".{e}")),
+        _ => (base, String::new()),
+    };
+    let conteudo = std::fs::read(origem).map_err(erro)?;
+    let mut candidato = base.to_string();
+    let mut n = 1;
+    loop {
+        let destino = pasta.join(&candidato);
+        if !destino.exists() || std::fs::read(&destino).map_err(erro)? == conteudo {
+            return Ok(candidato);
+        }
+        n += 1;
+        candidato = format!("{raiz} ({n}){ext}");
+    }
+}
+
 pub fn exportar_pasta_obra_pc_impl(
     estado: &EstadoApp,
     obra_id: &str,
@@ -2340,7 +2422,8 @@ pub fn exportar_pasta_obra_pc_impl(
         if src.exists() {
             std::fs::create_dir_all(&pasta_anexos)
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-            std::fs::copy(&src, pasta_anexos.join(&anexo.nome_original))
+            let nome = nome_livre(&pasta_anexos, &anexo.nome_original, &src)?;
+            std::fs::copy(&src, pasta_anexos.join(nome))
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
             arquivos_totais += 1;
         }
