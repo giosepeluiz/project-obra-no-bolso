@@ -219,6 +219,7 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         origem: OrigemNota::Obra,
         texto: "Versão do celular".into(),
         desenho: None,
+        midia: None,
         criada_em: "2026-12-12T10:00:00Z".into(),
         atualizado_em: "2026-12-12T10:05:00Z".into(),
         atualizado_por: "cel".into(),
@@ -252,6 +253,7 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         tecnico_agenda: ChaveConfig::nova("GIOSEPE".into(), "pc", agora),
         planilhas: ChaveConfig::nova(vec![], "pc", agora),
         nome_raiz: ChaveConfig::nova("OBRA NO BOLSO".into(), "pc", agora),
+        itens_checklist: None,
         categorias_equipamento: ChaveConfig::nova(categorias_iniciais("pc", agora), "pc", agora),
     };
     let mut cfg_pc = base.clone();

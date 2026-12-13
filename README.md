@@ -14,7 +14,8 @@
 - **Fotos em JPEG XL sem perda:** comprime fotos no aparelho usando `libjxl` mantendo reconstrução byte a byte idêntica ao JPEG original quando você baixa ou exporta no PC.
 - **Acesso à obra (fotos, vídeo e nota-ponteiro):** registre fotos e vídeos comprimidos do acesso (com botão para **silenciar o áudio antes de enviar**) e anote observações que aparecem automaticamente nas Notas sem duplicar registro.
 - **Equipamentos e categorias do seu jeito:** catálogo inicial pronto para uso, com atalhos para as mais usadas, medidas sempre em `cm` com ponto decimal (`.`) e criação/edição/exclusão de **qualquer** categoria (inclusive as iniciais).
-- **Notas, desenhos e conferência:** texto livre, solicitações ao cliente, alertas, croquis em canvas (com fundo quadriculado ou sobre foto da obra e dupla confirmação antes de limpar) e checklist de conferência antes de sair.
+- **Bancada e logística:** rodatampos, rasgos e rebaixo de escorrimento, doseador, triturador, tomada de bancada (com modelo e fotos), estacionamento, mais pessoas, transporte, grua, elevador e escadas. A lista de itens é sua: dá para criar, renomear e excluir.
+- **Notas, desenhos e conferência:** texto livre, gravação de áudio e vídeo, solicitações ao cliente, alertas, croquis em canvas (com fundo quadriculado ou sobre foto da obra e dupla confirmação antes de limpar) e checklist de conferência antes de sair.
 - **Prédios com apartamentos:** cadastre unidades com ordenação natural (`CV`, `R/C`, `1º ESQ`, `2º DTO`…) e gerencie equipamentos por prédio ou por apartamento.
 - **Coordenadas sem susto:** gera sempre links no padrão `https://coordenadas.arqueirover.de/?c=LAT,LNG` (6 casas decimais), lê links do Google Maps, Waze, Apple Maps e links curtos, e avisa se alguma coordenada parecer sem o sinal de menos.
 - **Lixeira com dupla confirmação:** nada é apagado de primeira; para limpar de vez é preciso digitar `LIMPAR`.
@@ -25,8 +26,8 @@
 
 As compilações prontas ficam disponíveis na aba **Releases** deste repositório:
 
-- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.3.3-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.3.3-windows-x64-portatil.zip`).
-- **Android (APK):** `ObraNoBolso-0.3.3-android-debug.apk` (Android 8.0 / API 26 ou superior).
+- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.4.0-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.4.0-windows-x64-portatil.zip`).
+- **Android (APK):** `ObraNoBolso-0.4.0-android-debug.apk` (Android 8.0 / API 26 ou superior).
 - **macOS:** workflow pronto em `.github/workflows/mac.yml` para geração da build Apple em runner macOS.
 
 ---

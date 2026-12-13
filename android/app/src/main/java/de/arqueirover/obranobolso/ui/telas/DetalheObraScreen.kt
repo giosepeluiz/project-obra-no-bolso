@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.dados.AppDatabase
+import de.arqueirover.obranobolso.dados.ItensObra
 import de.arqueirover.obranobolso.dados.CategoriaEquipamentoEntity
 import de.arqueirover.obranobolso.dados.ObraEntity
 import de.arqueirover.obranobolso.nucleo.ObraRepository
@@ -97,6 +99,8 @@ fun DetalheObraScreen(
     val notas by db.obraDao().observarNotas(obraId).collectAsState(initial = emptyList())
     val equipamentos by db.obraDao().observarEquipamentos(obraId).collectAsState(initial = emptyList())
     val categorias by db.categoriaDao().observarAtivas().collectAsState(initial = emptyList())
+    val itensChecklist by db.itemChecklistDao().observarTodos().collectAsState(initial = emptyList())
+    var abrirItensSheet by remember { mutableStateOf(false) }
     val apartamentos by db.obraDao().observarApartamentos(obraId).collectAsState(initial = emptyList())
 
     if (obra == null) {
@@ -106,7 +110,7 @@ fun DetalheObraScreen(
         return
     }
 
-    var aba by remember { mutableIntStateOf(0) }
+    var aba by rememberSaveable(obraId) { mutableIntStateOf(0) }
     var abrirCategoriasSheet by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -155,6 +159,7 @@ fun DetalheObraScreen(
             add(stringResource(R.string.aba_acesso_obra))
             add(stringResource(R.string.aba_notas))
             add(stringResource(R.string.aba_equipamentos))
+            add(stringResource(R.string.aba_itens))
             add(stringResource(R.string.aba_conferencia))
             add(stringResource(R.string.aba_localizacao))
             if (obra.tipo == "predio") add(stringResource(R.string.aba_predio))
@@ -337,6 +342,13 @@ fun DetalheObraScreen(
                         ) { Text(stringResource(R.string.aba_desenho)) }
                     }
 
+                    // O texto digitado vira o título da gravação.
+                    GravadorNota(obra.id) { tipo, arquivo ->
+                        val titulo = notaTxt
+                        notaTxt = ""
+                        scope.launch { repository.salvarNotaMidia(obra.id, tipo, titulo, arquivo) }
+                    }
+
                     if (abrirDesenho) {
                         CanvasDesenhoAndroid(
                             onSalvar = { titulo, bytes, quad ->
@@ -357,7 +369,13 @@ fun DetalheObraScreen(
                                         fontWeight = FontWeight.Bold,
                                     )
                                 }
-                                Text(n.texto, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    n.texto.ifEmpty {
+                                        stringResource(if (n.tipo == "video") R.string.notas_gravacao_video else R.string.notas_gravacao_audio)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                n.midiaCaminho?.let { TocadorNota(n.tipo, it) }
                                 Text(n.criadaEm, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -409,6 +427,20 @@ fun DetalheObraScreen(
                 }
 
                 4 -> {
+                    val tomada = equipamentos.firstOrNull { it.categoriaId == "tomada-bancada" }
+                    ItensObraAba(
+                        itens = ItensObra(obra.itensJson),
+                        lista = itensChecklist,
+                        onGerenciar = { abrirItensSheet = true },
+                        tomada = tomada,
+                        fotos = fotos.filter { it.contexto == "equipamento" },
+                        onResponder = { id, r -> scope.launch { repository.responderItem(obra.id, id, r) } },
+                        onModelo = { eq, modelo -> scope.launch { repository.atualizarModeloEquipamento(eq.id, modelo) } },
+                        onFotografar = { onAbrirCamera("equipamento") },
+                    )
+                }
+
+                5 -> {
                     // Conferência antes de sair
                     val itens = listOf(
                         stringResource(R.string.conferencia_regua) to obra.conferenciaRegua,
@@ -446,7 +478,7 @@ fun DetalheObraScreen(
                     }
                 }
 
-                5 -> {
+                6 -> {
                     // Localização da obra com aviso da rua + T-033
                     var entrada by remember { mutableStateOf("") }
                     Text(stringResource(R.string.localizacao_aviso_rua), style = MaterialTheme.typography.bodyMedium)
@@ -490,7 +522,7 @@ fun DetalheObraScreen(
                     ) { Text(stringResource(R.string.comum_salvar)) }
                 }
 
-                6 -> {
+                7 -> {
                     // Apartamentos de Prédio ordenados naturalmente
                     var aptNome by remember { mutableStateOf("") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -522,11 +554,42 @@ fun DetalheObraScreen(
         }
     }
 
+    if (abrirItensSheet) {
+        val linhas = itensChecklist.filter { it.excluidoEm == null }
+            .map { LinhaGerenciador(it.id, nomeDoItem(it), it.grupo) }
+        GerenciarCategoriasSheet(
+            categorias = linhas,
+            onFechar = { abrirItensSheet = false },
+            onAdicionar = { r, g, t -> scope.launch { repository.adicionarItem(r, g, t) } },
+            onEditar = { id, r, g ->
+                val atual = linhas.firstOrNull { it.id == id }?.rotulo.orEmpty()
+                scope.launch { repository.editarItem(id, atual, r, g) }
+            },
+            onExcluir = { id -> scope.launch { repository.excluirItem(id) } },
+            onRestaurarPadroes = { scope.launch { repository.restaurarItensPadrao() } },
+            titulo = R.string.itens_gerenciar,
+            rotuloNovo = R.string.itens_novo,
+            rotuloRestaurar = R.string.itens_restaurar,
+            tituloEditar = R.string.itens_editar,
+            tituloExcluir = R.string.itens_excluir,
+            perguntaExcluir = R.string.itens_confirmar_excluir,
+            grupos = listOf(
+                "bancada" to stringResource(R.string.itens_bancada),
+                "logistica" to stringResource(R.string.itens_logistica),
+            ),
+            tipos = listOf(
+                "simNao" to stringResource(R.string.itens_tipo_simNao),
+                "lado" to stringResource(R.string.itens_tipo_lado),
+                "nivel" to stringResource(R.string.itens_tipo_nivel),
+            ),
+        )
+    }
+
     if (abrirCategoriasSheet) {
         GerenciarCategoriasSheet(
-            categorias = categorias,
+            categorias = categorias.map { LinhaGerenciador(it.id, it.rotulo, it.grupo) },
             onFechar = { abrirCategoriasSheet = false },
-            onAdicionar = { r, g -> scope.launch { repository.adicionarCategoria(r, g) } },
+            onAdicionar = { r, g, _ -> scope.launch { repository.adicionarCategoria(r, g) } },
             onEditar = { id, r, g -> scope.launch { repository.editarCategoria(id, r, g) } },
             onExcluir = { id -> scope.launch { repository.excluirCategoria(id) } },
             onRestaurarPadroes = { scope.launch { repository.restaurarCategoriasPadrao() } },
@@ -630,18 +693,42 @@ private fun CanvasDesenhoAndroid(
     }
 }
 
+/** Linha do gerenciador, comum a categorias e itens do checklist. */
+private data class LinhaGerenciador(val id: String, val rotulo: String, val grupo: String)
+
+/** Escolha única em botões empilhados; sem opções, não desenha nada. */
+@Composable
+private fun Escolhas(opcoes: List<Pair<String, String>>, valor: String, onEscolher: (String) -> Unit) {
+    opcoes.forEach { (v, nome) ->
+        OutlinedButton(
+            onClick = { onEscolher(v) },
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+        ) { Text((if (v == valor) "✓ " else "") + nome) }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GerenciarCategoriasSheet(
-    categorias: List<CategoriaEquipamentoEntity>,
+    categorias: List<LinhaGerenciador>,
     onFechar: () -> Unit,
-    onAdicionar: (String, String) -> Unit,
+    onAdicionar: (rotulo: String, grupo: String, tipo: String) -> Unit,
     onEditar: (String, String, String) -> Unit,
     onExcluir: (String) -> Unit,
     onRestaurarPadroes: () -> Unit,
+    titulo: Int = R.string.equipamentos_gerenciar_categorias,
+    rotuloNovo: Int = R.string.equipamentos_nova_categoria,
+    tituloEditar: Int = R.string.equipamentos_editar_categoria,
+    tituloExcluir: Int = R.string.equipamentos_excluir_categoria,
+    perguntaExcluir: Int = R.string.equipamentos_confirmar_excluir_cat,
+    rotuloRestaurar: Int = R.string.equipamentos_restaurar_padroes,
+    grupos: List<Pair<String, String>> = emptyList(),
+    tipos: List<Pair<String, String>> = emptyList(),
 ) {
+    var novoTipo by remember { mutableStateOf("simNao") }
+    var editGrupo by remember { mutableStateOf("") }
     var novoRotulo by remember { mutableStateOf("") }
-    var novoGrupo by remember { mutableStateOf("Cozinha") }
+    var novoGrupo by remember { mutableStateOf(grupos.firstOrNull()?.first ?: "Cozinha") }
     var editId by remember { mutableStateOf<String?>(null) }
     var editRotulo by remember { mutableStateOf("") }
     var excluirId by remember { mutableStateOf<String?>(null) }
@@ -654,23 +741,26 @@ private fun GerenciarCategoriasSheet(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.equipamentos_gerenciar_categorias), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(titulo), style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = novoRotulo,
                     onValueChange = { novoRotulo = it },
-                    label = { Text(stringResource(R.string.equipamentos_nova_categoria)) },
+                    label = { Text(stringResource(rotuloNovo)) },
                     modifier = Modifier.weight(1f),
                 )
                 Button(
                     enabled = novoRotulo.isNotBlank(),
                     onClick = {
-                        onAdicionar(novoRotulo, novoGrupo)
+                        onAdicionar(novoRotulo, novoGrupo, novoTipo)
                         novoRotulo = ""
                     },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) { Text(stringResource(R.string.comum_adicionar)) }
             }
+
+            Escolhas(grupos, novoGrupo) { novoGrupo = it }
+            Escolhas(tipos, novoTipo) { novoTipo = it }
 
             categorias.forEach { cat ->
                 Row(
@@ -680,18 +770,20 @@ private fun GerenciarCategoriasSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${cat.rotulo} (${cat.grupo})", modifier = Modifier.weight(1f))
+                    val grupo = grupos.firstOrNull { it.first == cat.grupo }?.second ?: cat.grupo
+                    Text("${cat.rotulo} ($grupo)", modifier = Modifier.weight(1f))
                     IconButton(
                         onClick = {
                             editId = cat.id
                             editRotulo = cat.rotulo
+                            editGrupo = cat.grupo
                         },
                         modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                    ) { Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.equipamentos_editar_categoria)) }
+                    ) { Icon(Icons.Rounded.Edit, contentDescription = stringResource(tituloEditar)) }
                     IconButton(
                         onClick = { excluirId = cat.id },
                         modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                    ) { Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.equipamentos_excluir_categoria)) }
+                    ) { Icon(Icons.Rounded.Delete, contentDescription = stringResource(tituloExcluir)) }
                 }
             }
 
@@ -700,22 +792,25 @@ private fun GerenciarCategoriasSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp),
-            ) { Text(stringResource(R.string.equipamentos_restaurar_padroes)) }
+            ) { Text(stringResource(rotuloRestaurar)) }
         }
     }
 
     editId?.let { id ->
         AlertDialog(
             onDismissRequest = { editId = null },
-            title = { Text(stringResource(R.string.equipamentos_editar_categoria)) },
+            title = { Text(stringResource(tituloEditar)) },
             text = {
-                OutlinedTextField(value = editRotulo, onValueChange = { editRotulo = it }, singleLine = true)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = editRotulo, onValueChange = { editRotulo = it }, singleLine = true)
+                    Escolhas(grupos, editGrupo) { editGrupo = it }
+                }
             },
             confirmButton = {
                 Button(
                     enabled = editRotulo.isNotBlank(),
                     onClick = {
-                        onEditar(id, editRotulo, "Cozinha")
+                        onEditar(id, editRotulo, editGrupo)
                         editId = null
                     },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
@@ -730,8 +825,8 @@ private fun GerenciarCategoriasSheet(
     excluirId?.let { id ->
         AlertDialog(
             onDismissRequest = { excluirId = null },
-            title = { Text(stringResource(R.string.equipamentos_excluir_categoria)) },
-            text = { Text(stringResource(R.string.equipamentos_confirmar_excluir_cat)) },
+            title = { Text(stringResource(tituloExcluir)) },
+            text = { Text(stringResource(perguntaExcluir)) },
             confirmButton = {
                 Button(
                     onClick = {

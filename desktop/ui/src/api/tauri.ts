@@ -4,6 +4,8 @@ import type {
   BootstrapApp,
   CategoriaEquipamento,
   Conferencia,
+  ItemChecklist,
+  Resposta,
   ConfigSincronizada,
   ContextoFoto,
   IndiceLixeira,
@@ -101,6 +103,14 @@ export interface ApiDesktop {
   apagarDadosLocaisSeguro: () => Promise<void>;
   abrirLinkExterno: (url: string) => Promise<void>;
   atualizarConferencia: (obraId: string, conferencia: Conferencia) => Promise<Obra>;
+  salvarNotaMidia: (obraId: string, tipo: "audio" | "video", titulo: string, base64: string, duracaoMs: number) => Promise<Obra>;
+  lerMidiaNota: (obraId: string, notaId: string) => Promise<string>;
+  responderItem: (obraId: string, itemId: string, resposta: Resposta) => Promise<Obra>;
+  adicionarItemChecklist: (rotulo: string, grupo: string, tipo: string) => Promise<ItemChecklist[]>;
+  editarItemChecklist: (id: string, rotulo: string, grupo: string) => Promise<ItemChecklist[]>;
+  excluirItemChecklist: (id: string) => Promise<ItemChecklist[]>;
+  restaurarItensChecklist: () => Promise<ItemChecklist[]>;
+  enviarFotosEquipamento: (obraId: string, equipamentoId: string, caminhos: string[]) => Promise<{ obra: Obra; avisos: string[] }>;
   adicionarApartamento: (obraId: string, nome: string) => Promise<Obra>;
   atualizarModoEquipamentosPredio: (obraId: string, modo: ModoEquipamentosPredio) => Promise<Obra>;
   salvarNotaDesenho: (input: NotaDesenhoPayload) => Promise<Obra>;
@@ -154,6 +164,16 @@ export const apiTauri: ApiDesktop = {
   importarDadosLocais: (origem) => invoke("importar_dados_locais_cmd", { origem }),
   apagarDadosLocaisSeguro: () => invoke("apagar_dados_locais_seguro_cmd"),
   abrirLinkExterno: (url) => invoke("abrir_link_externo_cmd", { url }),
+  salvarNotaMidia: (obraId, tipo, titulo, base64, duracaoMs) =>
+    invoke("salvar_nota_midia_cmd", { obraId, tipo, titulo, base64, duracaoMs }),
+  lerMidiaNota: (obraId, notaId) => invoke("ler_midia_nota_cmd", { obraId, notaId }),
+  responderItem: (obraId, itemId, resposta) => invoke("responder_item_obra_cmd", { obraId, itemId, resposta }),
+  adicionarItemChecklist: (rotulo, grupo, tipo) => invoke("adicionar_item_checklist_cmd", { rotulo, grupo, tipo }),
+  editarItemChecklist: (id, rotulo, grupo) => invoke("editar_item_checklist_cmd", { id, rotulo, grupo }),
+  excluirItemChecklist: (id) => invoke("excluir_item_checklist_cmd", { id }),
+  restaurarItensChecklist: () => invoke("restaurar_itens_checklist_cmd"),
+  enviarFotosEquipamento: (obraId, equipamentoId, caminhos) =>
+    invoke("enviar_fotos_equipamento_cmd", { obraId, equipamentoId, caminhos }),
   atualizarConferencia: (obraId, conferencia) =>
     invoke("atualizar_conferencia_cmd", { obraId, conferencia }),
   adicionarApartamento: (obraId, nome) => invoke("adicionar_apartamento_cmd", { obraId, nome }),

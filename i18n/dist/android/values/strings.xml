@@ -233,4 +233,51 @@
     <string name="falha_texto" formatted="false">Este é o registro do erro. Ele fica só no aparelho: compartilhe para que possa ser corrigido.</string>
     <string name="falha_compartilhar" formatted="false">Compartilhar o erro</string>
     <string name="falha_continuar" formatted="false">Abrir o app</string>
+    <string name="aba_itens" formatted="false">Bancada e logística</string>
+    <string name="itens_bancada" formatted="false">Detalhes da bancada</string>
+    <string name="itens_logistica" formatted="false">Logística e entrega</string>
+    <string name="itens_sim" formatted="false">Sim</string>
+    <string name="itens_nao" formatted="false">Não</string>
+    <string name="itens_lado" formatted="false">lado</string>
+    <string name="itens_esquerda" formatted="false">Esquerda</string>
+    <string name="itens_direita" formatted="false">Direita</string>
+    <string name="itens_modelo_tomada" formatted="false">Modelo da tomada</string>
+    <string name="itens_fotos_tomada" formatted="false">Fotos da tomada</string>
+    <string name="itens_observacao" formatted="false">Observação</string>
+    <string name="itens_facil" formatted="false">Fácil</string>
+    <string name="itens_medio" formatted="false">Médio</string>
+    <string name="itens_dificil" formatted="false">Difícil</string>
+    <string name="itens_gerenciar" formatted="false">Gerenciar itens</string>
+    <string name="itens_novo" formatted="false">Novo item</string>
+    <string name="itens_tipo_resposta" formatted="false">Tipo de resposta</string>
+    <string name="itens_tipo_simNao" formatted="false">Sim ou não</string>
+    <string name="itens_tipo_lado" formatted="false">Sim ou não, com lado</string>
+    <string name="itens_tipo_nivel" formatted="false">Dificuldade e observação</string>
+    <string name="itens_f_rodatampos" formatted="false">Rodatampos</string>
+    <string name="itens_f_rasgos" formatted="false">Rasgos de escorrimento</string>
+    <string name="itens_f_rebaixo" formatted="false">Rebaixo de escorrimento</string>
+    <string name="itens_f_doseador" formatted="false">Doseador</string>
+    <string name="itens_f_triturador" formatted="false">Triturador</string>
+    <string name="itens_f_tomada_bancada" formatted="false">Tomada de bancada</string>
+    <string name="itens_f_estacionamento" formatted="false">Estacionamento</string>
+    <string name="itens_f_mais_pessoas" formatted="false">Precisa de mais pessoas</string>
+    <string name="itens_f_carro" formatted="false">Precisa de carro de transporte</string>
+    <string name="itens_f_grua" formatted="false">Precisa de grua ou plataforma elevatória</string>
+    <string name="itens_f_elevador" formatted="false">Cabe no elevador</string>
+    <string name="itens_f_escadas" formatted="false">Passa pelas escadas</string>
+    <string name="itens_editar">Editar item</string>
+    <string name="itens_excluir">Excluir item</string>
+    <string name="itens_confirmar_excluir">Excluir este item? As respostas já dadas nas obras são mantidas.</string>
+    <string name="notas_gravar_audio">Gravar áudio</string>
+    <string name="notas_gravar_video">Gravar vídeo</string>
+    <string name="notas_parar">Parar e guardar</string>
+    <string name="notas_gravando">Gravando</string>
+    <string name="notas_ouvir">Ouvir</string>
+    <string name="notas_ver_video">Ver vídeo</string>
+    <string name="notas_erro_midia">Não foi possível usar o microfone ou a câmera. Confira a permissão.</string>
+    <string name="notas_confirmar_excluir_gravacao">Excluir esta gravação?</string>
+    <string name="notas_gravacao_audio">Áudio</string>
+    <string name="notas_gravacao_video">Vídeo</string>
+    <string name="notas_parar_ouvir">Parar</string>
+    <string name="itens_restaurar">Restaurar itens iniciais</string>
 </resources>

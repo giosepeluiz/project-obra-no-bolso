@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -100,6 +101,7 @@ class MainActivity : ComponentActivity() {
 
             run {
                 ObraNoBolsoTheme(tema = config.tema, fonte = config.fonte) {
+                    val estadoTelas = rememberSaveableStateHolder()
                     val camCtx = cameraContexto
                     val obraIdAtual = obraAbertaId
 
@@ -114,13 +116,15 @@ class MainActivity : ComponentActivity() {
                     } else if (obraIdAtual != null) {
                         Scaffold { padding ->
                             Box(modifier = Modifier.padding(padding)) {
-                                DetalheObraScreen(
-                                    obraId = obraIdAtual,
-                                    db = db,
-                                    repository = repository,
-                                    onVoltar = { obraAbertaId = null },
-                                    onAbrirCamera = { ctx -> cameraContexto = ctx },
-                                )
+                                estadoTelas.SaveableStateProvider(obraIdAtual) {
+                                    DetalheObraScreen(
+                                        obraId = obraIdAtual,
+                                        db = db,
+                                        repository = repository,
+                                        onVoltar = { obraAbertaId = null },
+                                        onAbrirCamera = { ctx -> cameraContexto = ctx },
+                                    )
+                                }
                             }
                         }
                     } else {

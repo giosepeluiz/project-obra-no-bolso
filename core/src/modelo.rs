@@ -293,6 +293,18 @@ pub enum TipoNota {
     SolicitarCliente,
     Alerta,
     Desenho,
+    Audio,
+    Video,
+}
+
+/// Gravação de áudio ou vídeo presa a uma nota.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MidiaNota {
+    pub arquivo: String,
+    pub sha256: String,
+    pub bytes: u64,
+    pub duracao_ms: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,6 +333,8 @@ pub struct Nota {
     pub texto: String,
     #[serde(default)]
     pub desenho: Option<DesenhoMeta>,
+    #[serde(default)]
+    pub midia: Option<MidiaNota>,
     pub criada_em: String,
     pub atualizado_em: String,
     pub atualizado_por: String,
@@ -454,6 +468,8 @@ pub struct Obra {
     #[serde(default)]
     pub conferencia: Conferencia,
     #[serde(default)]
+    pub itens: crate::itens::ItensObra,
+    #[serde(default)]
     pub predio: Option<Predio>,
     #[serde(default)]
     pub anexos: Vec<Anexo>,
@@ -571,6 +587,9 @@ pub struct ConfigSincronizada {
     pub planilhas: ChaveConfig<Vec<PlanilhaVinculada>>,
     pub nome_raiz: ChaveConfig<String>,
     pub categorias_equipamento: ChaveConfig<Vec<CategoriaEquipamento>>,
+    /// Ausente em configurações antigas: vale a lista de fábrica.
+    #[serde(default)]
+    pub itens_checklist: Option<ChaveConfig<Vec<crate::itens::ItemChecklist>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

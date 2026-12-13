@@ -145,6 +145,14 @@ function criarMockApi(): ApiDesktop {
 
   return {
     obterBootstrap: async () => boot(),
+    salvarNotaMidia: async () => { throw new Error("sem mock"); },
+    lerMidiaNota: async () => { throw new Error("sem mock"); },
+    responderItem: async () => { throw new Error("sem mock: responderItem"); },
+    adicionarItemChecklist: async () => { throw new Error("sem mock: adicionarItemChecklist"); },
+    editarItemChecklist: async () => { throw new Error("sem mock: editarItemChecklist"); },
+    excluirItemChecklist: async () => { throw new Error("sem mock: excluirItemChecklist"); },
+    restaurarItensChecklist: async () => { throw new Error("sem mock: restaurarItensChecklist"); },
+    enviarFotosEquipamento: async () => { throw new Error("sem mock: enviarFotosEquipamento"); },
     criarObra: async (inp) => ({ obra: { ...obras[0], id: "obra-2", dados: { ...obras[0].dados, nome: campo(inp.nome) } } }),
     atualizarDadosObra: async (patch) => {
       if (patch.coordenadaOuLink?.includes("38.693292,9.2983144")) {

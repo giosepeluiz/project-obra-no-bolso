@@ -29,6 +29,8 @@ import type {
   ContextoFoto,
   EstadoConferencia,
   IdiomaApp,
+  ItemChecklist,
+  Resposta,
   ModoEquipamentosPredio,
   Obra,
   RespostaCoordenada,
@@ -37,8 +39,10 @@ import type {
 import type { EquipamentoPayload, NotaDesenhoPayload, NovaObraPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
 import { DesenhoCanvas } from "./DesenhoCanvas";
+import { GravadorNota, TocadorNota } from "./NotaMidia";
+import { ItensObraPainel } from "./ItensObraPainel";
 
-type AbaDetalhe = "fotos" | "acesso" | "desenho" | "conferencia" | "dados" | "predio";
+type AbaDetalhe = "fotos" | "acesso" | "desenho" | "itens" | "conferencia" | "dados" | "predio";
 
 interface Props {
   obra: Obra;
@@ -62,9 +66,15 @@ interface Props {
   onExcluirEquipamento: (eqId: string) => Promise<void>;
   onAbrirGerenciarCategorias: () => void;
   onAtualizarConferencia: (conf: Conferencia) => Promise<void>;
+  itensChecklist: ItemChecklist[];
+  onResponderItem: (itemId: string, resposta: Resposta) => Promise<void>;
+  onGerenciarItens: () => void;
+  onFotosEquipamento: (equipamentoId: string) => Promise<void>;
   onAdicionarApartamento: (nome: string) => Promise<void>;
   onAtualizarModoPredio: (modo: ModoEquipamentosPredio) => Promise<void>;
   onSalvarDesenho: (payload: NotaDesenhoPayload) => Promise<void>;
+  onGravacao: (tipo: "audio" | "video", titulo: string, base64: string, duracaoMs: number) => Promise<void>;
+  onLerGravacao: (notaId: string) => Promise<string>;
   onAbrirLink: (url: string) => void;
 }
 
@@ -90,9 +100,15 @@ export function ObraDetalhe({
   onExcluirEquipamento,
   onAbrirGerenciarCategorias,
   onAtualizarConferencia,
+  itensChecklist,
+  onResponderItem,
+  onGerenciarItens,
+  onFotosEquipamento,
   onAdicionarApartamento,
   onAtualizarModoPredio,
   onSalvarDesenho,
+  onGravacao,
+  onLerGravacao,
   onAbrirLink,
 }: Props) {
   const [aba, setAba] = useState<AbaDetalhe>("fotos");
@@ -255,6 +271,7 @@ export function ObraDetalhe({
 
   function formatarNotasParaCopia(): string {
     return notasAtivas
+      .filter((n) => n.texto)
       .map((n) => {
         const tag = n.origem === "acesso_obra" ? `[${t("notas.ponteiro_acesso")}] ` : "";
         return `${tag}${n.texto}`;
@@ -370,6 +387,7 @@ export function ObraDetalhe({
                 ["fotos", `${t("aba.fotos")} (${fotosObra.length})`],
                 ["acesso", t("aba.acesso_obra")],
                 ["desenho", t("aba.desenho")],
+                ["itens", t("aba.itens")],
                 ["conferencia", t("aba.conferencia")],
                 ...(obra.tipo === "predio" ? ([["predio", t("aba.predio")]] as [AbaDetalhe, string][]) : []),
                 ["dados", t("aba.dados_historico")],
@@ -702,6 +720,34 @@ export function ObraDetalhe({
             </div>
           )}
 
+          {aba === "itens" && (
+            <ItensObraPainel
+              key={obra.id}
+              obra={obra}
+              idioma={idioma}
+              itens={itensChecklist}
+              onResponder={onResponderItem}
+              onGerenciar={onGerenciarItens}
+              onSalvarModelo={(eq, modelo) =>
+                onSalvarEquipamento({
+                  obraId: obra.id,
+                  equipamentoId: eq.id,
+                  categoria: eq.categoria,
+                  rotulo: eq.rotulo,
+                  marca: eq.marca,
+                  modelo,
+                  referencia: eq.referencia,
+                  instalacao: eq.instalacao,
+                  origemFornecido: eq.origem === "fornecido",
+                  medidaCorte: eq.medidaCorte,
+                  observacao: eq.observacao,
+                })
+              }
+              onFotos={onFotosEquipamento}
+              onLerFotoUrl={onLerFotoUrl}
+            />
+          )}
+
           {aba === "predio" && obra.predio && (
             <div className="space-y-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -985,6 +1031,15 @@ export function ObraDetalhe({
                   +
                 </button>
               </div>
+              {/* O texto digitado vira o título da gravação */}
+              <GravadorNota
+                key={obra.id}
+                idioma={idioma}
+                onGravado={async (tipo, base64, ms) => {
+                  await onGravacao(tipo, notaTexto, base64, ms);
+                  setNotaTexto("");
+                }}
+              />
             </div>
 
             {notasAtivas.length === 0 ? (
@@ -1024,7 +1079,10 @@ export function ObraDetalhe({
                         <button
                           type="button"
                           aria-label={t("comum.excluir")}
-                          onClick={() => void onExcluirNota(n.id)}
+                          onClick={() => {
+                            // Gravação só sai com confirmação.
+                            if (!n.midia || window.confirm(t("notas.confirmar_excluir_gravacao"))) void onExcluirNota(n.id);
+                          }}
                           className="p-0.5 text-[var(--status-err-fg)]"
                         >
                           <Trash2 className="h-3 w-3" />
@@ -1051,7 +1109,10 @@ export function ObraDetalhe({
                         </button>
                       </div>
                     ) : (
-                      <p className="text-[var(--color-foreground)]">{n.texto}</p>
+                      <p className="text-[var(--color-foreground)]">{n.texto || (n.midia ? t(`notas.gravacao_${n.tipo}`) : "")}</p>
+                    )}
+                    {n.midia && (n.tipo === "audio" || n.tipo === "video") && (
+                      <TocadorNota idioma={idioma} tipo={n.tipo} carregar={() => onLerGravacao(n.id)} />
                     )}
                     <p className="mt-1 text-[10px] text-[var(--color-muted-foreground)]">
                       {formatarDataHora(n.criadaEm, idioma)}

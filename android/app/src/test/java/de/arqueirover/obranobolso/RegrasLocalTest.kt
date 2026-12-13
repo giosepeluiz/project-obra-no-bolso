@@ -66,6 +66,6 @@ class RegrasLocalTest {
         assertEquals(1.0f, fatorFonte("medio"), 0.001f)
         assertEquals(1.15f, fatorFonte("grande"), 0.001f)
         assertEquals(1.30f, fatorFonte("muito_grande"), 0.001f)
-        assertEquals("0.3.3", BuildConfig.VERSION_NAME)
+        assertEquals("0.4.0", BuildConfig.VERSION_NAME)
     }
 }

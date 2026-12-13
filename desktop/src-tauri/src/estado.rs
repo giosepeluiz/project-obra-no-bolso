@@ -127,6 +127,7 @@ pub fn config_padrao_inicial(aparelho_id: &str, agora: &str) -> ConfigSincroniza
         tecnico_agenda: ChaveConfig::nova(String::new(), aparelho_id, agora),
         planilhas: ChaveConfig::nova(Vec::new(), aparelho_id, agora),
         nome_raiz: ChaveConfig::nova("OBRA NO BOLSO".into(), aparelho_id, agora),
+        itens_checklist: None,
         categorias_equipamento: ChaveConfig::nova(
             categorias_iniciais(aparelho_id, agora),
             aparelho_id,

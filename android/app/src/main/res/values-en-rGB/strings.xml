@@ -233,4 +233,51 @@
     <string name="falha_texto" formatted="false">This is the error record. It stays on this device: share it so it can be fixed.</string>
     <string name="falha_compartilhar" formatted="false">Share the error</string>
     <string name="falha_continuar" formatted="false">Open the app</string>
+    <string name="aba_itens" formatted="false">Worktop and logistics</string>
+    <string name="itens_bancada" formatted="false">Worktop details</string>
+    <string name="itens_logistica" formatted="false">Logistics and delivery</string>
+    <string name="itens_sim" formatted="false">Yes</string>
+    <string name="itens_nao" formatted="false">No</string>
+    <string name="itens_lado" formatted="false">side</string>
+    <string name="itens_esquerda" formatted="false">Left</string>
+    <string name="itens_direita" formatted="false">Right</string>
+    <string name="itens_modelo_tomada" formatted="false">Socket model</string>
+    <string name="itens_fotos_tomada" formatted="false">Socket photos</string>
+    <string name="itens_observacao" formatted="false">Note</string>
+    <string name="itens_facil" formatted="false">Easy</string>
+    <string name="itens_medio" formatted="false">Medium</string>
+    <string name="itens_dificil" formatted="false">Hard</string>
+    <string name="itens_gerenciar" formatted="false">Manage items</string>
+    <string name="itens_novo" formatted="false">New item</string>
+    <string name="itens_tipo_resposta" formatted="false">Answer type</string>
+    <string name="itens_tipo_simNao" formatted="false">Yes or no</string>
+    <string name="itens_tipo_lado" formatted="false">Yes or no, with side</string>
+    <string name="itens_tipo_nivel" formatted="false">Difficulty and note</string>
+    <string name="itens_f_rodatampos" formatted="false">Upstands</string>
+    <string name="itens_f_rasgos" formatted="false">Drainer grooves</string>
+    <string name="itens_f_rebaixo" formatted="false">Recessed drainer</string>
+    <string name="itens_f_doseador" formatted="false">Soap dispenser</string>
+    <string name="itens_f_triturador" formatted="false">Waste disposer</string>
+    <string name="itens_f_tomada_bancada" formatted="false">Worktop socket</string>
+    <string name="itens_f_estacionamento" formatted="false">Parking</string>
+    <string name="itens_f_mais_pessoas" formatted="false">Needs more people</string>
+    <string name="itens_f_carro" formatted="false">Needs a transport vehicle</string>
+    <string name="itens_f_grua" formatted="false">Needs a crane or lifting platform</string>
+    <string name="itens_f_elevador" formatted="false">Fits in the lift</string>
+    <string name="itens_f_escadas" formatted="false">Fits up the stairs</string>
+    <string name="itens_editar">Edit item</string>
+    <string name="itens_excluir">Delete item</string>
+    <string name="itens_confirmar_excluir">Delete this item? Answers already given on jobs are kept.</string>
+    <string name="notas_gravar_audio">Record audio</string>
+    <string name="notas_gravar_video">Record video</string>
+    <string name="notas_parar">Stop and keep</string>
+    <string name="notas_gravando">Recording</string>
+    <string name="notas_ouvir">Listen</string>
+    <string name="notas_ver_video">Watch video</string>
+    <string name="notas_erro_midia">Could not use the microphone or camera. Check the permission.</string>
+    <string name="notas_confirmar_excluir_gravacao">Delete this recording?</string>
+    <string name="notas_gravacao_audio">Audio</string>
+    <string name="notas_gravacao_video">Video</string>
+    <string name="notas_parar_ouvir">Stop</string>
+    <string name="itens_restaurar">Restore default items</string>
 </resources>

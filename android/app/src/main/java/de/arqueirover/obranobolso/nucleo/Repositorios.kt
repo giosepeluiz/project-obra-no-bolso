@@ -3,6 +3,10 @@ package de.arqueirover.obranobolso.nucleo
 import android.content.Context
 import android.net.Uri
 import de.arqueirover.obranobolso.dados.ApartamentoEntity
+import de.arqueirover.obranobolso.dados.ItemChecklistEntity
+import de.arqueirover.obranobolso.dados.ItensObra
+import de.arqueirover.obranobolso.dados.Resposta
+import de.arqueirover.obranobolso.dados.itensDeFabrica
 import de.arqueirover.obranobolso.dados.AppDatabase
 import de.arqueirover.obranobolso.dados.CategoriaEquipamentoEntity
 import de.arqueirover.obranobolso.dados.EquipamentoEntity
@@ -29,6 +33,7 @@ class ObraRepository(
             val iniciais = bridge.categoriasIniciais(RegrasLocal.agoraIsoUtc())
             db.categoriaDao().salvarTodas(iniciais)
         }
+        if (db.itemChecklistDao().contarTodos() == 0) db.itemChecklistDao().salvarTodos(itensDeFabrica())
     }
 
     suspend fun criarObra(
@@ -267,6 +272,29 @@ class ObraRepository(
         db.obraDao().salvarNota(nota)
     }
 
+    /** Cria a nota de uma gravação já escrita no aparelho; arquivo vazio não vira nota. */
+    suspend fun salvarNotaMidia(obraId: String, tipo: String, titulo: String, arquivo: File) {
+        if (!arquivo.isFile || arquivo.length() == 0L) return
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.obraDao().salvarNota(
+            NotaEntity(
+                id = bridge.novoId(),
+                obraId = obraId,
+                tipo = tipo,
+                origem = "obra",
+                texto = titulo.trim().take(200),
+                desenhoCaminhoPng = null,
+                desenhoQuadriculado = false,
+                historicoJson = "[]",
+                criadaEm = agora,
+                atualizadoEm = agora,
+                versao = 1L,
+                excluidoEm = null,
+                midiaCaminho = arquivo.absolutePath,
+            )
+        )
+    }
+
     suspend fun salvarNotaDesenho(
         obraId: String,
         titulo: String,
@@ -328,6 +356,60 @@ class ObraRepository(
             excluidoEm = null,
         )
         db.obraDao().salvarEquipamento(eq)
+    }
+
+    /** Grava o checklist; "tomada de bancada" também entra nos equipamentos (nunca é apagada sozinha). */
+    /** Grava a resposta de um item. Marcar a tomada de bancada também a coloca nos equipamentos. */
+    suspend fun responderItem(obraId: String, itemId: String, resposta: Resposta) {
+        val obra = db.obraDao().buscarPorId(obraId) ?: return
+        val json = ItensObra(obra.itensJson).responder(itemId, resposta)
+        if (json == obra.itensJson) return
+        db.obraDao().salvar(
+            obra.copy(itensJson = json, atualizadoEm = RegrasLocal.agoraIsoUtc(), versao = obra.versao + 1)
+        )
+        if (itemId != "tomada-bancada" || resposta.tem != true) return
+        val equipamentos = db.obraDao().observarEquipamentos(obraId).first()
+        if (equipamentos.none { it.categoriaId == "tomada-bancada" }) {
+            salvarEquipamento(obraId, "tomada-bancada", "Tomada de bancada", "", "", "", false, "")
+        }
+    }
+
+    suspend fun adicionarItem(rotulo: String, grupo: String, tipo: String) {
+        val nome = rotulo.trim().take(80)
+        if (nome.isEmpty()) return
+        db.itemChecklistDao().salvar(
+            ItemChecklistEntity("item-${bridge.novoId()}", nome, grupo, tipo, false, 99, null)
+        )
+    }
+
+    /** `nomeAtual` é o que a tela mostrava: sem mudança, o item de fábrica continua traduzido. */
+    suspend fun editarItem(id: String, nomeAtual: String, rotulo: String, grupo: String) {
+        val item = db.itemChecklistDao().buscar(id) ?: return
+        val nome = rotulo.trim().take(80)
+        if (nome.isEmpty()) return
+        db.itemChecklistDao().salvar(
+            item.copy(rotulo = if (nome == nomeAtual) item.rotulo else nome, grupo = grupo)
+        )
+    }
+
+    /** Exclusão lógica: as respostas das obras não são apagadas. */
+    suspend fun excluirItem(id: String) {
+        val item = db.itemChecklistDao().buscar(id) ?: return
+        db.itemChecklistDao().salvar(item.copy(excluidoEm = RegrasLocal.agoraIsoUtc()))
+    }
+
+    suspend fun restaurarItensPadrao() {
+        for (padrao in itensDeFabrica()) {
+            val atual = db.itemChecklistDao().buscar(padrao.id)
+            db.itemChecklistDao().salvar(atual?.copy(excluidoEm = null) ?: padrao)
+        }
+    }
+
+    suspend fun atualizarModeloEquipamento(equipamentoId: String, modelo: String) {
+        val eq = db.obraDao().buscarEquipamento(equipamentoId) ?: return
+        db.obraDao().salvarEquipamento(
+            eq.copy(modelo = modelo.trim(), atualizadoEm = RegrasLocal.agoraIsoUtc(), versao = eq.versao + 1)
+        )
     }
 
     suspend fun adicionarCategoria(rotulo: String, grupo: String) {

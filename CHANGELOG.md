@@ -2,6 +2,21 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.4.0] — 2026-12-13 (BETA)
+
+### Adicionado
+- **PC e Android:** aba "Bancada e logística": rodatampos; rasgos e rebaixo de escorrimento, doseador e triturador (com lado); tomada de bancada (entra em Equipamentos, com modelo e fotos); estacionamento; mais pessoas; carro de transporte; grua ou plataforma; elevador; escadas.
+- As respostas entram no resumo exportado da obra e guardam as 3 versões anteriores.
+- **PC e Android:** "Gerenciar itens" para criar, renomear, mover de grupo, excluir e restaurar os itens do checklist. Excluir um item não apaga as respostas já dadas.
+- **PC e Android:** gravação de áudio e vídeo nas Notas. A gravação é guardada sozinha ao parar. No PC, o limite é de 5 minutos e a exportação da obra leva a pasta `GRAVACOES`.
+
+### Corrigido
+- **Android:** editar uma categoria de equipamento deixava de a mover para o grupo "Cozinha".
+
+### Limitações
+- Num prédio, as respostas valem para a obra inteira, ainda não por apartamento.
+- A lista de itens ainda não sincroniza entre PC e Android (a sincronização com o Drive não está ligada).
+
 ## [0.3.3] — 2026-12-13 (BETA)
 
 ### Corrigido

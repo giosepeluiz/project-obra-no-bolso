@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type { ApiDesktop, EquipamentoPayload, NotaDesenhoPayload, NovaObraPayload } from "./api/tauri";
 import type {
+  ItemChecklist,
   BootstrapApp,
   Conferencia,
   ConfigSincronizada,
@@ -25,6 +26,7 @@ import { NovaObraModal } from "./componentes/NovaObraModal";
 import { LixeiraView } from "./componentes/LixeiraView";
 import { ConfiguracoesModal } from "./componentes/ConfiguracoesModal";
 import { GerenciarCategoriasModal } from "./componentes/GerenciarCategoriasModal";
+import { ITENS_FABRICA, nomeDoItem } from "./checklist";
 
 type FiltroLista = "todas" | "preparada" | "em_obra" | "concluida" | "predio" | "hoje";
 
@@ -51,6 +53,9 @@ export function App({ api }: AppProps) {
   const [modalNovaObra, setModalNovaObra] = useState(false);
   const [modalConfig, setModalConfig] = useState(false);
   const [modalCategorias, setModalCategorias] = useState(false);
+  const [modalItens, setModalItens] = useState(false);
+  const guardarItens = (valor: ItemChecklist[]) =>
+    setBootstrap((prev) => (prev ? { ...prev, config: { ...prev.config, itensChecklist: { valor } } } : prev));
   const [logotipoEmpresaUrl, setLogotipoEmpresaUrl] = useState<string | null>(null);
 
   const carregarTudo = useCallback(async () => {
@@ -393,6 +398,10 @@ export function App({ api }: AppProps) {
               const atualizada = await api.adicionarNota(obraAtual.id, tipo, texto, comoAcesso);
               substituirObraLocal(atualizada);
             }}
+            onGravacao={async (tipo, titulo, base64, ms) => {
+              substituirObraLocal(await api.salvarNotaMidia(obraAtual.id, tipo, titulo, base64, ms));
+            }}
+            onLerGravacao={(notaId) => api.lerMidiaNota(obraAtual.id, notaId)}
             onEditarNota={async (notaId, texto) => {
               const atualizada = await api.editarNota(obraAtual.id, notaId, texto);
               substituirObraLocal(atualizada);
@@ -410,6 +419,21 @@ export function App({ api }: AppProps) {
               substituirObraLocal(atualizada);
             }}
             onAbrirGerenciarCategorias={() => setModalCategorias(true)}
+            itensChecklist={bootstrap.config.itensChecklist?.valor ?? ITENS_FABRICA}
+            onGerenciarItens={() => setModalItens(true)}
+            onResponderItem={async (itemId, resposta) => {
+              const atualizada = await api.responderItem(obraAtual.id, itemId, resposta);
+              substituirObraLocal(atualizada);
+            }}
+            onFotosEquipamento={async (equipamentoId) => {
+              const caminhos = await api.selecionarArquivosDialogo(true, [
+                { name: "JPG / PNG", extensions: ["jpg", "jpeg", "png"] },
+              ]);
+              if (caminhos.length === 0) return;
+              const res = await api.enviarFotosEquipamento(obraAtual.id, equipamentoId, caminhos);
+              substituirObraLocal(res.obra);
+              if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
+            }}
             onAtualizarConferencia={async (conf: Conferencia) => {
               const atualizada = await api.atualizarConferencia(obraAtual.id, conf);
               substituirObraLocal(atualizada);
@@ -503,6 +527,25 @@ export function App({ api }: AppProps) {
           await carregarTudo();
         }}
         onAbrirLink={(url) => void api.abrirLinkExterno(url)}
+      />
+
+      <GerenciarCategoriasModal
+        aberto={modalItens}
+        idioma={idioma}
+        titulo={traduzir(idioma, "itens.gerenciar")}
+        rotuloNovo={traduzir(idioma, "itens.novo")}
+        rotuloRestaurar={traduzir(idioma, "itens.restaurar")}
+        categorias={(bootstrap.config.itensChecklist?.valor ?? ITENS_FABRICA).map((i) => ({
+          ...i,
+          rotulo: nomeDoItem(i, (k) => traduzir(idioma, k)),
+        }))}
+        grupos={["bancada", "logistica"].map((g) => [g, traduzir(idioma, `itens.${g}`)] as [string, string])}
+        tipos={["simNao", "lado", "nivel"].map((v) => [v, traduzir(idioma, `itens.tipo.${v}`)] as [string, string])}
+        onFechar={() => setModalItens(false)}
+        onAdicionar={async (r, g, tipo) => guardarItens(await api.adicionarItemChecklist(r, g, tipo!))}
+        onEditar={async (id, r, g) => guardarItens(await api.editarItemChecklist(id, r, g))}
+        onExcluir={async (id) => guardarItens(await api.excluirItemChecklist(id))}
+        onRestaurarPadroes={async () => guardarItens(await api.restaurarItensChecklist())}
       />
 
       <GerenciarCategoriasModal

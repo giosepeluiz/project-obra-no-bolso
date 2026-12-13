@@ -108,6 +108,7 @@ pub fn criar_obra(
         notas: Vec::new(),
         acesso_nota_ids: Vec::new(),
         conferencia: Conferencia::default(),
+        itens: Default::default(),
         predio: if tipo == TipoObra::Predio {
             Some(Predio {
                 equipamentos_no: ModoEquipamentosPredio::Apartamento,
@@ -345,6 +346,7 @@ pub fn adicionar_nota_acesso_como_ponteiro(
         origem: OrigemNota::AcessoObra,
         texto,
         desenho: None,
+        midia: None,
         criada_em: agora.to_string(),
         atualizado_em: agora.to_string(),
         atualizado_por: aparelho_id.to_string(),

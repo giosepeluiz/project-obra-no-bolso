@@ -88,6 +88,25 @@ interface CategoriaDao {
 }
 
 @Dao
+interface ItemChecklistDao {
+    /** Inclui os excluídos: eles continuam visíveis nas obras onde já foram respondidos. */
+    @Query("SELECT * FROM itens_checklist ORDER BY ordem ASC, id ASC")
+    fun observarTodos(): Flow<List<ItemChecklistEntity>>
+
+    @Query("SELECT COUNT(*) FROM itens_checklist")
+    suspend fun contarTodos(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun salvar(item: ItemChecklistEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun salvarTodos(itens: List<ItemChecklistEntity>)
+
+    @Query("SELECT * FROM itens_checklist WHERE id = :id")
+    suspend fun buscar(id: String): ItemChecklistEntity?
+}
+
+@Dao
 interface FilaEnvioDao {
     @Query("SELECT * FROM fila_envio WHERE estado != 'LOCAL_LIMPO'")
     suspend fun listarPendentes(): List<FilaEnvioEntity>

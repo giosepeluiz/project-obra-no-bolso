@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.dados
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -35,7 +36,8 @@ data class ObraEntity(
     val criadoEm: String,
     val atualizadoEm: String,
     val versao: Long,
-    val excluidoEm: String?
+    val excluidoEm: String?,
+    @ColumnInfo(defaultValue = "{}") val itensJson: String = "{}",
 )
 
 @Entity(tableName = "fotos")
@@ -85,7 +87,8 @@ data class NotaEntity(
     val criadaEm: String,
     val atualizadoEm: String,
     val versao: Long,
-    val excluidoEm: String?
+    val excluidoEm: String?,
+    val midiaCaminho: String? = null, // gravação das notas "audio" e "video"
 )
 
 @Entity(tableName = "categorias_equipamento")
@@ -99,6 +102,18 @@ data class CategoriaEquipamentoEntity(
     val atualizadoEm: String,
     val versao: Long,
     val excluidoEm: String?
+)
+
+/** Item do checklist da obra; `rotulo` vazio usa o nome traduzido de fábrica. */
+@Entity(tableName = "itens_checklist")
+data class ItemChecklistEntity(
+    @PrimaryKey val id: String,
+    val rotulo: String,
+    val grupo: String,
+    val tipo: String,
+    val padraoFabrica: Boolean,
+    val ordem: Int,
+    val excluidoEm: String?,
 )
 
 @Entity(tableName = "equipamentos")

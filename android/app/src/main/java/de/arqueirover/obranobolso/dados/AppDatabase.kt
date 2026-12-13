@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -16,17 +18,32 @@ import androidx.room.RoomDatabase
         ApartamentoEntity::class,
         FilaEnvioEntity::class,
         ItemLixeiraEntity::class,
+        ItemChecklistEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun obraDao(): ObraDao
     abstract fun categoriaDao(): CategoriaDao
+    abstract fun itemChecklistDao(): ItemChecklistDao
     abstract fun filaEnvioDao(): FilaEnvioDao
     abstract fun lixeiraDao(): LixeiraDao
 
     companion object {
+        /** Acrescenta o checklist sem tocar nos dados já gravados. */
+        val MIGRACAO_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE obras ADD COLUMN itensJson TEXT NOT NULL DEFAULT '{}'")
+                db.execSQL("ALTER TABLE notas ADD COLUMN midiaCaminho TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `itens_checklist` (`id` TEXT NOT NULL, `rotulo` TEXT NOT NULL, " +
+                        "`grupo` TEXT NOT NULL, `tipo` TEXT NOT NULL, `padraoFabrica` INTEGER NOT NULL, " +
+                        "`ordem` INTEGER NOT NULL, `excluidoEm` TEXT, PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         @Volatile
         private var instancia: AppDatabase? = null
 
@@ -38,6 +55,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "obra_no_bolso.db"
                 )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
+                    .addMigrations(MIGRACAO_1_2)
                     .build()
                 instancia = nova
                 nova

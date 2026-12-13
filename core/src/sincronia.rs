@@ -254,6 +254,7 @@ pub fn merge_config(local: &ConfigSincronizada, remoto: &ConfigSincronizada) -> 
         tecnico_agenda: merge_chave_config(&local.tecnico_agenda, &remoto.tecnico_agenda),
         planilhas: merge_chave_config(&local.planilhas, &remoto.planilhas),
         nome_raiz: merge_chave_config(&local.nome_raiz, &remoto.nome_raiz),
+        itens_checklist: None,
         categorias_equipamento: merge_chave_config(
             &local.categorias_equipamento,
             &remoto.categorias_equipamento,

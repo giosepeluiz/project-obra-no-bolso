@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
+use obra_core::itens::{
+    adicionar_item, editar_item, excluir_item, itens_de_fabrica, restaurar_fabrica, ItemChecklist, Resposta, ID_TOMADA,
+};
 use obra_core::banco::PacoteExportacaoLocal;
 use obra_core::envio::md5_hex;
 use obra_core::imagem::{
@@ -19,7 +22,7 @@ use obra_core::modelo::{
     ConfigSincronizada, ContextoFoto, CoordenadaPrevista, DesenhoMeta, Equipamento,
     EquipamentoSnapshot, Foto, IndiceLixeira, ItemLixeira, LogotipoConfig,
     ModoEquipamentosPredio, MotivoHistorico, Nota, Obra, OrigemEquipamento, OrigemNota,
-    OrigemPlanilhaObra, PlanilhaVinculada, TipoNota, TipoObra, VideoAcesso, VinculoEquipamento,
+    OrigemPlanilhaObra, PlanilhaVinculada, TipoNota, MidiaNota, TipoObra, VideoAcesso, VinculoEquipamento,
 };
 use obra_core::planilha::{LinhaObraPlanilha, TipoNotaPlanilha};
 use obra_core::regras::coordenadas::{
@@ -536,6 +539,7 @@ pub fn adicionar_nota_impl(
                 origem: OrigemNota::Obra,
                 texto: limpo,
                 desenho: None,
+                midia: None,
                 criada_em: agora.clone(),
                 atualizado_em: agora.clone(),
                 atualizado_por: estado.aparelho_id.clone(),
@@ -704,6 +708,167 @@ pub fn salvar_equipamento_impl(
     };
     let _ = estado.reconstruir_indice_local()?;
     Ok(obra)
+}
+
+/// Lê a lista de itens do checklist (a de fábrica, se nunca foi alterada).
+fn lista_checklist(cfg: &ConfigSincronizada) -> Vec<ItemChecklist> {
+    cfg.itens_checklist.as_ref().map_or_else(itens_de_fabrica, |c| c.valor.clone())
+}
+
+/// Aplica uma mudança na lista de itens e grava a configuração.
+fn mudar_checklist(
+    estado: &EstadoApp,
+    mudanca: impl FnOnce(&mut Vec<ItemChecklist>, &str) -> Result<(), String>,
+) -> Result<Vec<ItemChecklist>, ErroDesktop> {
+    let mut cfg = estado.garantir_config()?;
+    let agora = agora_utc_iso();
+    let mut lista = lista_checklist(&cfg);
+    mudanca(&mut lista, &agora).map_err(ErroDesktop::Validacao)?;
+    cfg.itens_checklist = Some(obra_core::modelo::ChaveConfig {
+        valor: lista.clone(),
+        atualizado_em: agora,
+        atualizado_por: estado.aparelho_id.clone(),
+        versao: cfg.itens_checklist.as_ref().map_or(1, |c| c.versao + 1),
+    });
+    salvar_config_impl(estado, cfg)?;
+    Ok(lista)
+}
+
+pub fn adicionar_item_checklist_impl(
+    estado: &EstadoApp,
+    rotulo: &str,
+    grupo: &str,
+    tipo: &str,
+) -> Result<Vec<ItemChecklist>, ErroDesktop> {
+    mudar_checklist(estado, |l, _| adicionar_item(l, novo_id_v7(), rotulo, grupo, tipo))
+}
+
+pub fn editar_item_checklist_impl(
+    estado: &EstadoApp,
+    id: &str,
+    rotulo: &str,
+    grupo: &str,
+) -> Result<Vec<ItemChecklist>, ErroDesktop> {
+    mudar_checklist(estado, |l, _| editar_item(l, id, rotulo, grupo))
+}
+
+pub fn excluir_item_checklist_impl(estado: &EstadoApp, id: &str) -> Result<Vec<ItemChecklist>, ErroDesktop> {
+    mudar_checklist(estado, |l, agora| excluir_item(l, id, agora))
+}
+
+pub fn restaurar_itens_checklist_impl(estado: &EstadoApp) -> Result<Vec<ItemChecklist>, ErroDesktop> {
+    mudar_checklist(estado, |l, _| {
+        restaurar_fabrica(l);
+        Ok(())
+    })
+}
+
+/// Grava a resposta de um item. Marcar a tomada de bancada também a coloca nos equipamentos;
+/// desmarcar não apaga o equipamento (nada se apaga sem pedido).
+pub fn responder_item_obra_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    item_id: &str,
+    resposta: Resposta,
+) -> Result<Obra, ErroDesktop> {
+    if !lista_checklist(&estado.garantir_config()?).iter().any(|i| i.id == item_id) {
+        return Err(ErroDesktop::NaoEncontrado("Item do checklist não encontrado.".into()));
+    }
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let falta_equipamento = item_id == ID_TOMADA
+            && resposta.tem == Some(true)
+            && !obra
+                .equipamentos
+                .iter()
+                .any(|e| e.excluido_em.is_none() && e.categoria == ID_TOMADA);
+        obra.itens.responder(item_id, resposta).map_err(ErroDesktop::Validacao)?;
+        if falta_equipamento {
+            obra.equipamentos.push(Equipamento {
+                id: novo_id_v7(),
+                categoria: ID_TOMADA.into(),
+                rotulo: "Tomada de bancada".into(),
+                marca: String::new(),
+                modelo: String::new(),
+                referencia: String::new(),
+                instalacao: String::new(),
+                origem: OrigemEquipamento::Cliente,
+                medida_corte: String::new(),
+                observacao: String::new(),
+                fotos: Vec::new(),
+                vinculo_de: None,
+                criado_em: agora.clone(),
+                atualizado_em: agora.clone(),
+                atualizado_por: estado.aparelho_id.clone(),
+                versao: 1,
+                historico: Vec::new(),
+                excluido_em: None,
+            });
+        }
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+/// Anexa fotos a um equipamento (por exemplo, a tomada de bancada).
+pub fn enviar_fotos_equipamento_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    equipamento_id: &str,
+    caminhos: Vec<String>,
+) -> Result<RespostaUploadArquivos, ErroDesktop> {
+    let existe = |o: &Obra| o.equipamentos.iter().any(|e| e.id == equipamento_id && e.excluido_em.is_none());
+    let ler = || -> Result<Obra, ErroDesktop> {
+        estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))
+    };
+    let antes = ler()?;
+    if !existe(&antes) {
+        return Err(ErroDesktop::NaoEncontrado("Equipamento não encontrado.".into()));
+    }
+    // Só imagens: documentos e vídeos não são "foto do equipamento".
+    let (imagens, outros): (Vec<String>, Vec<String>) = caminhos.into_iter().partition(|c| {
+        let c = c.to_ascii_lowercase();
+        [".jpg", ".jpeg", ".png"].iter().any(|e| c.ends_with(e))
+    });
+    let mut resp = enviar_arquivos_obra_impl(estado, obra_id, ContextoFoto::Equipamento, imagens, false)?;
+    resp.avisos.extend(outros.iter().map(|c| format!("Não é uma foto e ficou de fora: {c}")));
+    let novas: Vec<String> = resp
+        .obra
+        .fotos
+        .iter()
+        .filter(|f| !antes.fotos.iter().any(|a| a.id == f.id))
+        .map(|f| f.id.clone())
+        .collect();
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    if let Some(eq) = resp.obra.equipamentos.iter_mut().find(|e| e.id == equipamento_id) {
+        eq.fotos.extend(novas);
+    }
+    banco
+        .salvar_obra(&resp.obra, None)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    Ok(resp)
 }
 
 pub fn excluir_equipamento_impl(
@@ -2149,6 +2314,7 @@ pub fn salvar_nota_desenho_impl(
                     input.titulo.trim().to_string()
                 },
                 desenho: Some(meta),
+                midia: None,
                 criada_em: agora.clone(),
                 atualizado_em: agora.clone(),
                 atualizado_por: estado.aparelho_id.clone(),
@@ -2179,6 +2345,106 @@ pub fn ler_desenho_data_url_impl(
     let path = estado.dir_midia.join(obra_id).join("desenhos").join(nome_png);
     let bytes = std::fs::read(&path).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     Ok(format!("data:image/png;base64,{}", BASE64.encode(bytes)))
+}
+
+const MAX_GRAVACAO: usize = 200 * 1024 * 1024;
+
+/// Guarda uma gravação feita no app (WebM) e cria a nota. O arquivo é conferido no disco
+/// antes de a nota existir.
+pub fn salvar_nota_midia_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    tipo: TipoNota,
+    titulo: &str,
+    base64: &str,
+    duracao_ms: u64,
+) -> Result<Obra, ErroDesktop> {
+    if !matches!(tipo, TipoNota::Audio | TipoNota::Video) {
+        return Err(ErroDesktop::Validacao("Tipo de gravação inválido.".into()));
+    }
+    if base64.len() > MAX_GRAVACAO / 3 * 4 + 200 {
+        return Err(ErroDesktop::Validacao("A gravação é grande demais.".into()));
+    }
+    let bytes = BASE64
+        .decode(base64.split(',').next_back().unwrap_or(base64).trim())
+        .map_err(|_| ErroDesktop::Validacao("Gravação inválida.".into()))?;
+    // Cabeçalho EBML, comum a todo arquivo WebM.
+    if !bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
+        return Err(ErroDesktop::Validacao("A gravação veio vazia ou em formato não aceito.".into()));
+    }
+
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let mut obra = banco
+        .ler_obra(obra_id)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+
+    let id = novo_id_v7();
+    let arquivo = format!("nota_{id}.webm");
+    let pasta = estado.dir_midia.join(&obra.id).join("notas");
+    std::fs::create_dir_all(&pasta).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    std::fs::write(pasta.join(&arquivo), &bytes).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let soma = sha256_hex(&bytes);
+    let gravado = std::fs::read(pasta.join(&arquivo)).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    if sha256_hex(&gravado) != soma {
+        return Err(ErroDesktop::Arquivo("A gravação não foi gravada por inteiro.".into()));
+    }
+
+    let agora = agora_utc_iso();
+    let texto: String = titulo.trim().chars().take(200).collect();
+    obra.notas.push(Nota {
+        id,
+        tipo,
+        origem: OrigemNota::Obra,
+        texto,
+        desenho: None,
+        midia: Some(MidiaNota {
+            arquivo,
+            sha256: soma,
+            bytes: bytes.len() as u64,
+            duracao_ms,
+        }),
+        criada_em: agora.clone(),
+        atualizado_em: agora.clone(),
+        atualizado_por: estado.aparelho_id.clone(),
+        versao: 1,
+        historico: Vec::new(),
+        excluido_em: None,
+    });
+    registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+    banco
+        .salvar_obra(&obra, None)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    drop(banco);
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+/// Só entrega arquivos que pertencem a uma nota da própria obra.
+pub fn ler_midia_nota_impl(estado: &EstadoApp, obra_id: &str, nota_id: &str) -> Result<String, ErroDesktop> {
+    let obra = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?
+        .ler_obra(obra_id)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+    let nota = obra
+        .notas
+        .iter()
+        .find(|n| n.id == nota_id && n.excluido_em.is_none())
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Nota não encontrada.".into()))?;
+    let midia = nota
+        .midia
+        .as_ref()
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Nota sem gravação.".into()))?;
+    let bytes = std::fs::read(estado.dir_midia.join(&obra.id).join("notas").join(&midia.arquivo))
+        .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let mime = if nota.tipo == TipoNota::Audio { "audio/webm" } else { "video/webm" };
+    Ok(format!("data:{mime};base64,{}", BASE64.encode(bytes)))
 }
 
 pub fn salvar_logotipo_empresa_impl(
@@ -2279,6 +2545,7 @@ pub fn importar_linha_planilha_impl(
             origem: OrigemNota::Obra,
             texto: np.texto.clone(),
             desenho: None,
+            midia: None,
             criada_em: agora.clone(),
             atualizado_em: agora.clone(),
             atualizado_por: estado.aparelho_id.clone(),
@@ -2442,6 +2709,19 @@ pub fn exportar_pasta_obra_pc_impl(
         }
     }
 
+    for nota in obra.notas.iter().filter(|n| n.excluido_em.is_none()) {
+        if let Some(ref m) = nota.midia {
+            let src = dir_midia_obra.join("notas").join(&m.arquivo);
+            if src.exists() {
+                let destino = pasta_obra.join("GRAVACOES");
+                std::fs::create_dir_all(&destino).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                std::fs::copy(&src, destino.join(&m.arquivo))
+                    .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                arquivos_totais += 1;
+            }
+        }
+    }
+
     let link_loc = obra
         .localizacao
         .capturada
@@ -2455,7 +2735,16 @@ pub fn exportar_pasta_obra_pc_impl(
     resumo.push_str(&format!("FO: {}\n", obra.dados.fo.valor));
     resumo.push_str(&format!("CLIENTE: {}\n", obra.dados.cliente.valor));
     resumo.push_str(&format!("MORADA: {}\n", obra.dados.morada.valor));
-    resumo.push_str(&format!("LOCALIZAÇÃO CANÔNICA: {link_loc}\n\nNOTAS:\n"));
+    resumo.push_str(&format!("LOCALIZAÇÃO CANÔNICA: {link_loc}\n\n"));
+    let itens = obra.itens.linhas_resumo(&lista_checklist(&estado.garantir_config()?));
+    if !itens.is_empty() {
+        resumo.push_str("BANCADA E LOGÍSTICA:\n");
+        for linha in itens {
+            resumo.push_str(&format!("- {linha}\n"));
+        }
+        resumo.push('\n');
+    }
+    resumo.push_str("NOTAS:\n");
     for n in obra.notas.iter().filter(|n| n.excluido_em.is_none()) {
         let origem = if n.origem == OrigemNota::AcessoObra {
             " [Acesso à obra]"
@@ -2547,6 +2836,23 @@ pub fn salvar_nota_desenho_cmd(
 }
 
 #[tauri::command]
+pub fn salvar_nota_midia_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    tipo: TipoNota,
+    titulo: String,
+    base64: String,
+    duracao_ms: u64,
+) -> Result<Obra, String> {
+    salvar_nota_midia_impl(&estado, &obra_id, tipo, &titulo, &base64, duracao_ms).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn ler_midia_nota_cmd(estado: State<'_, EstadoApp>, obra_id: String, nota_id: String) -> Result<String, String> {
+    ler_midia_nota_impl(&estado, &obra_id, &nota_id).map_err(err_str)
+}
+
+#[tauri::command]
 pub fn ler_desenho_data_url_cmd(
     estado: State<'_, EstadoApp>,
     obra_id: String,
@@ -2611,4 +2917,39 @@ pub fn verificar_atualizacao_local_cmd(
         &sha256_esperado,
         &bytes,
     ))
+}
+
+#[tauri::command]
+pub fn responder_item_obra_cmd(estado: State<'_, EstadoApp>, obra_id: String, item_id: String, resposta: Resposta) -> Result<Obra, String> {
+    responder_item_obra_impl(&estado, &obra_id, &item_id, resposta).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn adicionar_item_checklist_cmd(estado: State<'_, EstadoApp>, rotulo: String, grupo: String, tipo: String) -> Result<Vec<ItemChecklist>, String> {
+    adicionar_item_checklist_impl(&estado, &rotulo, &grupo, &tipo).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn editar_item_checklist_cmd(estado: State<'_, EstadoApp>, id: String, rotulo: String, grupo: String) -> Result<Vec<ItemChecklist>, String> {
+    editar_item_checklist_impl(&estado, &id, &rotulo, &grupo).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn excluir_item_checklist_cmd(estado: State<'_, EstadoApp>, id: String) -> Result<Vec<ItemChecklist>, String> {
+    excluir_item_checklist_impl(&estado, &id).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn restaurar_itens_checklist_cmd(estado: State<'_, EstadoApp>) -> Result<Vec<ItemChecklist>, String> {
+    restaurar_itens_checklist_impl(&estado).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn enviar_fotos_equipamento_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    equipamento_id: String,
+    caminhos: Vec<String>,
+) -> Result<RespostaUploadArquivos, String> {
+    enviar_fotos_equipamento_impl(&estado, &obra_id, &equipamento_id, caminhos).map_err(err_str)
 }

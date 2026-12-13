@@ -4,7 +4,7 @@ export type IdiomaApp = "pt-BR" | "pt-PT" | "en-GB" | "es-ES";
 
 export type TipoObra = "obra" | "predio";
 export type EstadoObra = "preparada" | "em_obra" | "concluida";
-export type TipoNota = "nota" | "solicitar_cliente" | "alerta" | "desenho";
+export type TipoNota = "nota" | "solicitar_cliente" | "alerta" | "desenho" | "audio" | "video";
 export type OrigemNota = "obra" | "acesso_obra";
 export type ContextoFoto = "obra" | "fachada" | "rascunho" | "equipamento" | "acesso_obra";
 export type EstadoConferencia = "sim" | "falta" | "na";
@@ -113,6 +113,7 @@ export interface DesenhoMeta {
 export interface Nota {
   id: string;
   tipo: TipoNota;
+  midia?: { arquivo: string; duracaoMs: number } | null;
   origem: OrigemNota;
   texto: string;
   desenho?: DesenhoMeta | null;
@@ -199,7 +200,28 @@ export interface Anexo {
   excluidoEm?: string | null;
 }
 
+export interface Resposta {
+  tem: boolean | null;
+  lado: "esquerda" | "direita" | null;
+  nivel: "facil" | "medio" | "dificil" | null;
+  obs: string;
+}
+
+export interface ItensObra {
+  respostas: Record<string, Resposta>;
+}
+
+export interface ItemChecklist {
+  id: string;
+  rotulo: string;
+  grupo: "bancada" | "logistica";
+  tipo: "simNao" | "lado" | "nivel";
+  padraoFabrica: boolean;
+  excluidoEm: string | null;
+}
+
 export interface Obra {
+  itens?: ItensObra;
   esquema: number;
   id: string;
   tipo: TipoObra;
@@ -256,6 +278,7 @@ export interface ConfigSincronizada {
   tecnicoAgenda: ChaveConfig<string>;
   planilhas: ChaveConfig<PlanilhaVinculada[]>;
   nomeRaiz: ChaveConfig<string>;
+  itensChecklist?: { valor: ItemChecklist[] } | null;
   categoriasEquipamento: ChaveConfig<CategoriaEquipamento[]>;
 }
 
