@@ -1,50 +1,57 @@
 package de.arqueirover.obranobolso.ui.telas
 
-import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Kitchen
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.NoteAlt
+import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Signpost
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,34 +59,47 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.FileProvider
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.dados.AppDatabase
 import de.arqueirover.obranobolso.dados.ItensObra
-import de.arqueirover.obranobolso.dados.CategoriaEquipamentoEntity
 import de.arqueirover.obranobolso.dados.ObraEntity
+import de.arqueirover.obranobolso.nucleo.Compartilhar
+import de.arqueirover.obranobolso.nucleo.Midia
 import de.arqueirover.obranobolso.nucleo.ObraRepository
 import de.arqueirover.obranobolso.nucleo.RegrasLocal
+import de.arqueirover.obranobolso.ui.comum.AcaoCentral
+import de.arqueirover.obranobolso.ui.comum.BarraInferior
+import de.arqueirover.obranobolso.ui.comum.BotaoWhatsApp
+import de.arqueirover.obranobolso.ui.comum.DuplaConfirmacao
+import de.arqueirover.obranobolso.ui.comum.ItemBarra
+import de.arqueirover.obranobolso.ui.comum.LinhaInterruptor
+import de.arqueirover.obranobolso.ui.comum.Vazio
+import de.arqueirover.obranobolso.ui.comum.dataLegivel
 import kotlinx.coroutines.launch
-import java.io.ByteArrayOutputStream
 import java.io.File
+
+/** Uma opção dos menus "+ Adicionar nota" e "+ Informação". */
+@Composable
+private fun Opcao(icone: androidx.compose.ui.graphics.vector.ImageVector, texto: Int, onClick: () -> Unit) {
+    DropdownMenuItem(
+        leadingIcon = { Icon(icone, contentDescription = null) },
+        text = { Text(stringResource(texto)) },
+        onClick = onClick,
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,9 +110,11 @@ fun DetalheObraScreen(
     onVoltar: () -> Unit,
     onAbrirCamera: (contextoFoto: String) -> Unit,
     usarJxl: Boolean,
+    visaoGaleria: String,
+    onVisaoGaleria: (String) -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
     val obras by db.obraDao().observarAtivas().collectAsState(initial = emptyList())
     val obra = obras.firstOrNull { it.id == obraId }
     val fotos by db.obraDao().observarFotos(obraId).collectAsState(initial = emptyList())
@@ -101,8 +123,22 @@ fun DetalheObraScreen(
     val equipamentos by db.obraDao().observarEquipamentos(obraId).collectAsState(initial = emptyList())
     val categorias by db.categoriaDao().observarAtivas().collectAsState(initial = emptyList())
     val itensChecklist by db.itemChecklistDao().observarTodos().collectAsState(initial = emptyList())
-    var abrirItensSheet by remember { mutableStateOf(false) }
     val apartamentos by db.obraDao().observarApartamentos(obraId).collectAsState(initial = emptyList())
+
+    var secao by rememberSaveable(obraId) { mutableStateOf("fotos") }
+    var menuTopo by remember { mutableStateOf(false) }
+    var menuAdicionar by remember { mutableStateOf(false) }
+    var excluirObra by remember { mutableStateOf(false) }
+    var abrirItens by remember { mutableStateOf(false) }
+    var abrirCategorias by remember { mutableStateOf(false) }
+    var textoNovo by rememberSaveable { mutableStateOf<String?>(null) } // "obra" | "acesso"
+    var desenhar by rememberSaveable { mutableStateOf(false) }
+    var novoEquipamento by rememberSaveable { mutableStateOf(false) }
+    var novoVideo by rememberSaveable { mutableStateOf(false) }
+    var novoApartamento by rememberSaveable { mutableStateOf(false) }
+    var gravar by remember { mutableStateOf<String?>(null) }
+
+    BackHandler { if (secao in listOf("bancada", "conferencia", "predio")) secao = "fotos" else onVoltar() }
 
     if (obra == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -111,471 +147,284 @@ fun DetalheObraScreen(
         return
     }
 
-    var aba by rememberSaveable(obraId) { mutableIntStateOf(0) }
-    var abrirCategoriasSheet by remember { mutableStateOf(false) }
+    val nomes = remember(fotos, obra.nome, obra.cliente) { Midia.nomes(fotos, obra.nome, obra.cliente) }
+    val galeria = AcoesGaleria(
+        visao = visaoGaleria,
+        onVisao = onVisaoGaleria,
+        onExcluir = { lista -> scope.launch { lista.forEach { repository.moverFotoParaLixeira(it, obra.nome) } } },
+        onLegenda = { foto, legenda -> scope.launch { repository.atualizarLegenda(foto.id, legenda) } },
+    )
+    val onResponder: (String, de.arqueirover.obranobolso.dados.Resposta) -> Unit =
+        { id, r -> scope.launch { repository.responderItem(obra.id, id, r) } }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(obra.nome, maxLines = 1) },
-            navigationIcon = {
-                IconButton(onClick = onVoltar, modifier = Modifier.defaultMinSize(48.dp, 48.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.comum_voltar))
-                }
-            },
-            actions = {
-                if (obra.estado != "concluida") {
-                    IconButton(
-                        onClick = {
-                            scope.launch {
-                                db.obraDao().salvar(
-                                    obra.copy(
-                                        estado = "concluida",
-                                        concluidaEm = RegrasLocal.agoraIsoUtc(),
-                                        atualizadoEm = RegrasLocal.agoraIsoUtc(),
-                                    )
-                                )
+    fun destino(id: String, icone: androidx.compose.ui.graphics.vector.ImageVector, rotulo: String) =
+        ItemBarra(icone, rotulo, secao == id) { secao = id }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(obra.nome, maxLines = 1) },
+                navigationIcon = {
+                    IconButton(onClick = onVoltar) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.comum_voltar))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { secao = "bancada" }) {
+                        Icon(
+                            Icons.Rounded.Checklist,
+                            contentDescription = stringResource(R.string.aba_itens),
+                            tint = if (secao == "bancada") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { menuTopo = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.comum_mais))
+                        }
+                        DropdownMenu(expanded = menuTopo, onDismissRequest = { menuTopo = false }) {
+                            Opcao(Icons.Rounded.FactCheck, R.string.aba_conferencia) { menuTopo = false; secao = "conferencia" }
+                            if (obra.tipo == "predio") {
+                                Opcao(Icons.Rounded.Apartment, R.string.aba_predio) { menuTopo = false; secao = "predio" }
                             }
-                        },
-                        modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                    ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = stringResource(R.string.retificacao_concluir))
+                            if (obra.estado != "concluida") {
+                                Opcao(Icons.Rounded.TaskAlt, R.string.retificacao_concluir) {
+                                    menuTopo = false
+                                    scope.launch {
+                                        db.obraDao().salvar(
+                                            obra.copy(
+                                                estado = "concluida",
+                                                concluidaEm = RegrasLocal.agoraIsoUtc(),
+                                                atualizadoEm = RegrasLocal.agoraIsoUtc(),
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            Opcao(Icons.Rounded.Delete, R.string.retificacao_mover_lixeira) { menuTopo = false; excluirObra = true }
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            val central = when (secao) {
+                "fotos" -> AcaoCentral(Icons.Rounded.CameraAlt, stringResource(R.string.camera_fotografar)) { onAbrirCamera("obra") }
+                "equipamentos" -> AcaoCentral(Icons.Rounded.Add, stringResource(R.string.equipamentos_novo)) { novoEquipamento = true }
+                "predio" -> AcaoCentral(Icons.Rounded.Add, stringResource(R.string.predio_apartamento_placeholder)) { novoApartamento = true }
+                else -> null // Notas e Acesso usam o botão flutuante com o nome.
+            }
+            BarraInferior(
+                itens = listOf(
+                    destino("fotos", Icons.Rounded.PhotoLibrary, stringResource(R.string.aba_fotos)),
+                    destino("acesso", Icons.Rounded.Signpost, stringResource(R.string.aba_acesso_curto)),
+                    destino("notas", Icons.Rounded.Notes, stringResource(R.string.aba_notas)),
+                    destino("equipamentos", Icons.Rounded.Kitchen, stringResource(R.string.aba_equipamentos_curto)),
+                ),
+                central = central,
+            )
+        },
+        floatingActionButton = {
+            if (secao != "notas" && secao != "acesso") return@Scaffold
+            Box {
+                ExtendedFloatingActionButton(
+                    onClick = { menuAdicionar = true },
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    text = { Text(stringResource(if (secao == "notas") R.string.notas_adicionar_curto else R.string.acesso_informacao)) },
+                )
+                DropdownMenu(expanded = menuAdicionar, onDismissRequest = { menuAdicionar = false }) {
+                    if (secao == "notas") {
+                        Opcao(Icons.Rounded.NoteAlt, R.string.notas_tipo_texto) { menuAdicionar = false; textoNovo = "obra" }
+                        Opcao(Icons.Rounded.Draw, R.string.aba_desenho) { menuAdicionar = false; desenhar = true }
+                        Opcao(Icons.Rounded.Mic, R.string.notas_gravacao_audio) { menuAdicionar = false; gravar = "audio" }
+                        Opcao(Icons.Rounded.Videocam, R.string.notas_gravacao_video) { menuAdicionar = false; gravar = "video" }
+                        Opcao(Icons.Rounded.PhotoCamera, R.string.notas_tipo_foto) { menuAdicionar = false; onAbrirCamera("nota") }
+                    } else {
+                        Opcao(Icons.Rounded.NoteAlt, R.string.acesso_nota) { menuAdicionar = false; textoNovo = "acesso" }
+                        Opcao(Icons.Rounded.PhotoCamera, R.string.notas_tipo_foto) { menuAdicionar = false; onAbrirCamera("acesso_obra") }
+                        Opcao(Icons.Rounded.Videocam, R.string.notas_gravacao_video) { menuAdicionar = false; novoVideo = true }
                     }
                 }
-                IconButton(
-                    onClick = {
-                        scope.launch {
-                            repository.moverObraParaLixeira(obra)
-                            onVoltar()
-                        }
-                    },
-                    modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                ) {
-                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.retificacao_mover_lixeira))
-                }
-            },
-        )
-
-        val abas = buildList {
-            add(stringResource(R.string.aba_fotos))
-            add(stringResource(R.string.aba_acesso_obra))
-            add(stringResource(R.string.aba_notas))
-            add(stringResource(R.string.aba_equipamentos))
-            add(stringResource(R.string.aba_itens))
-            add(stringResource(R.string.aba_conferencia))
-            add(stringResource(R.string.aba_localizacao))
-            if (obra.tipo == "predio") add(stringResource(R.string.aba_predio))
-        }
-
-        ScrollableTabRow(selectedTabIndex = aba.coerceIn(0, abas.lastIndex)) {
-            abas.forEachIndexed { idx, titulo ->
-                Tab(selected = aba == idx, onClick = { aba = idx }, text = { Text(titulo) })
             }
-        }
-
+        },
+    ) { padding ->
         Column(
             modifier = Modifier
-                .weight(1f)
+                .fillMaxSize()
+                .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            when (aba) {
-                0 -> {
-                    Button(
-                        onClick = { onAbrirCamera("obra") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 54.dp),
-                    ) {
-                        Icon(Icons.Rounded.CameraAlt, contentDescription = null)
-                        Text(" ${stringResource(R.string.camera_tirar_sequencia)}")
-                    }
-                    val fotosObra = fotos.filter { it.contexto != "acesso_obra" }
-                    if (fotosObra.isEmpty()) {
-                        Text(stringResource(R.string.fotos_vazio), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when (secao) {
+                "fotos" -> {
+                    val daObra = fotos.filter { it.contexto != "acesso_obra" && it.contexto != "nota" }
+                    if (daObra.isEmpty()) {
+                        Vazio(Icons.Rounded.PhotoLibrary, stringResource(R.string.fotos_vazio))
                     } else {
-                        fotosObra.forEach { f ->
-                            Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(File(f.caminhoLocal).name, fontWeight = FontWeight.SemiBold)
-                                        Text(
-                                            "${f.formato.uppercase()} · ${f.bytes / 1024} KB · ${f.capturadaEm}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { scope.launch { repository.moverFotoParaLixeira(f, obra.nome) } },
-                                        modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                                    ) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.comum_excluir))
-                                    }
-                                }
-                            }
-                        }
+                        Galeria(daObra, nomes, galeria)
                     }
                 }
 
-                1 -> {
-                    // Acesso à obra: Fotos + Vídeo comprimido com Silenciar áudio + Nota-ponteiro
-                    var mutarAudio by remember { mutableStateOf(true) }
-                    var progressoVideo by remember { mutableIntStateOf(0) }
-                    var comprimindoVideo by remember { mutableStateOf(false) }
-                    var notaAcesso by remember { mutableStateOf("") }
-
-                    val seletorVideo = rememberLauncherForActivityResult(
-                        ActivityResultContracts.GetContent()
-                    ) { uri ->
-                        if (uri != null) {
-                            scope.launch {
-                                comprimindoVideo = true
-                                progressoVideo = 0
-                                runCatching {
-                                    repository.anexarVideoAcessoComprimido(obra.id, uri, mutarAudio) {
-                                        progressoVideo = it
-                                    }
-                                }
-                                comprimindoVideo = false
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.acesso_mutar_audio), modifier = Modifier.weight(1f))
-                        Switch(checked = mutarAudio, onCheckedChange = { mutarAudio = it })
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = { onAbrirCamera("acesso_obra") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp),
-                        ) { Text(stringResource(R.string.acesso_fotos)) }
-                        Button(
-                            onClick = { seletorVideo.launch("video/*") },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp),
-                        ) {
-                            Icon(Icons.Rounded.VideoLibrary, contentDescription = null)
-                            Text(" ${stringResource(R.string.acesso_gravar_video)}")
-                        }
-                    }
-
-                    if (comprimindoVideo) {
-                        LinearProgressIndicator(
-                            progress = { progressoVideo / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = notaAcesso,
-                        onValueChange = { notaAcesso = it },
-                        label = { Text(stringResource(R.string.acesso_nota_ponteiro)) },
-                        modifier = Modifier.fillMaxWidth(),
+                "acesso" -> {
+                    CartaoLocalizacao(
+                        obra = obra,
+                        onGps = { lat, lon -> scope.launch { repository.atualizarLocalizacaoGps(obra, lat, lon) } },
+                        onLink = { scope.launch { repository.atualizarLocalizacao(obra, it) } },
                     )
-                    Button(
-                        enabled = notaAcesso.isNotBlank(),
-                        onClick = {
-                            val txt = notaAcesso
-                            notaAcesso = ""
-                            scope.launch { repository.adicionarNota(obra.id, "nota", txt, true) }
-                        },
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    ) { Text(stringResource(R.string.comum_adicionar)) }
-
+                    val doAcesso = notas.filter { it.origem == "acesso_obra" }
+                    val fotosAcesso = fotos.filter { it.contexto == "acesso_obra" }
+                    if (doAcesso.isNotEmpty() || fotosAcesso.isNotEmpty()) NotasAba(doAcesso, fotosAcesso, nomes, galeria)
                     videos.forEach { v ->
-                        Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(File(v.caminhoLocal).name, fontWeight = FontWeight.SemiBold)
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    "${v.bytes / 1024} KB · ${if (v.audioMutado) stringResource(R.string.acesso_mutar_audio) else "Audio"} · ${v.criadoEm}",
+                                    "${dataLegivel(v.criadoEm)} · ${v.bytes / 1024} KB" +
+                                        if (v.audioMutado) " · ${stringResource(R.string.acesso_sem_audio)}" else "",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
-                            }
-                        }
-                    }
-                }
-
-                2 -> {
-                    // Notas + Ponteiro Acesso à obra + Desenho com dupla confirmação
-                    var notaTxt by remember { mutableStateOf("") }
-                    var abrirDesenho by remember { mutableStateOf(false) }
-
-                    OutlinedTextField(
-                        value = notaTxt,
-                        onValueChange = { notaTxt = it },
-                        label = { Text(stringResource(R.string.notas_placeholder)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            enabled = notaTxt.isNotBlank(),
-                            onClick = {
-                                val t = notaTxt
-                                notaTxt = ""
-                                scope.launch { repository.adicionarNota(obra.id, "nota", t, false) }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp),
-                        ) { Text(stringResource(R.string.notas_adicionar)) }
-                        OutlinedButton(
-                            onClick = { abrirDesenho = !abrirDesenho },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp),
-                        ) { Text(stringResource(R.string.aba_desenho)) }
-                    }
-
-                    // O texto digitado vira o título da gravação.
-                    GravadorNota(obra.id) { tipo, arquivo ->
-                        val titulo = notaTxt
-                        notaTxt = ""
-                        scope.launch { repository.salvarNotaMidia(obra.id, tipo, titulo, arquivo) }
-                    }
-
-                    if (abrirDesenho) {
-                        CanvasDesenhoAndroid(
-                            onSalvar = { titulo, bytes, quad ->
-                                scope.launch { repository.salvarNotaDesenho(obra.id, titulo, bytes, quad) }
-                                abrirDesenho = false
-                            }
-                        )
-                    }
-
-                    notas.forEach { n ->
-                        Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                if (n.origem == "acesso_obra") {
-                                    Text(
-                                        text = stringResource(R.string.notas_ponteiro_acesso),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.weight(1f)) { TocadorNota("video", v.caminhoLocal) }
+                                    BotaoWhatsApp {
+                                        listOfNotNull(Compartilhar.copiaDeArquivo(it, v.caminhoLocal, Midia.nomeBase(obra.nome, obra.cliente, v.criadoEm)))
+                                    }
                                 }
-                                Text(
-                                    n.texto.ifEmpty {
-                                        stringResource(if (n.tipo == "video") R.string.notas_gravacao_video else R.string.notas_gravacao_audio)
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                n.midiaCaminho?.let { TocadorNota(n.tipo, it) }
-                                Text(n.criadaEm, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
-                }
-
-                3 -> {
-                    // Equipamentos + Gerenciar categorias CRUD
-                    var catSel by remember { mutableStateOf(categorias.firstOrNull()?.id ?: "placa") }
-                    var marca by remember { mutableStateOf("") }
-                    var modelo by remember { mutableStateOf("") }
-                    var nomeEq by rememberSaveable { mutableStateOf("") }
-                    var medida by remember { mutableStateOf("") }
-
-                    OutlinedButton(
-                        onClick = { abrirCategoriasSheet = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                    ) { Text(stringResource(R.string.equipamentos_gerenciar_categorias)) }
-
-                    CampoEquipamento(
-                        nome = nomeEq,
-                        onNome = { nomeEq = it },
-                        onEscolhido = {
-                            marca = it.marca
-                            modelo = it.modelo
-                        },
-                        onFoto = { repository.registrarFotoJpeg(obra.id, "equipamento", it, usarJxl) },
-                    )
-                    OutlinedTextField(value = marca, onValueChange = { marca = it }, label = { Text(stringResource(R.string.equipamentos_marca)) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = modelo, onValueChange = { modelo = it }, label = { Text(stringResource(R.string.equipamentos_modelo)) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = medida, onValueChange = { medida = it }, label = { Text(stringResource(R.string.equipamentos_medida_corte_cm)) }, modifier = Modifier.fillMaxWidth())
-
-                    Button(
-                        onClick = {
-                            val rot = categorias.firstOrNull { it.id == catSel }?.rotulo ?: catSel
-                            // Texto livre fora da lista não se perde: vira o modelo.
-                            val marcaFinal = marca
-                            val modeloFinal = modelo.ifBlank { nomeEq.removePrefix(marca).trim() }
-                            val medidaFinal = medida
-                            scope.launch {
-                                repository.salvarEquipamento(obra.id, catSel, rot, marcaFinal, modeloFinal, medidaFinal, false, "")
-                            }
-                            nomeEq = ""
-                            marca = ""
-                            modelo = ""
-                            medida = ""
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 52.dp),
-                    ) { Text(stringResource(R.string.equipamentos_adicionar)) }
-
-                    equipamentos.forEach { eq ->
-                        Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text("${eq.rotulo} · ${eq.marca} ${eq.modelo}", fontWeight = FontWeight.SemiBold)
-                                if (eq.medidaCorteCm.isNotBlank()) Text("${eq.medidaCorteCm} cm")
-                                Text(eq.criadoEm, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-
-                4 -> {
-                    val tomada = equipamentos.firstOrNull { it.categoriaId == "tomada-bancada" }
                     ItensObraAba(
                         itens = ItensObra(obra.itensJson),
                         lista = itensChecklist,
-                        onGerenciar = { abrirItensSheet = true },
-                        tomada = tomada,
-                        fotos = fotos.filter { it.contexto == "equipamento" },
-                        onResponder = { id, r -> scope.launch { repository.responderItem(obra.id, id, r) } },
-                        onModelo = { eq, modelo -> scope.launch { repository.atualizarModeloEquipamento(eq.id, modelo) } },
-                        onFotografar = { onAbrirCamera("equipamento") },
+                        onResponder = onResponder,
+                        onGerenciar = { abrirItens = true },
+                        grupos = listOf("logistica"),
                     )
                 }
 
-                5 -> {
-                    // Conferência antes de sair
-                    val itens = listOf(
-                        stringResource(R.string.conferencia_regua) to obra.conferenciaRegua,
-                        stringResource(R.string.conferencia_centros) to obra.conferenciaCentros,
-                        stringResource(R.string.conferencia_rt_forra) to obra.conferenciaRtForra,
-                        stringResource(R.string.conferencia_equipamentos) to obra.conferenciaEquipamentos,
-                        stringResource(R.string.conferencia_acesso) to obra.conferenciaAcesso,
-                        stringResource(R.string.conferencia_solicitar) to obra.conferenciaSolicitar,
-                    )
-                    itens.forEachIndexed { idx, (lbl, atual) ->
-                        Text(lbl, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf("sim" to R.string.conferencia_sim, "falta" to R.string.conferencia_falta, "na" to R.string.conferencia_na).forEach { (v, resId) ->
-                                OutlinedButton(
-                                    onClick = {
-                                        scope.launch {
-                                            val upd = when (idx) {
-                                                0 -> obra.copy(conferenciaRegua = v)
-                                                1 -> obra.copy(conferenciaCentros = v)
-                                                2 -> obra.copy(conferenciaRtForra = v)
-                                                3 -> obra.copy(conferenciaEquipamentos = v)
-                                                4 -> obra.copy(conferenciaAcesso = v)
-                                                else -> obra.copy(conferenciaSolicitar = v)
-                                            }.copy(atualizadoEm = RegrasLocal.agoraIsoUtc())
-                                            db.obraDao().salvar(upd)
-                                        }
-                                    },
-                                    border = BorderStroke(if (atual == v) 2.dp else 1.dp, if (atual == v) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 48.dp),
-                                ) { Text(stringResource(resId)) }
-                            }
+                "notas" -> NotasAba(notas, fotos.filter { it.contexto == "nota" }, nomes, galeria)
+
+                "equipamentos" -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        IconButton(onClick = { abrirCategorias = true }) {
+                            Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.equipamentos_gerenciar_categorias))
                         }
                     }
-                }
-
-                6 -> {
-                    // Localização da obra com aviso da rua + T-033
-                    var entrada by remember { mutableStateOf("") }
-                    Text(stringResource(R.string.localizacao_aviso_rua), style = MaterialTheme.typography.bodyMedium)
-                    obra.localizacaoLink?.let { link ->
-                        Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                    if (equipamentos.isEmpty()) Vazio(Icons.Rounded.Kitchen, stringResource(R.string.equipamentos_vazio))
+                    equipamentos.forEach { eq ->
+                        Card(Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text(link, style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton(
-                                    onClick = {
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                                        }
-                                    },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                ) {
-                                    Icon(Icons.Rounded.Map, contentDescription = null)
-                                    Text(" ${stringResource(R.string.localizacao_abrir_mapa)}")
-                                }
+                                Text(eq.rotulo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                Text("${eq.marca} ${eq.modelo}".trim(), fontWeight = FontWeight.SemiBold)
+                                if (eq.medidaCorteCm.isNotBlank()) Text("${eq.medidaCorteCm} cm")
+                                Text(dataLegivel(eq.criadoEm), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
-                    obra.localizacaoAviso?.let { aviso ->
-                        Text(aviso, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                    }
-                    OutlinedTextField(
-                        value = entrada,
-                        onValueChange = { entrada = it },
-                        label = { Text(stringResource(R.string.localizacao_colar_link)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Button(
-                        enabled = entrada.isNotBlank(),
-                        onClick = {
-                            val e = entrada
-                            entrada = ""
-                            scope.launch { repository.atualizarLocalizacao(obra, e) }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                    ) { Text(stringResource(R.string.comum_salvar)) }
                 }
 
-                7 -> {
-                    // Apartamentos de Prédio ordenados naturalmente
-                    var aptNome by remember { mutableStateOf("") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = aptNome,
-                            onValueChange = { aptNome = it },
-                            label = { Text(stringResource(R.string.predio_apartamento_placeholder)) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        Button(
-                            enabled = aptNome.isNotBlank(),
-                            onClick = {
-                                val n = aptNome
-                                aptNome = ""
-                                scope.launch { repository.adicionarApartamento(obra.id, n) }
-                            },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        ) { Text(stringResource(R.string.comum_adicionar)) }
-                    }
+                "bancada" -> ItensObraAba(
+                    itens = ItensObra(obra.itensJson),
+                    lista = itensChecklist,
+                    onResponder = onResponder,
+                    onGerenciar = { abrirItens = true },
+                    tomada = equipamentos.firstOrNull { it.categoriaId == "tomada-bancada" },
+                    fotos = fotos.filter { it.contexto == "equipamento" },
+                    onModelo = { eq, modelo -> scope.launch { repository.atualizarModeloEquipamento(eq.id, modelo) } },
+                    onFotografar = { onAbrirCamera("equipamento") },
+                )
+
+                "conferencia" -> Conferencia(obra) { novo -> scope.launch { db.obraDao().salvar(novo) } }
+
+                "predio" -> {
+                    if (apartamentos.isEmpty()) Vazio(Icons.Rounded.Apartment, stringResource(R.string.predio_vazio))
                     apartamentos
-                        .sortedWith(compareBy({ RegrasLocal.chaveOrdemApartamento(it.nome).first }, { RegrasLocal.chaveOrdemApartamento(it.nome).second }, { RegrasLocal.chaveOrdemApartamento(it.nome).third }))
+                        .sortedWith(
+                            compareBy(
+                                { RegrasLocal.chaveOrdemApartamento(it.nome).first },
+                                { RegrasLocal.chaveOrdemApartamento(it.nome).second },
+                                { RegrasLocal.chaveOrdemApartamento(it.nome).third },
+                            )
+                        )
                         .forEach { apt ->
-                            Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                            Card(Modifier.fillMaxWidth()) {
                                 Text(apt.nome, modifier = Modifier.padding(12.dp), fontWeight = FontWeight.SemiBold)
                             }
                         }
                 }
             }
+            // O texto da nota de áudio pode ser escrito depois; o gravador só aparece enquanto grava.
+            GravadorNota(obra.id, gravar, { gravar = null }) { tipo, arquivo ->
+                scope.launch { repository.salvarNotaMidia(obra.id, tipo, "", arquivo) }
+            }
+            Spacer(Modifier.height(72.dp)) // o botão flutuante não cobre o último item
         }
     }
 
-    if (abrirItensSheet) {
+    if (excluirObra) {
+        DuplaConfirmacao(
+            pergunta = stringResource(R.string.retificacao_confirmar_lixeira),
+            onConfirmar = {
+                scope.launch {
+                    repository.moverObraParaLixeira(obra)
+                    onVoltar()
+                }
+            },
+            onFechar = { excluirObra = false },
+        )
+    }
+
+    textoNovo?.let { onde ->
+        DialogoTexto(
+            titulo = if (onde == "acesso") R.string.acesso_nota else R.string.notas_tipo_nota,
+            dica = R.string.notas_placeholder,
+            onAdicionar = { scope.launch { repository.adicionarNota(obra.id, "nota", it, onde == "acesso") } },
+            onFechar = { textoNovo = null },
+        )
+    }
+
+    if (novoApartamento) {
+        DialogoTexto(
+            titulo = R.string.aba_predio,
+            dica = R.string.predio_apartamento_placeholder,
+            onAdicionar = { scope.launch { repository.adicionarApartamento(obra.id, it) } },
+            onFechar = { novoApartamento = false },
+        )
+    }
+
+    if (desenhar) {
+        Dialog(onDismissRequest = { desenhar = false }) {
+            Card {
+                Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+                    CanvasDesenhoAndroid(
+                        onSalvar = { titulo, bytes, quad ->
+                            scope.launch { repository.salvarNotaDesenho(obra.id, titulo, bytes, quad) }
+                            desenhar = false
+                        }
+                    )
+                    TextButton(onClick = { desenhar = false }) { Text(stringResource(R.string.comum_cancelar)) }
+                }
+            }
+        }
+    }
+
+    if (novoVideo) DialogoVideo(obra.id, repository) { novoVideo = false }
+
+    if (novoEquipamento) {
+        DialogoEquipamento(
+            categorias = categorias.map { it.id to it.rotulo },
+            onFoto = { repository.registrarFotoJpeg(obra.id, "equipamento", it, usarJxl) },
+            onAdicionar = { cat, rotulo, marca, modelo, medida ->
+                scope.launch { repository.salvarEquipamento(obra.id, cat, rotulo, marca, modelo, medida, false, "") }
+            },
+            onFechar = { novoEquipamento = false },
+        )
+    }
+
+    if (abrirItens) {
         val linhas = itensChecklist.filter { it.excluidoEm == null }
             .map { LinhaGerenciador(it.id, nomeDoItem(it), it.grupo) }
         GerenciarCategoriasSheet(
             categorias = linhas,
-            onFechar = { abrirItensSheet = false },
+            onFechar = { abrirItens = false },
             onAdicionar = { r, g, t -> scope.launch { repository.adicionarItem(r, g, t) } },
             onEditar = { id, r, g ->
                 val atual = linhas.firstOrNull { it.id == id }?.rotulo.orEmpty()
@@ -601,10 +450,10 @@ fun DetalheObraScreen(
         )
     }
 
-    if (abrirCategoriasSheet) {
+    if (abrirCategorias) {
         GerenciarCategoriasSheet(
             categorias = categorias.map { LinhaGerenciador(it.id, it.rotulo, it.grupo) },
-            onFechar = { abrirCategoriasSheet = false },
+            onFechar = { abrirCategorias = false },
             onAdicionar = { r, g, _ -> scope.launch { repository.adicionarCategoria(r, g) } },
             onEditar = { id, r, g -> scope.launch { repository.editarCategoria(id, r, g) } },
             onExcluir = { id -> scope.launch { repository.excluirCategoria(id) } },
@@ -613,248 +462,170 @@ fun DetalheObraScreen(
     }
 }
 
+/** Conferência antes de sair: um interruptor por ponto. */
 @Composable
-private fun CanvasDesenhoAndroid(
-    onSalvar: (titulo: String, pngBytes: ByteArray, quadriculado: Boolean) -> Unit,
-) {
-    var titulo by remember { mutableStateOf("") }
-    var quadriculado by remember { mutableStateOf(true) }
-    var confirmarLimpar by remember { mutableStateOf(false) }
-    val tracos = remember { mutableStateListOf<List<Offset>>() }
-    var atual by remember { mutableStateOf<List<Offset>>(emptyList()) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = titulo,
-            onValueChange = { titulo = it },
-            label = { Text(stringResource(R.string.desenho_titulo_campo)) },
-            modifier = Modifier.fillMaxWidth(),
+private fun Conferencia(obra: ObraEntity, onSalvar: (ObraEntity) -> Unit) {
+    Text(stringResource(R.string.conferencia_titulo), style = MaterialTheme.typography.titleMedium)
+    val pontos: List<Triple<Int, String?, ObraEntity.(String) -> ObraEntity>> = listOf(
+        Triple(R.string.conferencia_regua, obra.conferenciaRegua) { v -> copy(conferenciaRegua = v) },
+        Triple(R.string.conferencia_centros, obra.conferenciaCentros) { v -> copy(conferenciaCentros = v) },
+        Triple(R.string.conferencia_rt_forra, obra.conferenciaRtForra) { v -> copy(conferenciaRtForra = v) },
+        Triple(R.string.conferencia_equipamentos, obra.conferenciaEquipamentos) { v -> copy(conferenciaEquipamentos = v) },
+        Triple(R.string.conferencia_acesso, obra.conferenciaAcesso) { v -> copy(conferenciaAcesso = v) },
+        Triple(R.string.conferencia_solicitar, obra.conferenciaSolicitar) { v -> copy(conferenciaSolicitar = v) },
+    )
+    pontos.forEach { (nome, valor, aplicar) ->
+        LinhaInterruptor(
+            rotulo = stringResource(nome),
+            ligado = valor == "sim",
+            apoio = if (valor == "na") stringResource(R.string.conferencia_na) else null,
+            onMudar = { onSalvar(obra.aplicar(if (it) "sim" else "falta").copy(atualizadoEm = RegrasLocal.agoraIsoUtc())) },
         )
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-            Checkbox(checked = quadriculado, onCheckedChange = { quadriculado = it })
-            Text(stringResource(R.string.desenho_quadriculado))
-        }
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .background(Color.White, RoundedCornerShape(8.dp))
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { p -> atual = listOf(p) },
-                        onDrag = { change, _ -> atual = atual + change.position },
-                        onDragEnd = {
-                            if (atual.isNotEmpty()) tracos.add(atual)
-                            atual = emptyList()
-                        },
-                    )
-                },
-        ) {
-            if (quadriculado) {
-                var x = 36f
-                while (x < size.width) {
-                    drawLine(Color(0x221F3A5F), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                    x += 36f
-                }
-                var y = 36f
-                while (y < size.height) {
-                    drawLine(Color(0x221F3A5F), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                    y += 36f
-                }
-            }
-            (tracos + listOf(atual)).forEach { pts ->
-                if (pts.size >= 2) {
-                    val p = Path().apply {
-                        moveTo(pts.first().x, pts.first().y)
-                        pts.drop(1).forEach { lineTo(it.x, it.y) }
-                    }
-                    drawPath(p, Color(0xFF15191E), style = Stroke(width = 6f, cap = StrokeCap.Round))
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = {
-                    if (confirmarLimpar) {
-                        tracos.clear()
-                        confirmarLimpar = false
-                    } else {
-                        confirmarLimpar = true
-                    }
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp),
-            ) {
-                Text(
-                    if (confirmarLimpar) {
-                        stringResource(R.string.comum_confirmar)
-                    } else {
-                        stringResource(R.string.notas_limpar_desenho)
-                    }
-                )
-            }
-            Button(
-                onClick = {
-                    val bmp = Bitmap.createBitmap(400, 220, Bitmap.Config.ARGB_8888)
-                    val baos = ByteArrayOutputStream()
-                    bmp.compress(Bitmap.CompressFormat.PNG, 100, baos)
-                    onSalvar(titulo, baos.toByteArray(), quadriculado)
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp),
-            ) { Text(stringResource(R.string.desenho_salvar)) }
-        }
     }
 }
 
-/** Linha do gerenciador, comum a categorias e itens do checklist. */
-private data class LinhaGerenciador(val id: String, val rotulo: String, val grupo: String)
-
-/** Escolha única em botões empilhados; sem opções, não desenha nada. */
 @Composable
-private fun Escolhas(opcoes: List<Pair<String, String>>, valor: String, onEscolher: (String) -> Unit) {
-    opcoes.forEach { (v, nome) ->
-        OutlinedButton(
-            onClick = { onEscolher(v) },
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-        ) { Text((if (v == valor) "✓ " else "") + nome) }
-    }
+private fun DialogoTexto(titulo: Int, dica: Int, onAdicionar: (String) -> Unit, onFechar: () -> Unit) {
+    var texto by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(stringResource(titulo)) },
+        text = {
+            OutlinedTextField(
+                value = texto,
+                onValueChange = { texto = it },
+                label = { Text(stringResource(dica)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            Button(enabled = texto.isNotBlank(), onClick = { onAdicionar(texto); onFechar() }) {
+                Text(stringResource(R.string.comum_adicionar))
+            }
+        },
+        dismissButton = { TextButton(onClick = onFechar) { Text(stringResource(R.string.comum_cancelar)) } },
+    )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Vídeo de acesso: gravar agora ou escolher um; em ambos os casos é comprimido. */
 @Composable
-private fun GerenciarCategoriasSheet(
-    categorias: List<LinhaGerenciador>,
-    onFechar: () -> Unit,
-    onAdicionar: (rotulo: String, grupo: String, tipo: String) -> Unit,
-    onEditar: (String, String, String) -> Unit,
-    onExcluir: (String) -> Unit,
-    onRestaurarPadroes: () -> Unit,
-    titulo: Int = R.string.equipamentos_gerenciar_categorias,
-    rotuloNovo: Int = R.string.equipamentos_nova_categoria,
-    tituloEditar: Int = R.string.equipamentos_editar_categoria,
-    tituloExcluir: Int = R.string.equipamentos_excluir_categoria,
-    perguntaExcluir: Int = R.string.equipamentos_confirmar_excluir_cat,
-    rotuloRestaurar: Int = R.string.equipamentos_restaurar_padroes,
-    grupos: List<Pair<String, String>> = emptyList(),
-    tipos: List<Pair<String, String>> = emptyList(),
-) {
-    var novoTipo by remember { mutableStateOf("simNao") }
-    var editGrupo by remember { mutableStateOf("") }
-    var novoRotulo by remember { mutableStateOf("") }
-    var novoGrupo by remember { mutableStateOf(grupos.firstOrNull()?.first ?: "Cozinha") }
-    var editId by remember { mutableStateOf<String?>(null) }
-    var editRotulo by remember { mutableStateOf("") }
-    var excluirId by remember { mutableStateOf<String?>(null) }
+private fun DialogoVideo(obraId: String, repository: ObraRepository, onFechar: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var mutar by rememberSaveable { mutableStateOf(true) }
+    var progresso by remember { mutableIntStateOf(-1) }
+    var gravando by rememberSaveable { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(onDismissRequest = onFechar) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(stringResource(titulo), style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = novoRotulo,
-                    onValueChange = { novoRotulo = it },
-                    label = { Text(stringResource(rotuloNovo)) },
-                    modifier = Modifier.weight(1f),
-                )
-                Button(
-                    enabled = novoRotulo.isNotBlank(),
-                    onClick = {
-                        onAdicionar(novoRotulo, novoGrupo, novoTipo)
-                        novoRotulo = ""
-                    },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                ) { Text(stringResource(R.string.comum_adicionar)) }
-            }
+    fun anexar(uri: Uri, temporario: File? = null) {
+        scope.launch {
+            progresso = 0
+            runCatching { repository.anexarVideoAcessoComprimido(obraId, uri, mutar) { progresso = it } }
+                .onSuccess { temporario?.delete() } // se falhar, a gravação original fica guardada
+            onFechar()
+        }
+    }
+    val escolher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let { anexar(it) } }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { _ ->
+        val arquivo = gravando?.let(::File)
+        gravando = null
+        if (arquivo != null && arquivo.length() > 0) {
+            anexar(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", arquivo), arquivo)
+        }
+    }
+    fun gravarAgora() {
+        val pasta = File(context.filesDir, "midia/$obraId").apply { mkdirs() }
+        val destino = File(pasta, "bruto_${System.currentTimeMillis()}.mp4")
+        gravando = destino.absolutePath
+        runCatching { camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", destino)) }
+    }
+    val pedirCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) gravarAgora() }
 
-            Escolhas(grupos, novoGrupo) { novoGrupo = it }
-            Escolhas(tipos, novoTipo) { novoTipo = it }
-
-            categorias.forEach { cat ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val grupo = grupos.firstOrNull { it.first == cat.grupo }?.second ?: cat.grupo
-                    Text("${cat.rotulo} ($grupo)", modifier = Modifier.weight(1f))
-                    IconButton(
+    AlertDialog(
+        onDismissRequest = { if (progresso < 0) onFechar() },
+        title = { Text(stringResource(R.string.acesso_videos)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (progresso >= 0) {
+                    LinearProgressIndicator(progress = { progresso / 100f }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinhaInterruptor(stringResource(R.string.acesso_mutar_audio), mutar, { mutar = it })
+                    Button(
                         onClick = {
-                            editId = cat.id
-                            editRotulo = cat.rotulo
-                            editGrupo = cat.grupo
+                            val ok = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
+                                android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (ok) gravarAgora() else pedirCamera.launch(android.Manifest.permission.CAMERA)
                         },
-                        modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                    ) { Icon(Icons.Rounded.Edit, contentDescription = stringResource(tituloEditar)) }
-                    IconButton(
-                        onClick = { excluirId = cat.id },
-                        modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                    ) { Icon(Icons.Rounded.Delete, contentDescription = stringResource(tituloExcluir)) }
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Rounded.Videocam, contentDescription = null)
+                        Text(" ${stringResource(R.string.notas_gravar_video)}")
+                    }
+                    OutlinedButton(onClick = { escolher.launch("video/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.VideoLibrary, contentDescription = null)
+                        Text(" ${stringResource(R.string.acesso_escolher_video)}")
+                    }
                 }
             }
+        },
+        confirmButton = {},
+        dismissButton = {
+            if (progresso < 0) TextButton(onClick = onFechar) { Text(stringResource(R.string.comum_cancelar)) }
+        },
+    )
+}
 
-            OutlinedButton(
-                onClick = onRestaurarPadroes,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp),
-            ) { Text(stringResource(rotuloRestaurar)) }
-        }
-    }
+@Composable
+private fun DialogoEquipamento(
+    categorias: List<Pair<String, String>>,
+    onFoto: suspend (File) -> Unit,
+    onAdicionar: (categoriaId: String, rotulo: String, marca: String, modelo: String, medida: String) -> Unit,
+    onFechar: () -> Unit,
+) {
+    var escolhida by rememberSaveable { mutableStateOf<String?>(null) }
+    var marca by rememberSaveable { mutableStateOf("") }
+    var modelo by rememberSaveable { mutableStateOf("") }
+    var nome by rememberSaveable { mutableStateOf("") }
+    var medida by rememberSaveable { mutableStateOf("") }
+    val categoria = categorias.firstOrNull { it.first == escolhida } ?: categorias.firstOrNull()
 
-    editId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { editId = null },
-            title = { Text(stringResource(tituloEditar)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = editRotulo, onValueChange = { editRotulo = it }, singleLine = true)
-                    Escolhas(grupos, editGrupo) { editGrupo = it }
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(stringResource(R.string.equipamentos_novo)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    categorias.forEach { (id, rotulo) ->
+                        FilterChip(selected = id == categoria?.first, onClick = { escolhida = id }, label = { Text(rotulo) })
+                    }
                 }
-            },
-            confirmButton = {
-                Button(
-                    enabled = editRotulo.isNotBlank(),
-                    onClick = {
-                        onEditar(id, editRotulo, editGrupo)
-                        editId = null
+                CampoEquipamento(
+                    nome = nome,
+                    onNome = { nome = it },
+                    onEscolhido = {
+                        marca = it.marca
+                        modelo = it.modelo
                     },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                ) { Text(stringResource(R.string.comum_salvar)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { editId = null }) { Text(stringResource(R.string.comum_cancelar)) }
-            },
-        )
-    }
-
-    excluirId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { excluirId = null },
-            title = { Text(stringResource(tituloExcluir)) },
-            text = { Text(stringResource(perguntaExcluir)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onExcluir(id)
-                        excluirId = null
-                    },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                ) { Text(stringResource(R.string.comum_confirmar)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { excluirId = null }) { Text(stringResource(R.string.comum_cancelar)) }
-            },
-        )
-    }
+                    onFoto = onFoto,
+                )
+                OutlinedTextField(value = marca, onValueChange = { marca = it }, label = { Text(stringResource(R.string.equipamentos_marca)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = modelo, onValueChange = { modelo = it }, label = { Text(stringResource(R.string.equipamentos_modelo)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = medida, onValueChange = { medida = it }, label = { Text(stringResource(R.string.equipamentos_medida_corte_cm)) }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = categoria != null && (nome.isNotBlank() || marca.isNotBlank() || modelo.isNotBlank()),
+                onClick = {
+                    val (id, rotulo) = categoria ?: return@Button
+                    // Texto livre fora da lista não se perde: vira o modelo.
+                    onAdicionar(id, rotulo, marca, modelo.ifBlank { nome.removePrefix(marca).trim() }, medida)
+                    onFechar()
+                },
+            ) { Text(stringResource(R.string.comum_adicionar)) }
+        },
+        dismissButton = { TextButton(onClick = onFechar) { Text(stringResource(R.string.comum_cancelar)) } },
+    )
 }

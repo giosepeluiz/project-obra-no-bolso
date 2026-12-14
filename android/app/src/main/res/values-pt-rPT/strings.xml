@@ -163,7 +163,7 @@
     <string name="lista_tipo_obra" formatted="false">Obra única</string>
     <string name="lista_tipo_predio" formatted="false">Prédio (vários apartamentos)</string>
     <string name="lista_titulo" formatted="false">Obras</string>
-    <string name="lista_vazio" formatted="false">Nenhuma obra ainda. Toque em + Adicionar Retificação.</string>
+    <string name="lista_vazio" formatted="false">Nenhuma retificação foi adicionada.</string>
     <string name="lixeira_col_data" formatted="false">Movido em</string>
     <string name="lixeira_col_item" formatted="false">Item</string>
     <string name="lixeira_col_obra" formatted="false">Obra</string>
@@ -195,7 +195,7 @@
     <string name="notas_tipo_nota" formatted="false">Nota</string>
     <string name="notas_tipo_solicitar" formatted="false">Solicitar ao cliente</string>
     <string name="notas_titulo" formatted="false">Notas</string>
-    <string name="notas_vazio" formatted="false">Nenhuma nota registada.</string>
+    <string name="notas_vazio" formatted="false">Ainda não há notas.</string>
     <string name="predio_adicionar_apartamento" formatted="false">+ Adicionar apartamento</string>
     <string name="predio_apartamento_placeholder" formatted="false">Ex.: 2.º ESQ, R/C DTO</string>
     <string name="predio_modo_equipamentos" formatted="false">Onde ficam os equipamentos</string>
@@ -252,14 +252,14 @@
     <string name="itens_tipo_resposta" formatted="false">Tipo de resposta</string>
     <string name="itens_tipo_simNao" formatted="false">Sim ou não</string>
     <string name="itens_tipo_lado" formatted="false">Sim ou não, com lado</string>
-    <string name="itens_tipo_nivel" formatted="false">Dificuldade e observação</string>
+    <string name="itens_tipo_nivel" formatted="false">Sim ou não, com nota</string>
     <string name="itens_f_rodatampos" formatted="false">Rodatampos</string>
     <string name="itens_f_rasgos" formatted="false">Rasgos de escorrimento</string>
     <string name="itens_f_rebaixo" formatted="false">Rebaixo de escorrimento</string>
     <string name="itens_f_doseador" formatted="false">Doseador</string>
     <string name="itens_f_triturador" formatted="false">Triturador</string>
     <string name="itens_f_tomada_bancada" formatted="false">Tomada de bancada</string>
-    <string name="itens_f_estacionamento" formatted="false">Estacionamento</string>
+    <string name="itens_f_estacionamento" formatted="false">Dificuldade no estacionamento</string>
     <string name="itens_f_mais_pessoas" formatted="false">Precisa de mais pessoas</string>
     <string name="itens_f_carro" formatted="false">Precisa de carro de transporte</string>
     <string name="itens_f_grua" formatted="false">Precisa de grua ou plataforma elevatória</string>
@@ -289,4 +289,45 @@
     <string name="catalogo_lido">Lido na fotografia</string>
     <string name="catalogo_usar">Usar</string>
     <string name="catalogo_invalida">O ficheiro não tem uma lista válida (marca;modelo).</string>
+    <string name="arquivo_titulo" formatted="false">Arquivo</string>
+    <string name="arquivo_vazio" formatted="false">O Arquivo ainda não tem função.</string>
+    <string name="config_titulo_curto" formatted="false">Definições</string>
+    <string name="config_dados_moveis" formatted="false">Enviar através de dados móveis</string>
+    <string name="comum_mais" formatted="false">Mais opções</string>
+    <string name="aba_acesso_curto" formatted="false">Acesso</string>
+    <string name="aba_equipamentos_curto" formatted="false">Equipam.</string>
+    <string name="camera_fotografar" formatted="false">Tirar fotografia</string>
+    <string name="camera_permissao" formatted="false">A câmara precisa de permissão.</string>
+    <string name="camera_permitir" formatted="false">Permitir câmara</string>
+    <string name="camera_ultima" formatted="false">Última fotografia</string>
+    <string name="camera_flash_ligado" formatted="false">Flash ligado</string>
+    <string name="camera_flash_desligado" formatted="false">Flash desligado</string>
+    <string name="camera_flash_auto" formatted="false">Flash automático</string>
+    <string name="legenda_titulo" formatted="false">Texto na fotografia</string>
+    <string name="legenda_texto" formatted="false">Texto</string>
+    <string name="legenda_negrito" formatted="false">Negrito</string>
+    <string name="legenda_canto_se" formatted="false">Canto superior esquerdo</string>
+    <string name="legenda_canto_sd" formatted="false">Canto superior direito</string>
+    <string name="legenda_canto_ie" formatted="false">Canto inferior esquerdo</string>
+    <string name="legenda_canto_id" formatted="false">Canto inferior direito</string>
+    <string name="legenda_confirmar" formatted="false">Alterar o texto desta fotografia? A versão anterior fica guardada.</string>
+    <string name="galeria_miniaturas" formatted="false">Ver miniaturas</string>
+    <string name="galeria_detalhes" formatted="false">Ver detalhes</string>
+    <string name="galeria_lista" formatted="false">Ver lista</string>
+    <string name="galeria_salvas" formatted="false">Guardadas em Imagens/Obra no Bolso: {n}</string>
+    <string name="galeria_erro_salvar" formatted="false">Não foi possível guardar</string>
+    <string name="galeria_excluir" formatted="false">Mover {n} fotografia(s) para o Lixo?</string>
+    <string name="retificacao_confirmar_lixeira" formatted="false">Mover esta obra para o Lixo?</string>
+    <string name="notas_adicionar_curto" formatted="false">Adicionar nota</string>
+    <string name="notas_tipo_texto" formatted="false">Texto</string>
+    <string name="notas_tipo_foto" formatted="false">Fotografia</string>
+    <string name="acesso_informacao" formatted="false">Informação</string>
+    <string name="acesso_nota" formatted="false">Nota de acesso</string>
+    <string name="acesso_escolher_video" formatted="false">Escolher um vídeo</string>
+    <string name="acesso_sem_audio" formatted="false">sem som</string>
+    <string name="localizacao_falhou" formatted="false">Não foi possível obter a localização. Ligue o GPS e verifique a permissão.</string>
+    <string name="equipamentos_novo" formatted="false">Adicionar equipamento</string>
+    <string name="predio_vazio" formatted="false">Ainda não há apartamentos.</string>
+    <string name="whatsapp_enviar">Enviar para o WhatsApp</string>
+    <string name="whatsapp_erro">Não foi possível preparar o envio.</string>
 </resources>

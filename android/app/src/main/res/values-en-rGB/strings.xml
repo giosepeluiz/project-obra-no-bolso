@@ -163,7 +163,7 @@
     <string name="lista_tipo_obra" formatted="false">Single job</string>
     <string name="lista_tipo_predio" formatted="false">Building (multiple apartments)</string>
     <string name="lista_titulo" formatted="false">Jobs</string>
-    <string name="lista_vazio" formatted="false">No jobs yet. Tap + Add Measurement.</string>
+    <string name="lista_vazio" formatted="false">No rectification has been added yet.</string>
     <string name="lixeira_col_data" formatted="false">Moved at</string>
     <string name="lixeira_col_item" formatted="false">Item</string>
     <string name="lixeira_col_obra" formatted="false">Job</string>
@@ -195,7 +195,7 @@
     <string name="notas_tipo_nota" formatted="false">Note</string>
     <string name="notas_tipo_solicitar" formatted="false">Request from client</string>
     <string name="notas_titulo" formatted="false">Notes</string>
-    <string name="notas_vazio" formatted="false">No notes recorded.</string>
+    <string name="notas_vazio" formatted="false">No notes yet.</string>
     <string name="predio_adicionar_apartamento" formatted="false">+ Add apartment</string>
     <string name="predio_apartamento_placeholder" formatted="false">e.g. 2nd Left, Ground Right</string>
     <string name="predio_modo_equipamentos" formatted="false">Appliances scope</string>
@@ -252,14 +252,14 @@
     <string name="itens_tipo_resposta" formatted="false">Answer type</string>
     <string name="itens_tipo_simNao" formatted="false">Yes or no</string>
     <string name="itens_tipo_lado" formatted="false">Yes or no, with side</string>
-    <string name="itens_tipo_nivel" formatted="false">Difficulty and note</string>
+    <string name="itens_tipo_nivel" formatted="false">Yes or no, with a note</string>
     <string name="itens_f_rodatampos" formatted="false">Upstands</string>
     <string name="itens_f_rasgos" formatted="false">Drainer grooves</string>
     <string name="itens_f_rebaixo" formatted="false">Recessed drainer</string>
     <string name="itens_f_doseador" formatted="false">Soap dispenser</string>
     <string name="itens_f_triturador" formatted="false">Waste disposer</string>
     <string name="itens_f_tomada_bancada" formatted="false">Worktop socket</string>
-    <string name="itens_f_estacionamento" formatted="false">Parking</string>
+    <string name="itens_f_estacionamento" formatted="false">Difficult parking</string>
     <string name="itens_f_mais_pessoas" formatted="false">Needs more people</string>
     <string name="itens_f_carro" formatted="false">Needs a transport vehicle</string>
     <string name="itens_f_grua" formatted="false">Needs a crane or lifting platform</string>
@@ -289,4 +289,45 @@
     <string name="catalogo_lido">Read in the photo</string>
     <string name="catalogo_usar">Use</string>
     <string name="catalogo_invalida">The file has no valid list (brand;model).</string>
+    <string name="arquivo_titulo" formatted="false">Archive</string>
+    <string name="arquivo_vazio" formatted="false">The Archive has no function yet.</string>
+    <string name="config_titulo_curto" formatted="false">Settings</string>
+    <string name="config_dados_moveis" formatted="false">Upload over mobile data</string>
+    <string name="comum_mais" formatted="false">More options</string>
+    <string name="aba_acesso_curto" formatted="false">Access</string>
+    <string name="aba_equipamentos_curto" formatted="false">Appliances</string>
+    <string name="camera_fotografar" formatted="false">Take photo</string>
+    <string name="camera_permissao" formatted="false">The camera needs permission.</string>
+    <string name="camera_permitir" formatted="false">Allow camera</string>
+    <string name="camera_ultima" formatted="false">Last photo</string>
+    <string name="camera_flash_ligado" formatted="false">Flash on</string>
+    <string name="camera_flash_desligado" formatted="false">Flash off</string>
+    <string name="camera_flash_auto" formatted="false">Auto flash</string>
+    <string name="legenda_titulo" formatted="false">Text on photo</string>
+    <string name="legenda_texto" formatted="false">Text</string>
+    <string name="legenda_negrito" formatted="false">Bold</string>
+    <string name="legenda_canto_se" formatted="false">Top left</string>
+    <string name="legenda_canto_sd" formatted="false">Top right</string>
+    <string name="legenda_canto_ie" formatted="false">Bottom left</string>
+    <string name="legenda_canto_id" formatted="false">Bottom right</string>
+    <string name="legenda_confirmar" formatted="false">Change the text on this photo? The previous version is kept.</string>
+    <string name="galeria_miniaturas" formatted="false">Thumbnails</string>
+    <string name="galeria_detalhes" formatted="false">Details</string>
+    <string name="galeria_lista" formatted="false">List</string>
+    <string name="galeria_salvas" formatted="false">Saved to Pictures/Obra no Bolso: {n}</string>
+    <string name="galeria_erro_salvar" formatted="false">Could not save</string>
+    <string name="galeria_excluir" formatted="false">Move {n} photo(s) to Trash?</string>
+    <string name="retificacao_confirmar_lixeira" formatted="false">Move this job to Trash?</string>
+    <string name="notas_adicionar_curto" formatted="false">Add note</string>
+    <string name="notas_tipo_texto" formatted="false">Text</string>
+    <string name="notas_tipo_foto" formatted="false">Photo</string>
+    <string name="acesso_informacao" formatted="false">Information</string>
+    <string name="acesso_nota" formatted="false">Access note</string>
+    <string name="acesso_escolher_video" formatted="false">Choose a video</string>
+    <string name="acesso_sem_audio" formatted="false">no audio</string>
+    <string name="localizacao_falhou" formatted="false">Could not get the location. Turn on GPS and check the permission.</string>
+    <string name="equipamentos_novo" formatted="false">Add appliance</string>
+    <string name="predio_vazio" formatted="false">No apartments yet.</string>
+    <string name="whatsapp_enviar">Send to WhatsApp</string>
+    <string name="whatsapp_erro">Could not prepare the file to send.</string>
 </resources>

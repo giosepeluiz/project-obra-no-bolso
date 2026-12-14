@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  HardDrive,
-  Plus,
-  Search,
-  Settings,
-  Trash2,
-} from "lucide-react";
+import { Archive, ClipboardList, HardDrive, Plus, Search, Settings, Trash2 } from "lucide-react";
+import { Vazio, botaoPrimario } from "./componentes/ui";
+import { Divisor, useLarguraLateral } from "./componentes/Divisor";
 import type { ApiDesktop, EquipamentoPayload, NotaDesenhoPayload, NovaObraPayload } from "./api/tauri";
 import type {
   ItemChecklist,
@@ -45,8 +41,9 @@ export function App({ api }: AppProps) {
   const [bootstrap, setBootstrap] = useState<BootstrapApp | null>(null);
   const [lixeira, setLixeira] = useState<IndiceLixeira>({ esquema: 1, itens: [], atualizadoEm: "" });
   const [obraSelecionadaId, setObraSelecionadaId] = useState<string | null>(null);
-  const [visao, setVisao] = useState<"obras" | "lixeira">("obras");
+  const [visao, setVisao] = useState<"obras" | "arquivo" | "lixeira">("obras");
   const [busca, setBusca] = useState("");
+  const lateral = useLarguraLateral();
   const [filtro, setFiltro] = useState<FiltroLista>("todas");
   const [avisoGlobal, setAvisoGlobal] = useState<string | null>(null);
 
@@ -180,7 +177,7 @@ export function App({ api }: AppProps) {
       )}
 
       {/* Barra lateral fixa Fluent */}
-      <aside className="flex w-80 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)]">
+      <aside style={{ width: lateral.largura }} className="flex max-w-[60vw] shrink-0 flex-col bg-[var(--color-surface)]">
         <div className="border-b border-[var(--color-border)] p-4">
           <div className="flex items-center gap-2.5">
             <img src="/brand/simbolo-128.png" alt={t("app.nome")} className="h-9 w-9 object-contain" />
@@ -204,10 +201,10 @@ export function App({ api }: AppProps) {
           <button
             type="button"
             onClick={() => setModalNovaObra(true)}
-            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-3 py-2.5 text-xs font-semibold text-[var(--color-on-primary)]"
+            className={`mt-3 w-full py-2.5 ${botaoPrimario}`}
           >
-            <Plus className="h-4 w-4" />
-            <span>{t("lista.adicionar_retificacao")}</span>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {t("lista.adicionar_retificacao")}
           </button>
 
           <div className="relative mt-3">
@@ -222,32 +219,26 @@ export function App({ api }: AppProps) {
             />
           </div>
 
-          <div className="mt-2.5 flex flex-wrap gap-1">
+          <select
+            aria-label={t("lista.filtrar")}
+            value={filtro}
+            onChange={(e) => {
+              setFiltro(e.target.value as FiltroLista);
+              setVisao("obras");
+            }}
+            className="mt-2 w-full cursor-pointer rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-xs font-semibold"
+          >
             {filtrosLista.map(([id, rot]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setFiltro(id);
-                  setVisao("obras");
-                }}
-                className={`rounded px-2 py-1 text-[11px] font-semibold ${
-                  filtro === id && visao === "obras"
-                    ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                    : "bg-[var(--color-surface-muted)] text-[var(--color-foreground)]"
-                }`}
-              >
+              <option key={id} value={id}>
                 {rot}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         </div>
 
-        <nav aria-label={t("lista.titulo")} className="min-h-0 flex-1 overflow-y-auto p-2">
+        <nav aria-label={t("lista.titulo")} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
           {obrasFiltradas.length === 0 ? (
-            <p className="p-4 text-center text-xs text-[var(--color-muted-foreground)]">
-              {t("lista.vazio")}
-            </p>
+            <Vazio icone={ClipboardList} texto={bootstrap.obras.length === 0 ? t("lista.sem_retificacoes") : t("lista.vazio")} />
           ) : (
             <ul className="space-y-1">
               {obrasFiltradas.map((o) => {
@@ -260,7 +251,7 @@ export function App({ api }: AppProps) {
                         setVisao("obras");
                         setObraSelecionadaId(o.id);
                       }}
-                      className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      className={`w-full cursor-pointer rounded-lg border px-3 py-2.5 text-left transition-colors ${
                         ativa
                           ? "border-[var(--color-primary)] bg-[var(--status-info-bg)]"
                           : "border-transparent hover:bg-[var(--color-surface-muted)]"
@@ -269,7 +260,7 @@ export function App({ api }: AppProps) {
                       <p className="truncate text-sm font-semibold">{o.dados.nome.valor}</p>
                       <p className="mt-0.5 truncate text-[11px] text-[var(--color-muted-foreground)]">
                         {o.dados.fo.valor ? `FO ${o.dados.fo.valor.replace(/^FO\s*/i, "")} · ` : ""}
-                        {o.dados.cliente.valor || o.dados.morada.valor || o.estado}
+                        {o.dados.cliente.valor || o.dados.morada.valor || t(`retificacao.estado_${o.estado}`)}
                       </p>
                     </button>
                   </li>
@@ -279,35 +270,40 @@ export function App({ api }: AppProps) {
           )}
         </nav>
 
-        <div className="flex items-center gap-2 border-t border-[var(--color-border)] p-3">
-          <button
-            type="button"
-            onClick={() => setVisao(visao === "lixeira" ? "obras" : "lixeira")}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
-              visao === "lixeira"
-                ? "border-[var(--color-primary)] bg-[var(--status-info-bg)] text-[var(--color-primary)]"
-                : "border-[var(--color-border)]"
-            }`}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>{t("lixeira.titulo")}</span>
-            {lixeira.itens.length > 0 && (
-              <span className="rounded-full bg-[var(--color-accent-warm)] px-1.5 py-0.2 text-[10px] font-bold text-[var(--color-on-accent-warm)]">
-                {lixeira.itens.length}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setModalConfig(true)}
-            aria-label={t("config.titulo")}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold hover:border-[var(--color-primary)]"
-          >
-            <Settings className="h-3.5 w-3.5" />
-            <span>{t("config.titulo")}</span>
-          </button>
+        <div role="navigation" aria-label={t("app.nome")} className="flex shrink-0 items-center justify-around border-t border-[var(--color-border)] p-2">
+          {(
+            [
+              ["obras", t("nav.obras"), ClipboardList, 0],
+              ["arquivo", t("nav.arquivo"), Archive, 0],
+              ["lixeira", t("lixeira.titulo"), Trash2, lixeira.itens.length],
+              ["config", t("config.titulo"), Settings, 0],
+            ] as const
+          ).map(([id, rotulo, Icone, quantos]) => {
+            const ativo = id === (modalConfig ? "config" : visao);
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-label={rotulo}
+                title={rotulo}
+                aria-current={ativo ? "page" : undefined}
+                onClick={() => (id === "config" ? setModalConfig(true) : setVisao(id))}
+                className={`relative inline-flex h-9 w-12 cursor-pointer items-center justify-center rounded-lg ${
+                  ativo ? "bg-[var(--status-info-bg)] text-[var(--color-primary)]" : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)]"
+                }`}
+              >
+                <Icone className="h-[18px] w-[18px]" aria-hidden="true" />
+                {!!quantos && (
+                  <span className="absolute -top-0.5 right-0.5 rounded-full bg-[var(--color-accent-warm)] px-1.5 text-[10px] leading-4 font-bold text-[var(--color-on-accent-warm)]">
+                    {quantos}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </aside>
+      <Divisor rotulo={t("lista.redimensionar")} {...lateral} />
 
       {/* Área principal */}
       <main className="flex min-w-0 flex-1 flex-col">
@@ -337,6 +333,8 @@ export function App({ api }: AppProps) {
               await carregarTudo();
             }}
           />
+        ) : visao === "arquivo" ? (
+          <Vazio icone={Archive} texto={t("arquivo.em_breve")} />
         ) : obraAtual ? (
           <ObraDetalhe
             obra={obraAtual}

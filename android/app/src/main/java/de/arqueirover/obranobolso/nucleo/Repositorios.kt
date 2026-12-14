@@ -130,6 +130,7 @@ class ObraRepository(
         contexto: String,
         arquivoJpegTemp: File,
         usarJxl: Boolean,
+        legendaJson: String = "",
     ): FotoEntity = withContext(Dispatchers.IO) {
         val atuais = db.obraDao().contarFotosContexto(obraId, contexto)
         if (contexto == "obra" && !bridge.podeAdicionarFotoObra(atuais)) {
@@ -195,8 +196,9 @@ class ObraRepository(
                 excluidoEm = null,
             )
         }
-        db.obraDao().salvarFoto(foto)
-        foto
+        val comLegenda = foto.copy(legendaJson = legendaJson)
+        db.obraDao().salvarFoto(comLegenda)
+        comLegenda
     }
 
     suspend fun anexarVideoAcessoComprimido(
@@ -473,6 +475,14 @@ class ObraRepository(
                 excluidoEm = null,
             )
         )
+    }
+
+    suspend fun atualizarLegenda(fotoId: String, legenda: Legenda) {
+        val foto = db.obraDao().buscarFoto(fotoId) ?: return
+        val json = legenda.gravarSobre(foto.legendaJson)
+        if (json != foto.legendaJson) {
+            db.obraDao().salvarFoto(foto.copy(legendaJson = json, atualizadoEm = RegrasLocal.agoraIsoUtc()))
+        }
     }
 
     suspend fun moverFotoParaLixeira(foto: FotoEntity, obraNome: String) {

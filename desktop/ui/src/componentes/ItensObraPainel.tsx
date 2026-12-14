@@ -3,6 +3,7 @@ import { Camera, Settings } from "lucide-react";
 import type { Equipamento, IdiomaApp, ItemChecklist, Obra, Resposta } from "../tipos";
 import { traduzir } from "../i18n";
 import { nomeDoItem } from "../checklist";
+import { BotaoIcone, Interruptor, campo, cartao } from "./ui";
 
 const SEM_RESPOSTA: Resposta = { tem: null, lado: null, nivel: null, obs: "" };
 
@@ -15,43 +16,12 @@ interface Props {
   onSalvarModelo: (eq: Equipamento, modelo: string) => Promise<void>;
   onFotos: (equipamentoId: string) => Promise<void>;
   onLerFotoUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
+  grupos: ("bancada" | "logistica")[];
 }
 
-/** Botões de escolha única; tocar de novo na escolhida volta a "sem resposta". */
-function Escolha<T>({ rotulo, valor, opcoes, onEscolher }: {
-  rotulo: string;
-  valor: T | null;
-  opcoes: [T, string][];
-  onEscolher: (v: T | null) => void;
-}) {
-  return (
-    <div role="group" aria-label={rotulo} className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-sm">{rotulo}</span>
-      <div className="flex gap-1.5">
-        {opcoes.map(([v, texto]) => (
-          <button
-            key={String(v)}
-            type="button"
-            aria-pressed={valor === v}
-            onClick={() => onEscolher(valor === v ? null : v)}
-            className={`rounded border px-3 py-1.5 text-xs font-semibold ${
-              valor === v
-                ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                : "border-[var(--color-border)]"
-            }`}
-          >
-            {texto}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function ItensObraPainel({ obra, idioma, itens, onResponder, onGerenciar, onSalvarModelo, onFotos, onLerFotoUrl }: Props) {
+export function ItensObraPainel({ obra, idioma, itens, onResponder, onGerenciar, onSalvarModelo, onFotos, onLerFotoUrl, grupos }: Props) {
   const t = (k: string) => traduzir(idioma, k);
   const respostas = obra.itens?.respostas ?? {};
-  const simNao: [boolean, string][] = [[true, t("itens.sim")], [false, t("itens.nao")]];
   const tomada = obra.equipamentos.find((e) => !e.excluidoEm && e.categoria === "tomada-bancada");
   const fotos = (tomada?.fotos ?? []).filter((id) => obra.fotos.some((f) => f.id === id && !f.excluidoEm));
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -63,8 +33,6 @@ export function ItensObraPainel({ obra, idioma, itens, onResponder, onGerenciar,
     }
   }, [chaveFotos, obra.id]);
 
-  const cartao = "space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4";
-  const campo = "w-full rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm";
   // Item excluído continua visível na obra onde já foi respondido.
   const visiveis = itens.filter((i) => !i.excluidoEm || respostas[i.id]);
 
@@ -73,37 +41,53 @@ export function ItensObraPainel({ obra, idioma, itens, onResponder, onGerenciar,
     const r = respostas[item.id] ?? SEM_RESPOSTA;
     const responder = (parte: Partial<Resposta>) => void onResponder(item.id, { ...r, ...parte });
     if (item.tipo === "nivel") {
+      // Respostas antigas em "médio" ou "difícil" contam como ligadas.
+      const ligado = r.tem ?? (r.nivel === "medio" || r.nivel === "dificil");
       return (
         <div key={item.id} className="space-y-1.5">
-          <Escolha
-            rotulo={nome}
-            valor={r.nivel}
-            opcoes={[["facil", t("itens.facil")], ["medio", t("itens.medio")], ["dificil", t("itens.dificil")]]}
-            onEscolher={(v) => responder({ nivel: v as Resposta["nivel"] })}
-          />
-          <input
-            key={r.obs}
-            aria-label={`${nome}: ${t("itens.observacao")}`}
-            placeholder={t("itens.observacao")}
-            defaultValue={r.obs}
-            maxLength={500}
-            onBlur={(e) => e.target.value.trim() !== r.obs && responder({ obs: e.target.value })}
-            className={campo}
-          />
+          <Interruptor rotulo={nome} ligado={ligado} onMudar={(v) => responder({ tem: v, nivel: null })} />
+          {ligado && (
+            <input
+              key={r.obs}
+              aria-label={`${nome}: ${t("itens.observacao")}`}
+              placeholder={t("itens.observacao")}
+              defaultValue={r.obs}
+              maxLength={500}
+              onBlur={(e) => e.target.value.trim() !== r.obs && responder({ tem: true, nivel: null, obs: e.target.value })}
+              className={campo}
+            />
+          )}
         </div>
       );
     }
     return (
       <div key={item.id} className="space-y-1.5">
-        <Escolha rotulo={nome} valor={r.tem} opcoes={simNao} onEscolher={(v) => responder({ tem: v })} />
-        {item.tipo === "lado" && r.tem && (
-          <Escolha
-            rotulo={`${nome}: ${t("itens.lado")}`}
-            valor={r.lado}
-            opcoes={[["esquerda", t("itens.esquerda")], ["direita", t("itens.direita")]]}
-            onEscolher={(v) => responder({ lado: v as Resposta["lado"] })}
-          />
-        )}
+        <Interruptor
+          rotulo={nome}
+          ligado={r.tem === true}
+          onMudar={(v) => responder({ tem: v })}
+          extra={
+            item.tipo === "lado" && r.tem ? (
+              <div role="group" aria-label={`${nome}: ${t("itens.lado")}`} className="flex gap-1">
+                {(["esquerda", "direita"] as const).map((lado) => (
+                  <button
+                    key={lado}
+                    type="button"
+                    aria-pressed={r.lado === lado}
+                    onClick={() => responder({ lado: r.lado === lado ? null : lado })}
+                    className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                      r.lado === lado
+                        ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                        : "border-[var(--color-border)]"
+                    }`}
+                  >
+                    {t(`itens.${lado}`)}
+                  </button>
+                ))}
+              </div>
+            ) : undefined
+          }
+        />
         {item.id === "tomada-bancada" && r.tem && tomada && (
           <div className="space-y-2">
             <input
@@ -130,13 +114,12 @@ export function ItensObraPainel({ obra, idioma, itens, onResponder, onGerenciar,
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={onGerenciar} className="ml-auto flex items-center gap-2 rounded border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold">
-        <Settings className="h-4 w-4" />
-        {t("itens.gerenciar")}
-      </button>
-      {(["bancada", "logistica"] as const).map((grupo) => (
-        <section key={grupo} className={cartao}>
-          <h3 className="text-sm font-bold">{t(`itens.${grupo}`)}</h3>
+      {grupos.map((grupo) => (
+        <section key={grupo} className={`${cartao} space-y-2`}>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">{t(`itens.${grupo}`)}</h3>
+            <BotaoIcone rotulo={`${t("itens.gerenciar")}: ${t(`itens.${grupo}`)}`} icone={Settings} onClick={onGerenciar} />
+          </div>
           {visiveis.filter((i) => i.grupo === grupo).map(desenhar)}
         </section>
       ))}

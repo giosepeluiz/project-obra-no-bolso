@@ -17,6 +17,7 @@
 }
 
 :root {
+  color-scheme: light;
   --app-font-scale: 1;
   --color-primary: #1F3A5F;
   --color-on-primary: #FFFFFF;
@@ -40,6 +41,7 @@
 }
 
 [data-theme="escuro"] {
+  color-scheme: dark;
   --color-primary: #7BA4D9;
   --color-on-primary: #0F1722;
   --color-accent-warm: #F2B705;

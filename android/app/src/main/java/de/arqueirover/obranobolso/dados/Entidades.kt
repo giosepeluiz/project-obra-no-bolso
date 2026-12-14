@@ -56,7 +56,9 @@ data class FotoEntity(
     val estadoEnvio: String, // "CAPTURADO" | "PREPARADO" | "ENVIANDO" | "ENVIADO" | "CONFIRMADO" | "LOCAL_LIMPO"
     val capturadaEm: String,
     val atualizadoEm: String,
-    val excluidoEm: String?
+    val excluidoEm: String?,
+    /** Texto sobre a foto (JSON de `Legenda`); a imagem em si não muda. */
+    @ColumnInfo(defaultValue = "") val legendaJson: String = "",
 )
 
 @Entity(tableName = "videos_acesso")

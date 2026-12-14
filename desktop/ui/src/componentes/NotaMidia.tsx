@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, Play, Square, Video } from "lucide-react";
+import { Play, Square } from "lucide-react";
 import type { IdiomaApp } from "../tipos";
 import { traduzir } from "../i18n";
 
@@ -10,6 +10,9 @@ type Tipo = "audio" | "video";
 
 interface GravadorProps {
   idioma: IdiomaApp;
+  /** Pedido vindo do menu; é consumido assim que a gravação começa. */
+  pedido: { tipo: Tipo } | null;
+  onPedidoAtendido: () => void;
   onGravado: (tipo: Tipo, base64: string, duracaoMs: number) => Promise<void>;
 }
 
@@ -22,7 +25,7 @@ const paraBase64 = (blob: Blob) =>
   });
 
 /** Grava áudio ou vídeo; ao parar (ou sair da tela), a gravação é guardada sozinha. */
-export function GravadorNota({ idioma, onGravado }: GravadorProps) {
+export function GravadorNota({ idioma, pedido, onPedidoAtendido, onGravado }: GravadorProps) {
   const t = (k: string) => traduzir(idioma, k);
   const [gravando, setGravando] = useState<Tipo | null>(null);
   const [segundos, setSegundos] = useState(0);
@@ -82,28 +85,24 @@ export function GravadorNota({ idioma, onGravado }: GravadorProps) {
     }
   }
 
+  useEffect(() => {
+    if (!pedido) return;
+    onPedidoAtendido();
+    void gravar(pedido.tipo);
+  }, [pedido]);
+
   const tempo = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
+  if (!gravando && !erro) return null;
   return (
-    <div className="space-y-2">
-      {gravando ? (
+    <div className="space-y-2 rounded-xl border border-[var(--status-err-fg)] bg-[var(--color-surface)] p-3">
+      {gravando && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={parar} className={botao}>
             <Square className="h-3.5 w-3.5 text-[var(--status-err-fg)]" />
             {t("notas.parar")}
           </button>
           <span role="status" className="text-xs">{t("notas.gravando")} {tempo}</span>
-          {gravando === "video" && <video ref={previa} autoPlay muted className="w-full rounded" />}
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void gravar("audio")} className={botao}>
-            <Mic className="h-3.5 w-3.5" />
-            {t("notas.gravar_audio")}
-          </button>
-          <button type="button" onClick={() => void gravar("video")} className={botao}>
-            <Video className="h-3.5 w-3.5" />
-            {t("notas.gravar_video")}
-          </button>
+          {gravando === "video" && <video ref={previa} autoPlay muted className="w-full max-w-md rounded" />}
         </div>
       )}
       {erro && <p role="alert" className="text-xs text-[var(--status-err-fg)]">{erro}</p>}

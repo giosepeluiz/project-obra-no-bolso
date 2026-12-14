@@ -26,6 +26,8 @@ Esta política explica de forma direta como o **Obra no Bolso** trata os dados n
 - **Câmera e armazenamento local:** usadas somente quando você abre a câmera para registrar fotos ou vídeos.
 - **Microfone:** usado somente quando você grava uma nota de áudio ou de vídeo (ou um vídeo com áudio ativo). A gravação fica no aparelho.
 - **Localização (GPS):** usada somente quando você toca em capturar localização na obra; nunca em segundo plano.
+- **Fotos baixadas:** quando você toca em baixar, uma cópia vai para a pasta `Imagens/Obra no Bolso` (com o nome da obra ou do cliente). Essa cópia fica visível para outros aplicativos com acesso às suas fotos.
+- **Enviar para o WhatsApp (Android):** só quando você toca no botão. O app entrega uma cópia do item ao WhatsApp; o contato é escolhido por você e, a partir daí, valem as regras do WhatsApp.
 
 ## 6. Serviços de terceiros
 - **Leitura de texto em fotos:** feita no próprio aparelho (ML Kit no Android, OCR do Windows no PC). A foto e o texto não são enviados. No Android, o serviço de envio de métricas do ML Kit foi removido do aplicativo.

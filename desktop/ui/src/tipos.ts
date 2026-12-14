@@ -6,7 +6,7 @@ export type TipoObra = "obra" | "predio";
 export type EstadoObra = "preparada" | "em_obra" | "concluida";
 export type TipoNota = "nota" | "solicitar_cliente" | "alerta" | "desenho" | "audio" | "video";
 export type OrigemNota = "obra" | "acesso_obra";
-export type ContextoFoto = "obra" | "fachada" | "rascunho" | "equipamento" | "acesso_obra";
+export type ContextoFoto = "obra" | "fachada" | "rascunho" | "equipamento" | "acesso_obra" | "nota";
 export type EstadoConferencia = "sim" | "falta" | "na";
 export type ModoEquipamentosPredio = "predio" | "apartamento";
 

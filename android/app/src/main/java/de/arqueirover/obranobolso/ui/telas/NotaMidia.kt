@@ -11,11 +11,11 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,7 +51,12 @@ private fun permitido(context: Context, permissao: String) =
  * a gravação é guardada sozinha.
  */
 @Composable
-fun GravadorNota(obraId: String, onGravado: (tipo: String, arquivo: File) -> Unit) {
+fun GravadorNota(
+    obraId: String,
+    pedido: String?, // "audio" | "video": começa a gravar
+    onPedidoAtendido: () -> Unit,
+    onGravado: (tipo: String, arquivo: File) -> Unit,
+) {
     val context = LocalContext.current
     val entregar by rememberUpdatedState(onGravado)
     val semPermissao = stringResource(R.string.notas_erro_midia)
@@ -117,28 +122,22 @@ fun GravadorNota(obraId: String, onGravado: (tipo: String, arquivo: File) -> Uni
         if (it.values.all { concedida -> concedida }) abrirCamera() else avisar()
     }
 
-    val alvo = Modifier.defaultMinSize(minHeight = 48.dp)
-    if (gravador != null) {
-        OutlinedButton(onClick = ::pararAudio, modifier = alvo.fillMaxWidth()) {
-            Text("■ ${stringResource(R.string.notas_gravando)} · ${stringResource(R.string.notas_parar)}")
-        }
-        return
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = {
-                if (permitido(context, Manifest.permission.RECORD_AUDIO)) gravarAudio()
-                else pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO)
-            },
-            modifier = alvo.weight(1f),
-        ) { Text(stringResource(R.string.notas_gravar_audio)) }
-        OutlinedButton(
-            onClick = {
+    LaunchedEffect(pedido) {
+        when (pedido) {
+            "audio" -> if (permitido(context, Manifest.permission.RECORD_AUDIO)) gravarAudio()
+            else pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO)
+            "video" -> {
                 val permissoes = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
                 if (permissoes.all { permitido(context, it) }) abrirCamera() else pedirCamera.launch(permissoes)
-            },
-            modifier = alvo.weight(1f),
-        ) { Text(stringResource(R.string.notas_gravar_video)) }
+            }
+            else -> return@LaunchedEffect
+        }
+        onPedidoAtendido()
+    }
+    if (gravador != null) {
+        Button(onClick = ::pararAudio, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
+            Text("■ ${stringResource(R.string.notas_gravando)} · ${stringResource(R.string.notas_parar)}")
+        }
     }
 }
 

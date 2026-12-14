@@ -20,6 +20,7 @@ data class ConfigUsuario(
     val contaGoogleEmail: String? = null,
     val planilhasJson: String = "[]",
     val logotipoCanto: String = "superior_direito",
+    val visaoGaleria: String = "miniaturas", // "miniaturas" | "detalhes" | "lista"
 )
 
 class PreferenciasStore(private val context: Context) {
@@ -33,6 +34,7 @@ class PreferenciasStore(private val context: Context) {
         val CONTA_GOOGLE = stringPreferencesKey("conta_google_email")
         val PLANILHAS = stringPreferencesKey("planilhas_json")
         val LOGO_CANTO = stringPreferencesKey("logotipo_canto")
+        val VISAO_GALERIA = stringPreferencesKey("visao_galeria")
     }
 
     val configFlow: Flow<ConfigUsuario> = context.dataStore.data.map { p ->
@@ -46,6 +48,7 @@ class PreferenciasStore(private val context: Context) {
             contaGoogleEmail = p[Chaves.CONTA_GOOGLE],
             planilhasJson = p[Chaves.PLANILHAS] ?: "[]",
             logotipoCanto = p[Chaves.LOGO_CANTO] ?: "superior_direito",
+            visaoGaleria = p[Chaves.VISAO_GALERIA] ?: "miniaturas",
         )
     }
 
@@ -56,5 +59,6 @@ class PreferenciasStore(private val context: Context) {
     suspend fun atualizarDadosMoveis(v: Boolean) = context.dataStore.edit { it[Chaves.DADOS_MOVEIS] = v }
     suspend fun atualizarPastaRaiz(v: String) = context.dataStore.edit { it[Chaves.PASTA_RAIZ] = v }
     suspend fun atualizarLogotipoCanto(v: String) = context.dataStore.edit { it[Chaves.LOGO_CANTO] = v }
+    suspend fun atualizarVisaoGaleria(v: String) = context.dataStore.edit { it[Chaves.VISAO_GALERIA] = v }
     suspend fun atualizarPlanilhas(v: String) = context.dataStore.edit { it[Chaves.PLANILHAS] = v }
 }

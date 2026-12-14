@@ -356,9 +356,11 @@ describe("Obra no Bolso Desktop UI", () => {
 
     // Vai para aba Acesso à obra e adiciona nota-ponteiro
     await user.click(screen.getByRole("tab", { name: /Acesso à obra/i }));
-    const inputAcesso = screen.getByLabelText(/Nota de acesso/i);
-    await user.type(inputAcesso, "Entrada pelas traseiras 80 cm");
-    await user.click(screen.getAllByRole("button", { name: /^Adicionar$/i })[0]);
+    await user.click(screen.getByRole("button", { name: "Informação" }));
+    await user.click(screen.getByRole("menuitem", { name: "Nota de acesso" }));
+    await user.type(screen.getByRole("textbox", { name: "Nota de acesso" }), "Entrada pelas traseiras 80 cm");
+    await user.click(screen.getByRole("button", { name: /^Adicionar$/i }));
+    await user.click(screen.getByRole("tab", { name: /Notas/i }));
 
     // Deve aparecer uma única vez nas Notas com o selo Acesso à obra
     await waitFor(() => {
@@ -405,6 +407,7 @@ describe("Obra no Bolso Desktop UI", () => {
     await screen.findByRole("heading", { name: "COZINHA SILVA" });
 
     // Gerenciar categorias -> editar categoria de fábrica "Placa"
+    await user.click(screen.getByRole("tab", { name: /Equipamentos/i }));
     await user.click(screen.getByRole("button", { name: /Gerenciar categorias/i }));
     const dlgCats = screen.getByRole("dialog");
     await user.click(within(dlgCats).getByRole("button", { name: /Editar categoria: Placa/i }));
@@ -434,9 +437,9 @@ describe("Obra no Bolso Desktop UI", () => {
     render(<App api={criarMockApi()} />);
 
     await screen.findByRole("heading", { name: "COZINHA SILVA" });
-    const locInput = screen.getByLabelText(/Colar link ou coordenadas/i);
-    await user.type(locInput, "38.693292,9.2983144");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("tab", { name: /Acesso à obra/i }));
+    // Sem botão Salvar: o Enter grava sozinho.
+    await user.type(screen.getByLabelText(/Colar link ou coordenadas/i), "38.693292,9.2983144{Enter}");
 
     const avisos = await screen.findAllByText(
       /Estas coordenadas parecem erradas \(falta o sinal de menos\?\)/i
@@ -447,8 +450,82 @@ describe("Obra no Bolso Desktop UI", () => {
     ).toBeInTheDocument();
 
     // Desenho + dupla confirmação limpar
-    await user.click(screen.getByRole("tab", { name: /Desenho/i }));
+    await user.click(screen.getByRole("tab", { name: /Notas/i }));
+    await user.click(screen.getByRole("button", { name: "Adicionar nota" }));
+    await user.click(screen.getByRole("menuitem", { name: "Desenho" }));
     await user.click(screen.getByRole("button", { name: /Limpar desenho/i }));
     expect(screen.getByText(/Confirmar limpeza do desenho/i)).toBeInTheDocument();
+  });
+
+  it("filtra pela lista suspensa e ajusta a largura da barra, com limites", async () => {
+    const user = userEvent.setup();
+    globalThis.localStorage?.removeItem("obra.larguraLateral");
+    render(<App api={criarMockApi()} />);
+
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+    await user.selectOptions(screen.getByLabelText("Filtrar obras"), "predio");
+    expect(screen.queryByText(/FO 1234|COZINHA SILVA/, { selector: "nav p" })).not.toBeInTheDocument();
+
+    const divisor = screen.getByRole("separator");
+    expect(divisor).toHaveAttribute("aria-valuenow", "320");
+    divisor.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(divisor).toHaveAttribute("aria-valuenow", "336");
+    await user.keyboard("{ArrowLeft>40/}");
+    expect(divisor).toHaveAttribute("aria-valuenow", "280");
+    await user.keyboard("{ArrowRight>40/}");
+    expect(divisor).toHaveAttribute("aria-valuenow", "560");
+    if (globalThis.localStorage) expect(localStorage.getItem("obra.larguraLateral")).toBe("560");
+    await user.dblClick(divisor);
+    expect(divisor).toHaveAttribute("aria-valuenow", "320");
+  });
+
+  it("só exclui nota depois de duas confirmações e deixa cancelar", async () => {
+    const user = userEvent.setup();
+    const api = criarMockApi();
+    const excluir = vi.spyOn(api, "excluirNota");
+    render(<App api={api} />);
+
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+    await user.click(screen.getByRole("tab", { name: /Notas/i }));
+    expect(screen.getByText("Nenhuma nota registrada.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Adicionar nota" }));
+    await user.click(screen.getByRole("menuitem", { name: "Texto" }));
+    expect(screen.getByRole("button", { name: /^Adicionar$/ })).toBeDisabled();
+    await user.type(screen.getByLabelText("Escreva a observação da obra…"), "Pedra frágil");
+    await user.click(screen.getByRole("button", { name: /^Adicionar$/ }));
+
+    await user.click(await screen.findByRole("button", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(excluir).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(excluir).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(excluir).toHaveBeenCalledTimes(1);
+  });
+
+  it("mostra Arquivo reservado, pede duas confirmações para a obra e usa interruptores", async () => {
+    const user = userEvent.setup();
+    const api = criarMockApi();
+    const lixo = vi.spyOn(api, "moverObraLixeira");
+    const conferir = vi.spyOn(api, "atualizarConferencia");
+    render(<App api={api} />);
+
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+    await user.click(screen.getByRole("button", { name: "Mover obra para a Lixeira" }));
+    expect(lixo).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("tab", { name: "Conferência" }));
+    await user.click(screen.getAllByRole("switch")[0]);
+    expect(conferir).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ regua: "sim" }));
+
+    await user.click(screen.getByRole("button", { name: "Arquivo" }));
+    expect(screen.getByText("Espaço reservado para uma próxima função.")).toBeInTheDocument();
   });
 });

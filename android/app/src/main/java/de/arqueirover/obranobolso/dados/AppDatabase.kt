@@ -20,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ItemLixeiraEntity::class,
         ItemChecklistEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -44,6 +44,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Acrescenta o texto sobre as fotos. */
+        val MIGRACAO_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE fotos ADD COLUMN legendaJson TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var instancia: AppDatabase? = null
 
@@ -55,7 +62,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "obra_no_bolso.db"
                 )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRACAO_1_2)
+                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3)
                     .build()
                 instancia = nova
                 nova

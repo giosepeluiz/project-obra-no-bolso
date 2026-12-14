@@ -41,6 +41,7 @@ pub fn limite_fotos_por_contexto(ctx: ContextoFoto) -> usize {
         ContextoFoto::Fachada => LIMITE_FOTOS_FACHADA,
         ContextoFoto::Rascunho => LIMITE_FOTOS_RASCUNHO,
         ContextoFoto::AcessoObra => LIMITE_FOTOS_EQUIPAMENTO,
+        ContextoFoto::Nota => LIMITE_FOTOS_OBRA,
     }
 }
 

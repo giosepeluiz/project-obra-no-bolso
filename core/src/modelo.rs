@@ -169,6 +169,8 @@ pub enum ContextoFoto {
     Rascunho,
     Equipamento,
     AcessoObra,
+    /// Foto anexada como nota da obra.
+    Nota,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

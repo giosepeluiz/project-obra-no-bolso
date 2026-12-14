@@ -67,13 +67,16 @@ import de.arqueirover.obranobolso.ui.tema.AzulJeans
 import de.arqueirover.obranobolso.ui.tema.SpaceGroteskFamily
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.HomeWork
+import de.arqueirover.obranobolso.ui.comum.Vazio
+import de.arqueirover.obranobolso.ui.comum.dataLegivel
 
 @Composable
 fun ListaObrasScreen(
     obras: List<ObraEntity>,
     config: ConfigUsuario,
     onAbrirObra: (String) -> Unit,
-    onNovaObra: () -> Unit,
+
 ) {
     var busca by remember { mutableStateOf("") }
     val filtradas = remember(obras, busca) {
@@ -145,29 +148,8 @@ fun ListaObrasScreen(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Button(
-            onClick = onNovaObra,
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 52.dp),
-        ) {
-            Icon(Icons.Rounded.Add, contentDescription = null)
-            Text(" ${stringResource(R.string.lista_adicionar_retificacao)}")
-        }
-
         if (filtradas.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.lista_vazio),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Vazio(Icons.Rounded.HomeWork, stringResource(R.string.lista_vazio), Modifier.weight(1f))
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -189,9 +171,9 @@ fun ListaObrasScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = listOf(obra.fo, obra.cliente, obra.estado)
+                                text = listOf(obra.fo, obra.cliente, estadoLegivel(obra.estado))
                                     .filter { it.isNotBlank() }
-                                    .joinToString(" · "),
+                                    .joinToString(" · ") + " · " + dataLegivel(obra.atualizadoEm),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -354,7 +336,7 @@ fun LixeiraScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.descricao, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${item.tipo} · ${item.obraNome}",
+                                    "${item.obraNome} · ${dataLegivel(item.movidoEm)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -414,197 +396,12 @@ fun LixeiraScreen(
     }
 }
 
+/** Estado da obra no idioma escolhido. */
 @Composable
-fun ConfiguracoesScreen(
-    config: ConfigUsuario,
-    prefs: PreferenciasStore,
-    scope: CoroutineScope,
-    onAbrirGerenciarCategorias: () -> Unit,
-) {
-    var aba by remember { mutableIntStateOf(0) }
-    var pastaRaiz by remember(config.pastaRaizDrive) { mutableStateOf(config.pastaRaizDrive) }
-    var novaPlanilha by remember { mutableStateOf("") }
-    var avisoGoogle by remember { mutableStateOf(false) }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = aba) {
-            Tab(selected = aba == 0, onClick = { aba = 0 }, text = { Text(stringResource(R.string.config_aparencia)) })
-            Tab(selected = aba == 1, onClick = { aba = 1 }, text = { Text(stringResource(R.string.config_opcoes_app)) })
-            Tab(selected = aba == 2, onClick = { aba = 2 }, text = { Text(stringResource(R.string.config_privacidade)) })
-            Tab(selected = aba == 3, onClick = { aba = 3 }, text = { Text(stringResource(R.string.config_sobre)) })
-        }
-
-        if (aba == 3) {
-            SobreScreen()
-            return@Column
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (aba == 0) {
-                Text(stringResource(R.string.config_tema), style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf(
-                        "sistema" to stringResource(R.string.config_tema_sistema),
-                        "claro" to stringResource(R.string.config_tema_claro),
-                        "escuro" to stringResource(R.string.config_tema_escuro),
-                    ).forEach { (id, lbl) ->
-                        val ativo = config.tema == id
-                        OutlinedButton(
-                            onClick = { scope.launch { prefs.atualizarTema(id) } },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp),
-                            border = BorderStroke(
-                                if (ativo) 2.dp else 1.dp,
-                                if (ativo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            ),
-                        ) { Text(lbl) }
-                    }
-                }
-
-                Text(stringResource(R.string.config_fonte), style = MaterialTheme.typography.titleMedium)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "pequeno" to stringResource(R.string.config_fonte_pequeno),
-                        "medio" to stringResource(R.string.config_fonte_medio),
-                        "grande" to stringResource(R.string.config_fonte_grande),
-                        "muito_grande" to stringResource(R.string.config_fonte_muito_grande),
-                    ).forEach { (id, lbl) ->
-                        val ativo = config.fonte == id
-                        OutlinedButton(
-                            onClick = { scope.launch { prefs.atualizarFonte(id) } },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp),
-                            border = BorderStroke(
-                                if (ativo) 2.dp else 1.dp,
-                                if (ativo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            ),
-                        ) { Text(lbl) }
-                    }
-                }
-
-                Text(stringResource(R.string.config_idioma), style = MaterialTheme.typography.titleMedium)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "pt-BR" to "Português (Brasil)",
-                        "pt-PT" to "Português (Portugal)",
-                        "en-GB" to "English",
-                        "es-ES" to "Español",
-                    ).forEach { (id, lbl) ->
-                        val ativo = config.idioma == id
-                        OutlinedButton(
-                            onClick = { scope.launch { prefs.atualizarIdioma(id) } },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp),
-                            border = BorderStroke(
-                                if (ativo) 2.dp else 1.dp,
-                                if (ativo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            ),
-                        ) { Text(lbl) }
-                    }
-                }
-            }
-
-            if (aba == 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("JPEG XL", style = MaterialTheme.typography.bodyLarge)
-                    Switch(
-                        checked = config.usarJpegXl,
-                        onCheckedChange = { v -> scope.launch { prefs.atualizarJpegXl(v) } },
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.armazenamento_drive_ligado), style = MaterialTheme.typography.bodyLarge)
-                    Switch(
-                        checked = config.usarDadosMoveis,
-                        onCheckedChange = { v -> scope.launch { prefs.atualizarDadosMoveis(v) } },
-                    )
-                }
-
-                HorizontalDivider()
-                Text(stringResource(R.string.config_conta_google_opcional), style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(
-                    onClick = { avisoGoogle = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                ) { Text(stringResource(R.string.config_conectar_google)) }
-                if (avisoGoogle) {
-                    Text(
-                        text = stringResource(R.string.config_aviso_google_depois),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                OutlinedTextField(
-                    value = pastaRaiz,
-                    onValueChange = {
-                        pastaRaiz = it
-                        scope.launch { prefs.atualizarPastaRaiz(it) }
-                    },
-                    label = { Text(stringResource(R.string.config_drive_pasta_raiz)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Text(stringResource(R.string.config_planilhas_opcionais), style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = novaPlanilha,
-                        onValueChange = { novaPlanilha = it },
-                        label = { Text(stringResource(R.string.config_planilha_placeholder)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Button(
-                        enabled = novaPlanilha.isNotBlank(),
-                        onClick = {
-                            val atual = config.planilhasJson
-                            val atualizado = if (atual == "[]") "[\"${novaPlanilha.trim()}\"]" else atual.dropLast(1) + ",\"${novaPlanilha.trim()}\"]"
-                            scope.launch { prefs.atualizarPlanilhas(atualizado) }
-                            novaPlanilha = ""
-                        },
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    ) { Text(stringResource(R.string.comum_adicionar)) }
-                }
-
-                OutlinedButton(
-                    onClick = onAbrirGerenciarCategorias,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp),
-                ) {
-                    Text(stringResource(R.string.equipamentos_gerenciar_categorias))
-                }
-            }
-
-            if (aba == 2) {
-                Text(stringResource(R.string.privacidade_resumo), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.config_atualizacao_info), style = MaterialTheme.typography.bodySmall)
-            }
-        }
+private fun estadoLegivel(estado: String): String = stringResource(
+    when (estado) {
+        "concluida" -> R.string.retificacao_estado_concluida
+        "em_obra" -> R.string.retificacao_estado_em_obra
+        else -> R.string.retificacao_estado_preparada
     }
-}
+)

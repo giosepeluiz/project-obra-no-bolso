@@ -1,7 +1,6 @@
 package de.arqueirover.obranobolso.ui.telas
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,41 +29,15 @@ import de.arqueirover.obranobolso.dados.ItemChecklistEntity
 import de.arqueirover.obranobolso.dados.ItensObra
 import de.arqueirover.obranobolso.dados.Resposta
 import androidx.compose.runtime.key
-
-/** Botões de escolha única; tocar de novo na escolhida volta a "sem resposta". */
-@Composable
-private fun <T> Escolha(rotulo: String, valor: T?, opcoes: List<Pair<T, Int>>, onEscolher: (T?) -> Unit) {
-    Text(rotulo, fontWeight = FontWeight.SemiBold)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        opcoes.forEach { (v, texto) ->
-            val escolhida = valor == v
-            OutlinedButton(
-                onClick = { onEscolher(if (escolhida) null else v) },
-                border = BorderStroke(
-                    if (escolhida) 2.dp else 1.dp,
-                    if (escolhida) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                ),
-                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-            ) { Text((if (escolhida) "✓ " else "") + stringResource(texto)) }
-        }
-    }
-}
-
-/** Campo que grava sozinho ao perder o foco (não há botão "Salvar"). */
-@Composable
-private fun CampoAutomatico(rotulo: String, inicial: String, limite: Int, onGravar: (String) -> Unit) {
-    var texto by remember(inicial) { mutableStateOf(inicial) }
-    var focado by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = texto,
-        onValueChange = { texto = it.take(limite) },
-        label = { Text(rotulo) },
-        modifier = Modifier.fillMaxWidth().onFocusChanged {
-            if (focado && !it.isFocused && texto.trim() != inicial) onGravar(texto.trim())
-            focado = it.isFocused
-        },
-    )
-}
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import de.arqueirover.obranobolso.ui.comum.CampoAutomatico
+import de.arqueirover.obranobolso.ui.comum.LinhaInterruptor
 
 private val NOMES_FABRICA = mapOf(
     "rodatampos" to R.string.itens_f_rodatampos,
@@ -88,24 +59,30 @@ private val NOMES_FABRICA = mapOf(
 fun nomeDoItem(item: ItemChecklistEntity): String =
     item.rotulo.ifEmpty { NOMES_FABRICA[item.id]?.let { stringResource(it) } ?: item.id }
 
-private val SIM_NAO = listOf(true to R.string.itens_sim, false to R.string.itens_nao)
-
+/** Checklist em interruptores; os mesmos dados aparecem em qualquer tela que o mostre. */
 @Composable
 fun ItensObraAba(
     itens: ItensObra,
     lista: List<ItemChecklistEntity>,
-    tomada: EquipamentoEntity?,
-    fotos: List<FotoEntity>,
     onResponder: (itemId: String, resposta: Resposta) -> Unit,
     onGerenciar: () -> Unit,
-    onModelo: (EquipamentoEntity, String) -> Unit,
-    onFotografar: () -> Unit,
+    grupos: List<String> = listOf("bancada", "logistica"),
+    tomada: EquipamentoEntity? = null,
+    fotos: List<FotoEntity> = emptyList(),
+    onModelo: (EquipamentoEntity, String) -> Unit = { _, _ -> },
+    onFotografar: () -> Unit = {},
 ) {
-    OutlinedButton(onClick = onGerenciar, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
-        Text(stringResource(R.string.itens_gerenciar))
-    }
-    listOf("bancada" to R.string.itens_bancada, "logistica" to R.string.itens_logistica).forEach { (grupo, titulo) ->
-        Text(stringResource(titulo), style = MaterialTheme.typography.titleMedium)
+    grupos.forEach { grupo ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(if (grupo == "bancada") R.string.itens_bancada else R.string.itens_logistica),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onGerenciar) {
+                Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.itens_gerenciar))
+            }
+        }
         lista.filter { it.grupo == grupo && (it.excluidoEm == null || itens.respondido(it.id)) }.forEach { item ->
             key(item.id) {
                 Item(item, itens.resposta(item.id)) { onResponder(item.id, it) }
@@ -121,23 +98,25 @@ fun ItensObraAba(
 private fun Item(item: ItemChecklistEntity, r: Resposta, onResponder: (Resposta) -> Unit) {
     val nome = nomeDoItem(item)
     if (item.tipo == "nivel") {
-        Escolha(
-            nome,
-            r.nivel,
-            listOf("facil" to R.string.itens_facil, "medio" to R.string.itens_medio, "dificil" to R.string.itens_dificil),
-        ) { onResponder(r.copy(nivel = it)) }
-        CampoAutomatico("$nome: ${stringResource(R.string.itens_observacao)}", r.obs, 500) {
-            onResponder(r.copy(obs = it))
+        // Itens com nota: ligado mostra a caixa de texto. Respostas antigas "médio/difícil" contam como ligado.
+        val ligado = r.tem ?: (r.nivel == "medio" || r.nivel == "dificil")
+        LinhaInterruptor(nome, ligado, { onResponder(r.copy(tem = it, nivel = null)) })
+        if (ligado) {
+            CampoAutomatico(stringResource(R.string.itens_observacao), r.obs, 500, { onResponder(r.copy(tem = true, nivel = null, obs = it)) })
         }
         return
     }
-    Escolha(nome, r.tem, SIM_NAO) { onResponder(r.copy(tem = it)) }
-    if (item.tipo == "lado" && r.tem == true) {
-        Escolha(
-            "$nome: ${stringResource(R.string.itens_lado)}",
-            r.lado,
-            listOf("esquerda" to R.string.itens_esquerda, "direita" to R.string.itens_direita),
-        ) { onResponder(r.copy(lado = it)) }
+    LinhaInterruptor(nome, r.tem == true, { onResponder(r.copy(tem = it)) }) {
+        if (item.tipo == "lado" && r.tem == true) {
+            listOf("esquerda" to R.string.itens_esquerda, "direita" to R.string.itens_direita).forEach { (v, texto) ->
+                FilterChip(
+                    selected = r.lado == v,
+                    onClick = { onResponder(r.copy(lado = if (r.lado == v) null else v)) },
+                    label = { Text(stringResource(texto)) },
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+        }
     }
 }
 
@@ -148,7 +127,7 @@ private fun DetalhesTomada(
     onModelo: (EquipamentoEntity, String) -> Unit,
     onFotografar: () -> Unit,
 ) {
-    CampoAutomatico(stringResource(R.string.itens_modelo_tomada), tomada.modelo, 200) { onModelo(tomada, it) }
+    CampoAutomatico(stringResource(R.string.itens_modelo_tomada), tomada.modelo, 200, { onModelo(tomada, it) })
     OutlinedButton(onClick = onFotografar, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
         Text("${stringResource(R.string.itens_fotos_tomada)} (${fotos.size})")
     }

@@ -8,6 +8,8 @@ use std::ptr;
 use std::time::Instant;
 
 use image::imageops::FilterType;
+use image::metadata::Orientation;
+use image::{DynamicImage as ImagemDinamica, ImageDecoder};
 use image::ImageReader;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -378,11 +380,15 @@ pub fn gerar_miniatura_com_lado(
     lado_max: u32,
 ) -> Result<(Vec<u8>, u32, u32), ErroImagem> {
     let limite = lado_max.clamp(64, 2048);
-    let img = ImageReader::new(Cursor::new(imagem_bytes))
+    let mut leitor = ImageReader::new(Cursor::new(imagem_bytes))
         .with_guessed_format()
         .map_err(|e| ErroImagem::Miniatura(e.to_string()))?
-        .decode()
+        .into_decoder()
         .map_err(|e| ErroImagem::Miniatura(e.to_string()))?;
+    // Fotos de celular guardam a rotação no EXIF; a miniatura já sai em pé.
+    let orientacao = leitor.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut img = ImagemDinamica::from_decoder(leitor).map_err(|e| ErroImagem::Miniatura(e.to_string()))?;
+    img.apply_orientation(orientacao);
 
     let thumb = if img.width() > limite || img.height() > limite {
         img.resize(limite, limite, FilterType::Triangle)

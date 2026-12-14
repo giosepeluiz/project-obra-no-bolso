@@ -2,6 +2,37 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.6.0] — 2026-12-14 (BETA)
+
+### Mudado
+- **Aparência nova, com ícones no lugar de textos e menos informação por tela.** "Arquivo" está reservado para uma função futura.
+- **Android:** botão para enviar ao WhatsApp cada foto (ou várias), nota, desenho, áudio e vídeo.
+- **Android:** barra inferior com o botão principal ao centro (Obras, Arquivo, +, Lixeira, Configurações; dentro da obra, Fotos, Acesso, Notas e Equipamentos).
+- **PC:** "Adicionar Retificação" no topo da lista, filtros numa lista suspensa, barra lateral com largura ajustável por arrasto, abas no topo da obra e ações no canto superior direito.
+- **Galeria** com miniaturas, detalhes ou lista, seleção de várias fotos e download.
+- As fotos são mostradas e baixadas com o nome da obra (ou do cliente), data e hora.
+- **Notas** em blocos, com o botão "Adicionar nota" (texto, desenho, áudio, vídeo, foto).
+- "Acesso à obra" e "Localização" passaram a ser uma só tela, com a logística junto.
+- Bancada e logística e Conferência usam interruptores liga/desliga. Estacionamento: "Dificuldade no estacionamento", com observação quando ligado.
+- Datas no formato do idioma escolhido.
+- **PC:** localização e formulários sem botão "Salvar"; excluir ou alterar pede duas confirmações.
+
+### Adicionado
+- **Android:** câmera com flash, contador e última foto; texto sobre a foto (posição, fonte, peso e tamanho), gravado na cópia baixada.
+- **Android:** captura da localização por GPS.
+
+### Corrigido
+- **Android:** o desenho era guardado em branco. Desenhos feitos em versões anteriores continuam em branco.
+- **Android:** mover uma obra para a Lixeira não pedia confirmação; equipamentos novos entravam sempre na primeira categoria; o botão voltar não respondia; "Gerenciar categorias" nas Configurações abria a primeira obra.
+- **PC:** miniaturas de fotos de celular apareciam deitadas (vale para fotos adicionadas a partir desta versão).
+
+### Limitações
+- O texto sobre a foto existe só no Android.
+- No PC não há captura por GPS: cole o link ou as coordenadas.
+- A conferência deixou de ter a opção "N/A": respostas antigas aparecem desligadas.
+- No Android ainda não dá para excluir notas.
+- As telas do Android foram compiladas, mas não testadas num aparelho.
+
 ## [0.5.0] — 2026-12-13 (BETA)
 
 ### Adicionado

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Info, Palette, RefreshCw, Shield, Sliders, Trash2, Upload, X } from "lucide-react";
+import { Download, Info, Palette, RefreshCw, Shield, Sliders, Trash2, Upload, X, Monitor, Sun, Moon, ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight } from "lucide-react";
 import type { BootstrapApp, ConfigSincronizada, FonteApp, IdiomaApp, TemaApp } from "../tipos";
 import { traduzir } from "../i18n";
 import { SobrePanel } from "./SobrePanel";
@@ -73,10 +73,10 @@ export function ConfiguracoesModal({
     { id: "sobre", label: t("config.sobre"), icone: <Info className="h-4 w-4" /> },
   ];
 
-  const temas: { id: TemaApp; label: string }[] = [
-    { id: "sistema", label: t("config.tema_sistema") },
-    { id: "claro", label: t("config.tema_claro") },
-    { id: "escuro", label: t("config.tema_escuro") },
+  const temas = [
+    { id: "sistema" as TemaApp, label: t("config.tema_sistema"), icone: Monitor },
+    { id: "claro" as TemaApp, label: t("config.tema_claro"), icone: Sun },
+    { id: "escuro" as TemaApp, label: t("config.tema_escuro"), icone: Moon },
   ];
 
   const fontes: { id: FonteApp; label: string }[] = [
@@ -143,19 +143,22 @@ export function ConfiguracoesModal({
               <div className="space-y-6">
                 <div>
                   <label className="mb-2 block text-sm font-semibold">{t("config.tema")}</label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="flex gap-1.5">
                     {temas.map((tm) => (
                       <button
                         key={tm.id}
                         type="button"
+                        aria-label={tm.label}
+                        title={tm.label}
+                        aria-pressed={cfg.tema.valor === tm.id}
                         onClick={() => atualizarChave("tema", tm.id)}
-                        className={`rounded-lg border px-3 py-2.5 text-sm font-medium ${
+                        className={`inline-flex h-10 min-w-12 cursor-pointer items-center justify-center rounded-lg border px-3 ${
                           cfg.tema.valor === tm.id
                             ? "border-[var(--color-primary)] bg-[var(--status-info-bg)] text-[var(--color-primary)]"
                             : "border-[var(--color-border)] bg-[var(--color-surface)]"
                         }`}
                       >
-                        {tm.label}
+                        <tm.icone className="h-[18px] w-[18px]" aria-hidden="true" />
                       </button>
                     ))}
                   </div>
@@ -163,19 +166,22 @@ export function ConfiguracoesModal({
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold">{t("config.fonte")}</label>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {fontes.map((fn) => (
+                  <div className="flex gap-1.5">
+                    {fontes.map((fn, i) => (
                       <button
                         key={fn.id}
                         type="button"
+                        aria-label={fn.label}
+                        title={fn.label}
+                        aria-pressed={cfg.fonte.valor === fn.id}
                         onClick={() => atualizarChave("fonte", fn.id)}
-                        className={`rounded-lg border px-3 py-2.5 text-sm font-medium ${
+                        className={`inline-flex h-10 min-w-12 cursor-pointer items-center justify-center rounded-lg border px-3 ${
                           cfg.fonte.valor === fn.id
                             ? "border-[var(--color-primary)] bg-[var(--status-info-bg)] text-[var(--color-primary)]"
                             : "border-[var(--color-border)] bg-[var(--color-surface)]"
                         }`}
                       >
-                        {fn.label}
+                        <span aria-hidden="true" className="font-bold" style={{ fontSize: `${0.8 + i * 0.22}rem` }}>A</span>
                       </button>
                     ))}
                   </div>
@@ -220,24 +226,27 @@ export function ConfiguracoesModal({
                       <span>{t("comum.adicionar")} PNG / JPG / SVG</span>
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="flex gap-1.5">
                     {[
-                      { id: "superior_esquerdo", rot: `↖ ${t("config.logo_esquerda")}` },
-                      { id: "superior_direito", rot: `↗ ${t("config.logo_direita")}` },
-                      { id: "inferior_esquerdo", rot: `↙ ${t("config.logo_esquerda")}` },
-                      { id: "inferior_direito", rot: `↘ ${t("config.logo_direita")}` },
+                      { id: "superior_esquerdo", rot: t("config.logo_esquerda"), icone: ArrowUpLeft },
+                      { id: "superior_direito", rot: t("config.logo_direita"), icone: ArrowUpRight },
+                      { id: "inferior_esquerdo", rot: t("config.logo_esquerda"), icone: ArrowDownLeft },
+                      { id: "inferior_direito", rot: t("config.logo_direita"), icone: ArrowDownRight },
                     ].map((pos) => (
                       <button
                         key={pos.id}
                         type="button"
+                        aria-label={pos.rot}
+                        title={pos.rot}
+                        aria-pressed={cfg.logotipoCanto.valor === pos.id}
                         onClick={() => atualizarChave("logotipoCanto", pos.id)}
-                        className={`rounded border px-2.5 py-2 text-xs font-medium ${
+                        className={`inline-flex h-10 min-w-12 cursor-pointer items-center justify-center rounded-lg border px-3 ${
                           cfg.logotipoCanto.valor === pos.id
                             ? "border-[var(--color-primary)] bg-[var(--status-info-bg)] text-[var(--color-primary)]"
-                            : "border-[var(--color-border)]"
+                            : "border-[var(--color-border)] bg-[var(--color-surface)]"
                         }`}
                       >
-                        {pos.rot}
+                        <pos.icone className="h-[18px] w-[18px]" aria-hidden="true" />
                       </button>
                     ))}
                   </div>

@@ -1,7 +1,7 @@
 //! Comandos IPC do aplicativo Desktop (`Tauri 2`), com toda regra de negócio delegada ao `obra_core`
 //! e separação em funções puras testáveis sem janela gráfica.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -37,6 +37,7 @@ use obra_core::regras::obra::{
     mover_foto_para_lixeira, normalizar_medida_cm, ordenar_apartamentos, registrar_edicao_obra,
     restaurar_foto_da_lixeira, validar_adicao_foto,
 };
+use obra_core::regras::foto::nomes_das_fotos;
 use obra_core::regras::pasta::normalizar_nome_pasta;
 use obra_core::regras::seguranca::{
     validar_e_higienizar_logotipo, validar_url_externa_segura, TipoLogotipo,
@@ -1346,6 +1347,7 @@ pub fn exportar_fotos_selecionadas_impl(
     }
 
     let dir_obra = estado.dir_midia.join(obra_id);
+    let nomes = nomes_das_fotos(&obra);
     let mut exportadas = 0usize;
 
     if em_zip {
@@ -1359,7 +1361,7 @@ pub fn exportar_fotos_selecionadas_impl(
         for foto in selecionadas {
             let dados = std::fs::read(dir_obra.join(&foto.arquivo))
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-            let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados)?;
+            let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados, &nomes)?;
             zip.start_file(&nome_saida, opcoes)
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
             zip.write_all(&bytes_saida)
@@ -1372,7 +1374,7 @@ pub fn exportar_fotos_selecionadas_impl(
         for foto in selecionadas {
             let dados = std::fs::read(dir_obra.join(&foto.arquivo))
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-            let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados)?;
+            let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados, &nomes)?;
             std::fs::write(destino.join(&nome_saida), &bytes_saida)
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
             exportadas += 1;
@@ -1382,18 +1384,22 @@ pub fn exportar_fotos_selecionadas_impl(
     Ok(exportadas)
 }
 
-fn reconstruir_saida_foto(foto: &Foto, dados: Vec<u8>) -> Result<(String, Vec<u8>), ErroDesktop> {
-    if foto.formato == "jxl" {
-        let jpeg = jxl_para_jpeg_original(&dados).map_err(|e| ErroDesktop::Midia(e.to_string()))?;
-        let nome = foto
-            .arquivo
-            .strip_suffix(".jxl")
-            .map(|b| format!("{b}.jpg"))
-            .unwrap_or_else(|| format!("{}.jpg", foto.id));
-        Ok((nome, jpeg))
-    } else {
-        Ok((foto.arquivo.clone(), dados))
-    }
+/// Bytes do JPEG original (ou o PNG) e o nome "obra_data_hora" com que sai do app.
+fn reconstruir_saida_foto(
+    foto: &Foto,
+    dados: Vec<u8>,
+    nomes: &HashMap<String, String>,
+) -> Result<(String, Vec<u8>), ErroDesktop> {
+    let (extensao, bytes) = match foto.formato.as_str() {
+        "jxl" => (
+            "jpg",
+            jxl_para_jpeg_original(&dados).map_err(|e| ErroDesktop::Midia(e.to_string()))?,
+        ),
+        "png" => ("png", dados),
+        _ => ("jpg", dados),
+    };
+    let base = nomes.get(&foto.id).cloned().unwrap_or_else(|| foto.id.clone());
+    Ok((format!("{base}.{extensao}"), bytes))
 }
 
 pub fn listar_lixeira_impl(estado: &EstadoApp) -> Result<IndiceLixeira, ErroDesktop> {
@@ -2717,6 +2723,7 @@ pub fn exportar_pasta_obra_pc_impl(
     std::fs::create_dir_all(&pasta_fotos).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     let dir_midia_obra = estado.dir_midia.join(obra_id);
 
+    let nomes = nomes_das_fotos(&obra);
     let mut fotos_exportadas = 0usize;
     let mut arquivos_totais = 0usize;
 
@@ -2726,7 +2733,7 @@ pub fn exportar_pasta_obra_pc_impl(
             continue;
         }
         let dados = std::fs::read(&src).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-        let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados)?;
+        let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados, &nomes)?;
         let dir_alvo = if foto.contexto == ContextoFoto::AcessoObra {
             std::fs::create_dir_all(&pasta_acesso)
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
