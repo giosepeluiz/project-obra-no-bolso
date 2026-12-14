@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
+use obra_core::catalogo::{self, ItemCatalogo};
 use obra_core::itens::{
     adicionar_item, editar_item, excluir_item, itens_de_fabrica, restaurar_fabrica, ItemChecklist, Resposta, ID_TOMADA,
 };
@@ -2445,6 +2446,72 @@ pub fn ler_midia_nota_impl(estado: &EstadoApp, obra_id: &str, nota_id: &str) -> 
         .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     let mime = if nota.tipo == TipoNota::Audio { "audio/webm" } else { "video/webm" };
     Ok(format!("data:{mime};base64,{}", BASE64.encode(bytes)))
+}
+
+const ARQUIVO_CATALOGO: &str = "catalogo_equipamentos.txt";
+
+fn ler_catalogo(estado: &EstadoApp) -> Vec<ItemCatalogo> {
+    std::fs::read_to_string(estado.dir_dados.join(ARQUIVO_CATALOGO))
+        .ok()
+        .and_then(|t| catalogo::ler(&t).ok())
+        .unwrap_or_default()
+}
+
+/// Troca a lista de equipamentos. A lista anterior fica guardada ao lado.
+pub fn importar_catalogo_impl(estado: &EstadoApp, origem: &Path) -> Result<usize, ErroDesktop> {
+    let erro = |e: std::io::Error| ErroDesktop::Arquivo(e.to_string());
+    if std::fs::metadata(origem).map_err(erro)?.len() > catalogo::MAX_BYTES as u64 {
+        return Err(ErroDesktop::Validacao("A lista é grande demais (máximo 5 MB).".into()));
+    }
+    let texto = std::fs::read_to_string(origem)
+        .map_err(|_| ErroDesktop::Validacao("A lista precisa ser um texto em UTF-8 (CSV ou JSON).".into()))?;
+    let total = catalogo::ler(&texto).map_err(ErroDesktop::Validacao)?.len();
+    let destino = estado.dir_dados.join(ARQUIVO_CATALOGO);
+    if destino.exists() {
+        std::fs::copy(&destino, destino.with_extension("anterior.txt")).map_err(erro)?;
+    }
+    std::fs::write(destino, texto).map_err(erro)?;
+    Ok(total)
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct LeituraFoto {
+    pub caminho: String,
+    pub texto: String,
+    pub sugestao: Option<ItemCatalogo>,
+}
+
+pub fn ler_foto_equipamento_impl(estado: &EstadoApp, caminho: &str) -> Result<LeituraFoto, ErroDesktop> {
+    let baixo = caminho.to_ascii_lowercase();
+    if ![".jpg", ".jpeg", ".png"].iter().any(|e| baixo.ends_with(e)) {
+        return Err(ErroDesktop::Validacao("Escolha uma foto JPG ou PNG.".into()));
+    }
+    let texto = crate::ocr::ler_texto(Path::new(caminho)).map_err(ErroDesktop::Validacao)?;
+    Ok(LeituraFoto {
+        caminho: caminho.to_string(),
+        sugestao: catalogo::reconhecer(&ler_catalogo(estado), &texto),
+        texto,
+    })
+}
+
+#[tauri::command]
+pub fn sugerir_equipamentos_cmd(estado: State<'_, EstadoApp>, consulta: String) -> Vec<ItemCatalogo> {
+    catalogo::sugerir(&ler_catalogo(&estado), &consulta, 8)
+}
+
+#[tauri::command]
+pub fn importar_catalogo_cmd(estado: State<'_, EstadoApp>, origem: String) -> Result<usize, String> {
+    importar_catalogo_impl(&estado, Path::new(&origem)).map_err(err_str)
+}
+
+// Assíncrono: a espera pelo OCR do Windows não pode ocupar a linha da janela.
+#[tauri::command]
+pub async fn ler_foto_equipamento_cmd(app: tauri::AppHandle, caminho: String) -> Result<LeituraFoto, String> {
+    tokio::task::spawn_blocking(move || {
+        ler_foto_equipamento_impl(&tauri::Manager::state::<EstadoApp>(&app), &caminho).map_err(err_str)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 pub fn salvar_logotipo_empresa_impl(

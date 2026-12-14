@@ -13,7 +13,7 @@
 - **Sincronização opcional com o Google Drive:** se quiser conectar sua conta Google nas Configurações, o app usa apenas a permissão mínima `drive.file` para guardar e sincronizar obras, configurações e anexos no seu próprio Drive — e só apaga mídia temporária local depois de confirmar checksum MD5 + tamanho.
 - **Fotos em JPEG XL sem perda:** comprime fotos no aparelho usando `libjxl` mantendo reconstrução byte a byte idêntica ao JPEG original quando você baixa ou exporta no PC.
 - **Acesso à obra (fotos, vídeo e nota-ponteiro):** registre fotos e vídeos comprimidos do acesso (com botão para **silenciar o áudio antes de enviar**) e anote observações que aparecem automaticamente nas Notas sem duplicar registro.
-- **Equipamentos e categorias do seu jeito:** catálogo inicial pronto para uso, com atalhos para as mais usadas, medidas sempre em `cm` com ponto decimal (`.`) e criação/edição/exclusão de **qualquer** categoria (inclusive as iniciais).
+- **Equipamentos e categorias do seu jeito:** catálogo inicial pronto para uso, com atalhos para as mais usadas, medidas sempre em `cm` com ponto decimal (`.`) e criação/edição/exclusão de **qualquer** categoria (inclusive as iniciais). Escreva o modelo com sugestões da sua lista, ou tire uma foto da etiqueta para o app preencher.
 - **Bancada e logística:** rodatampos, rasgos e rebaixo de escorrimento, doseador, triturador, tomada de bancada (com modelo e fotos), estacionamento, mais pessoas, transporte, grua, elevador e escadas. A lista de itens é sua: dá para criar, renomear e excluir.
 - **Notas, desenhos e conferência:** texto livre, gravação de áudio e vídeo, solicitações ao cliente, alertas, croquis em canvas (com fundo quadriculado ou sobre foto da obra e dupla confirmação antes de limpar) e checklist de conferência antes de sair.
 - **Prédios com apartamentos:** cadastre unidades com ordenação natural (`CV`, `R/C`, `1º ESQ`, `2º DTO`…) e gerencie equipamentos por prédio ou por apartamento.
@@ -26,8 +26,8 @@
 
 As compilações prontas ficam disponíveis na aba **Releases** deste repositório:
 
-- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.4.0-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.4.0-windows-x64-portatil.zip`).
-- **Android (APK):** `ObraNoBolso-0.4.0-android-debug.apk` (Android 8.0 / API 26 ou superior).
+- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.5.0-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.5.0-windows-x64-portatil.zip`).
+- **Android (APK):** `ObraNoBolso-0.5.0-android-debug.apk` (Android 8.0 / API 26 ou superior).
 - **macOS:** workflow pronto em `.github/workflows/mac.yml` para geração da build Apple em runner macOS.
 
 ---

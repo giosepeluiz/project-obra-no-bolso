@@ -89,6 +89,7 @@ fun DetalheObraScreen(
     repository: ObraRepository,
     onVoltar: () -> Unit,
     onAbrirCamera: (contextoFoto: String) -> Unit,
+    usarJxl: Boolean,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -387,6 +388,7 @@ fun DetalheObraScreen(
                     var catSel by remember { mutableStateOf(categorias.firstOrNull()?.id ?: "placa") }
                     var marca by remember { mutableStateOf("") }
                     var modelo by remember { mutableStateOf("") }
+                    var nomeEq by rememberSaveable { mutableStateOf("") }
                     var medida by remember { mutableStateOf("") }
 
                     OutlinedButton(
@@ -396,6 +398,15 @@ fun DetalheObraScreen(
                             .defaultMinSize(minHeight = 48.dp),
                     ) { Text(stringResource(R.string.equipamentos_gerenciar_categorias)) }
 
+                    CampoEquipamento(
+                        nome = nomeEq,
+                        onNome = { nomeEq = it },
+                        onEscolhido = {
+                            marca = it.marca
+                            modelo = it.modelo
+                        },
+                        onFoto = { repository.registrarFotoJpeg(obra.id, "equipamento", it, usarJxl) },
+                    )
                     OutlinedTextField(value = marca, onValueChange = { marca = it }, label = { Text(stringResource(R.string.equipamentos_marca)) }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = modelo, onValueChange = { modelo = it }, label = { Text(stringResource(R.string.equipamentos_modelo)) }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = medida, onValueChange = { medida = it }, label = { Text(stringResource(R.string.equipamentos_medida_corte_cm)) }, modifier = Modifier.fillMaxWidth())
@@ -403,9 +414,14 @@ fun DetalheObraScreen(
                     Button(
                         onClick = {
                             val rot = categorias.firstOrNull { it.id == catSel }?.rotulo ?: catSel
+                            // Texto livre fora da lista não se perde: vira o modelo.
+                            val marcaFinal = marca
+                            val modeloFinal = modelo.ifBlank { nomeEq.removePrefix(marca).trim() }
+                            val medidaFinal = medida
                             scope.launch {
-                                repository.salvarEquipamento(obra.id, catSel, rot, marca, modelo, medida, false, "")
+                                repository.salvarEquipamento(obra.id, catSel, rot, marcaFinal, modeloFinal, medidaFinal, false, "")
                             }
+                            nomeEq = ""
                             marca = ""
                             modelo = ""
                             medida = ""

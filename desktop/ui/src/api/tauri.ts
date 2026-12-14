@@ -4,7 +4,9 @@ import type {
   BootstrapApp,
   CategoriaEquipamento,
   Conferencia,
+  ItemCatalogo,
   ItemChecklist,
+  LeituraFoto,
   Resposta,
   ConfigSincronizada,
   ContextoFoto,
@@ -105,6 +107,9 @@ export interface ApiDesktop {
   atualizarConferencia: (obraId: string, conferencia: Conferencia) => Promise<Obra>;
   salvarNotaMidia: (obraId: string, tipo: "audio" | "video", titulo: string, base64: string, duracaoMs: number) => Promise<Obra>;
   lerMidiaNota: (obraId: string, notaId: string) => Promise<string>;
+  sugerirEquipamentos: (consulta: string) => Promise<ItemCatalogo[]>;
+  importarCatalogo: (origem: string) => Promise<number>;
+  lerFotoEquipamento: (caminho: string) => Promise<LeituraFoto>;
   responderItem: (obraId: string, itemId: string, resposta: Resposta) => Promise<Obra>;
   adicionarItemChecklist: (rotulo: string, grupo: string, tipo: string) => Promise<ItemChecklist[]>;
   editarItemChecklist: (id: string, rotulo: string, grupo: string) => Promise<ItemChecklist[]>;
@@ -167,6 +172,9 @@ export const apiTauri: ApiDesktop = {
   salvarNotaMidia: (obraId, tipo, titulo, base64, duracaoMs) =>
     invoke("salvar_nota_midia_cmd", { obraId, tipo, titulo, base64, duracaoMs }),
   lerMidiaNota: (obraId, notaId) => invoke("ler_midia_nota_cmd", { obraId, notaId }),
+  sugerirEquipamentos: (consulta) => invoke("sugerir_equipamentos_cmd", { consulta }),
+  importarCatalogo: (origem) => invoke("importar_catalogo_cmd", { origem }),
+  lerFotoEquipamento: (caminho) => invoke("ler_foto_equipamento_cmd", { caminho }),
   responderItem: (obraId, itemId, resposta) => invoke("responder_item_obra_cmd", { obraId, itemId, resposta }),
   adicionarItemChecklist: (rotulo, grupo, tipo) => invoke("adicionar_item_checklist_cmd", { rotulo, grupo, tipo }),
   editarItemChecklist: (id, rotulo, grupo) => invoke("editar_item_checklist_cmd", { id, rotulo, grupo }),

@@ -40,6 +40,7 @@ import type { EquipamentoPayload, NotaDesenhoPayload, NovaObraPayload } from "..
 import { formatarDataHora, traduzir } from "../i18n";
 import { DesenhoCanvas } from "./DesenhoCanvas";
 import { GravadorNota, TocadorNota } from "./NotaMidia";
+import { CampoEquipamento, type ApiCatalogo } from "./CampoEquipamento";
 import { ItensObraPainel } from "./ItensObraPainel";
 
 type AbaDetalhe = "fotos" | "acesso" | "desenho" | "itens" | "conferencia" | "dados" | "predio";
@@ -62,7 +63,8 @@ interface Props {
   onAdicionarNota: (tipo: TipoNota, texto: string, comoAcesso: boolean) => Promise<void>;
   onEditarNota: (notaId: string, texto: string) => Promise<void>;
   onExcluirNota: (notaId: string) => Promise<void>;
-  onSalvarEquipamento: (payload: EquipamentoPayload) => Promise<void>;
+  onSalvarEquipamento: (payload: EquipamentoPayload, foto?: string) => Promise<void>;
+  catalogo: ApiCatalogo;
   onExcluirEquipamento: (eqId: string) => Promise<void>;
   onAbrirGerenciarCategorias: () => void;
   onAtualizarConferencia: (conf: Conferencia) => Promise<void>;
@@ -97,6 +99,7 @@ export function ObraDetalhe({
   onEditarNota,
   onExcluirNota,
   onSalvarEquipamento,
+  catalogo,
   onExcluirEquipamento,
   onAbrirGerenciarCategorias,
   onAtualizarConferencia,
@@ -132,6 +135,8 @@ export function ObraDetalhe({
   const [eqCat, setEqCat] = useState("lava-loica");
   const [eqMarca, setEqMarca] = useState("");
   const [eqModelo, setEqModelo] = useState("");
+  const [eqNome, setEqNome] = useState("");
+  const [eqFoto, setEqFoto] = useState("");
   const [eqMedida, setEqMedida] = useState("");
   const [eqFornecido, setEqFornecido] = useState(false);
   const [eqObs, setEqObs] = useState("");
@@ -1197,6 +1202,18 @@ export function ObraDetalhe({
                     </option>
                   ))}
                 </select>
+                <CampoEquipamento
+                  idioma={idioma}
+                  api={catalogo}
+                  nome={eqNome}
+                  onNome={setEqNome}
+                  onFoto={setEqFoto}
+                  onEscolhido={(item) => {
+                    if (!item) return;
+                    setEqMarca(item.marca);
+                    setEqModelo(item.modelo);
+                  }}
+                />
                 <div className="grid grid-cols-2 gap-1.5">
                   <input
                     placeholder={t("equipamentos.marca")}
@@ -1240,15 +1257,18 @@ export function ObraDetalhe({
                       categoria: eqCat,
                       rotulo: cat?.rotulo ?? eqCat,
                       marca: eqMarca,
-                      modelo: eqModelo,
+                      // Texto livre fora do catálogo não se perde: vira o modelo.
+                      modelo: eqModelo.trim() || (eqNome.startsWith(eqMarca) ? eqNome.slice(eqMarca.length) : eqNome).trim(),
                       referencia: "",
                       instalacao: "",
                       origemFornecido: eqFornecido,
                       medidaCorte: eqMedida,
                       observacao: eqObs,
-                    });
+                    }, eqFoto || undefined);
                     setEqMarca("");
                     setEqModelo("");
+                    setEqNome("");
+                    setEqFoto("");
                     setEqMedida("");
                     setEqObs("");
                     setEqAberto(false);

@@ -43,6 +43,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- O ML Kit (leitura de fotos) enviaria métricas ao Google; sem este serviço não há destino. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

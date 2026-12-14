@@ -274,5 +274,14 @@
   "notas.gravacao_audio": "Áudio",
   "notas.gravacao_video": "Vídeo",
   "notas.parar_ouvir": "Parar",
-  "itens.restaurar": "Repor itens iniciais"
+  "itens.restaurar": "Repor itens iniciais",
+  "catalogo.nome": "Equipamento (marca e modelo)",
+  "catalogo.ler_foto": "Ler de uma fotografia",
+  "catalogo.lendo": "A ler a fotografia…",
+  "catalogo.importar": "Importar lista",
+  "catalogo.importada": "Equipamentos na lista",
+  "catalogo.nao_reconhecido": "Não reconheci o modelo nesta fotografia.",
+  "catalogo.lido": "Lido na fotografia",
+  "catalogo.usar": "Usar",
+  "catalogo.invalida": "O ficheiro não tem uma lista válida (marca;modelo)."
 }

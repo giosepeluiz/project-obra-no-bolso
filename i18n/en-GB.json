@@ -298,5 +298,14 @@
   "notas.gravacao_audio": "Audio",
   "notas.gravacao_video": "Video",
   "notas.parar_ouvir": "Stop",
-  "itens.restaurar": "Restore default items"
+  "itens.restaurar": "Restore default items",
+  "catalogo.nome": "Appliance (brand and model)",
+  "catalogo.ler_foto": "Read from a photo",
+  "catalogo.lendo": "Reading the photo…",
+  "catalogo.importar": "Import list",
+  "catalogo.importada": "Appliances in the list",
+  "catalogo.nao_reconhecido": "Could not recognise the model in this photo.",
+  "catalogo.lido": "Read in the photo",
+  "catalogo.usar": "Use",
+  "catalogo.invalida": "The file has no valid list (brand;model)."
 }

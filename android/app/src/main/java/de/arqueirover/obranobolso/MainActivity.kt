@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
                                         repository = repository,
                                         onVoltar = { obraAbertaId = null },
                                         onAbrirCamera = { ctx -> cameraContexto = ctx },
+                                        usarJxl = config.usarJpegXl,
                                     )
                                 }
                             }

@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.5.0] — 2026-12-13 (BETA)
+
+### Adicionado
+- **PC e Android:** campo "Equipamento (marca e modelo)" com sugestões de uma lista importada (CSV `marca;modelo` ou JSON). Aceita também texto que não está na lista.
+- **PC e Android:** "Ler de uma foto": o texto é lido no próprio aparelho e, reconhecido o equipamento, o campo é preenchido. Não apaga o que já estiver escrito.
+
+### Limitações
+- A API de dados de equipamentos ainda não existe; por agora a lista é um arquivo.
+- A leitura de foto no PC usa o OCR do Windows.
+- O OCR pode trocar letras parecidas (1 e I, 0 e O). Com o modelo na lista, isso é corrigido; fora dela, confira o que foi preenchido.
+
 ## [0.4.0] — 2026-12-13 (BETA)
 
 ### Adicionado

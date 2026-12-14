@@ -3,6 +3,7 @@
 pub mod atualizacao;
 pub mod comandos;
 pub mod estado;
+mod ocr;
 
 use estado::EstadoApp;
 
@@ -59,6 +60,9 @@ pub fn run() {
             comandos::ler_desenho_data_url_cmd,
             comandos::salvar_nota_midia_cmd,
             comandos::ler_midia_nota_cmd,
+            comandos::sugerir_equipamentos_cmd,
+            comandos::importar_catalogo_cmd,
+            comandos::ler_foto_equipamento_cmd,
             comandos::salvar_logotipo_empresa_cmd,
             comandos::ler_logotipo_empresa_data_url_cmd,
             comandos::importar_linha_planilha_cmd,

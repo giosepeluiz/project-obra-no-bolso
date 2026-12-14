@@ -280,4 +280,13 @@
     <string name="notas_gravacao_video">Vídeo</string>
     <string name="notas_parar_ouvir">Parar</string>
     <string name="itens_restaurar">Repor itens iniciais</string>
+    <string name="catalogo_nome">Equipamento (marca e modelo)</string>
+    <string name="catalogo_ler_foto">Ler de uma fotografia</string>
+    <string name="catalogo_lendo">A ler a fotografia…</string>
+    <string name="catalogo_importar">Importar lista</string>
+    <string name="catalogo_importada">Equipamentos na lista</string>
+    <string name="catalogo_nao_reconhecido">Não reconheci o modelo nesta fotografia.</string>
+    <string name="catalogo_lido">Lido na fotografia</string>
+    <string name="catalogo_usar">Usar</string>
+    <string name="catalogo_invalida">O ficheiro não tem uma lista válida (marca;modelo).</string>
 </resources>

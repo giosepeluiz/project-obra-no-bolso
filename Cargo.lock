@@ -806,7 +806,7 @@ dependencies = [
 
 [[package]]
 name = "core-ffi"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "obra_core",
  "serde_json",
@@ -3156,7 +3156,7 @@ dependencies = [
 
 [[package]]
 name = "obra-no-bolso-desktop"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "directories",
@@ -3171,12 +3171,13 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "windows",
  "zip",
 ]
 
 [[package]]
 name = "obra_core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",

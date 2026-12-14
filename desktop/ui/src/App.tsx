@@ -410,8 +410,24 @@ export function App({ api }: AppProps) {
               const atualizada = await api.excluirNota(obraAtual.id, notaId);
               substituirObraLocal(atualizada);
             }}
-            onSalvarEquipamento={async (payload: EquipamentoPayload) => {
-              const atualizada = await api.salvarEquipamento(payload);
+            catalogo={{
+              sugerir: (consulta) => api.sugerirEquipamentos(consulta),
+              lerFoto: async () => {
+                const [caminho] = await api.selecionarArquivosDialogo(false, [{ name: "JPG, PNG", extensions: ["jpg", "jpeg", "png"] }]);
+                return caminho ? api.lerFotoEquipamento(caminho) : null;
+              },
+              importar: async () => {
+                const [caminho] = await api.selecionarArquivosDialogo(false, [{ name: "CSV, JSON", extensions: ["csv", "json", "txt"] }]);
+                return caminho ? api.importarCatalogo(caminho) : null;
+              },
+            }}
+            onSalvarEquipamento={async (payload: EquipamentoPayload, foto?: string) => {
+              let atualizada = await api.salvarEquipamento(payload);
+              if (foto) {
+                const antes = obraAtual.equipamentos.map((e) => e.id);
+                const criado = atualizada.equipamentos.find((e) => !antes.includes(e.id));
+                if (criado) atualizada = (await api.enviarFotosEquipamento(atualizada.id, criado.id, [foto])).obra;
+              }
               substituirObraLocal(atualizada);
             }}
             onExcluirEquipamento={async (eqId) => {

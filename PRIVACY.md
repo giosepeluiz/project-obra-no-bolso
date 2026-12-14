@@ -1,6 +1,6 @@
 # Política de Privacidade · Obra no Bolso
 
-**Última atualização:** 2026-12-12
+**Última atualização:** 2026-12-13
 
 Esta política explica de forma direta como o **Obra no Bolso** trata os dados no aplicativo para computador (Windows, Linux e macOS) e Android, em conformidade com a **LGPD** (Brasil) e o **GDPR** (Portugal e União Europeia).
 
@@ -13,7 +13,7 @@ Esta política explica de forma direta como o **Obra no Bolso** trata os dados n
 - **Não** exige conta própria do aplicativo, **não** exibe anúncios, **não** inclui rastreadores e **não** coleta telemetria ou estatísticas de uso.
 
 ## 3. O que fica guardado no aparelho
-- Obras, retificações, notas, desenhos, equipamentos, categorias, fotos, vídeos de acesso, miniaturas e preferências (tema, tamanho de fonte, idioma, logotipo da empresa) ficam guardados localmente neste aparelho em banco SQLite / Room e pastas privadas do aplicativo.
+- Obras, retificações, notas, desenhos, equipamentos, categorias, fotos, vídeos de acesso, gravações de áudio e vídeo das notas, lista de equipamentos importada, miniaturas e preferências (tema, tamanho de fonte, idioma, logotipo da empresa) ficam guardados localmente neste aparelho em banco SQLite / Room e pastas privadas do aplicativo.
 - Você pode funcionar **100% em modo local**, exportar seus dados ou apagar todos os dados locais em **Configurações**.
 
 ## 4. Conexões de rede (opcionais ou acionadas por você)
@@ -23,11 +23,12 @@ Esta política explica de forma direta como o **Obra no Bolso** trata os dados n
 4. **Verificação de atualizações (builds publicadas):** consulta as releases oficiais no GitHub. O GitHub pode registrar o endereço IP da requisição conforme a política própria do serviço.
 
 ## 5. Permissões no Android
-- **Câmera e armazenamento local:** usadas somente quando você abre a câmera para registrar fotos ou vídeos de acesso à obra.
-- **Microfone:** usado somente quando você toca no botão de ditado por voz ou grava vídeo com áudio ativo; o áudio do ditado é processado pelo reconhecimento do sistema e não é armazenado pelo aplicativo.
+- **Câmera e armazenamento local:** usadas somente quando você abre a câmera para registrar fotos ou vídeos.
+- **Microfone:** usado somente quando você grava uma nota de áudio ou de vídeo (ou um vídeo com áudio ativo). A gravação fica no aparelho.
 - **Localização (GPS):** usada somente quando você toca em capturar localização na obra; nunca em segundo plano.
 
 ## 6. Serviços de terceiros
+- **Leitura de texto em fotos:** feita no próprio aparelho (ML Kit no Android, OCR do Windows no PC). A foto e o texto não são enviados. No Android, o serviço de envio de métricas do ML Kit foi removido do aplicativo.
 - **Google (Drive, Sheets, Picker, Sign-In):** https://policies.google.com/privacy
 - **OpenStreetMap / Nominatim:** https://osmfoundation.org/wiki/Privacy_Policy
 

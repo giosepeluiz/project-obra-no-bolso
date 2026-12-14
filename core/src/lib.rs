@@ -2,6 +2,7 @@
 //! Centraliza modelo de dados, regras de negócio, coordenadas, segurança,
 //! JPEG XL sem perda, banco SQLite local, motor de envio, sincronia, Drive e Planilha.
 
+pub mod catalogo;
 pub mod itens;
 pub mod banco;
 pub mod drive;

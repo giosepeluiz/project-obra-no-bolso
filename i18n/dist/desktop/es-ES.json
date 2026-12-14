@@ -274,5 +274,14 @@
   "notas.gravacao_audio": "Audio",
   "notas.gravacao_video": "Vídeo",
   "notas.parar_ouvir": "Parar",
-  "itens.restaurar": "Restaurar elementos iniciales"
+  "itens.restaurar": "Restaurar elementos iniciales",
+  "catalogo.nome": "Equipo (marca y modelo)",
+  "catalogo.ler_foto": "Leer de una foto",
+  "catalogo.lendo": "Leyendo la foto…",
+  "catalogo.importar": "Importar lista",
+  "catalogo.importada": "Equipos en la lista",
+  "catalogo.nao_reconhecido": "No reconocí el modelo en esta foto.",
+  "catalogo.lido": "Leído en la foto",
+  "catalogo.usar": "Usar",
+  "catalogo.invalida": "El archivo no tiene una lista válida (marca;modelo)."
 }

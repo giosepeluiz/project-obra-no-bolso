@@ -14,5 +14,7 @@ O código próprio do **Obra no Bolso** é licenciado sob **MIT**. Abaixo estão
 | **uniffi + JNA** | Bindings FFI Kotlin ↔ Rust no Android | MPL-2.0 / Apache-2.0 (dual LGPL-2.1 OR Apache-2.0) |
 | **Jetpack Compose / Material 3 / CameraX / WorkManager / DataStore** | Interface e câmera do aplicativo Android | Apache-2.0 |
 | **AndroidX Media3 Transformer** | Compressão e remoção opcional de áudio em vídeo no Android | Apache-2.0 |
+| **ML Kit Text Recognition** | Leitura de texto em fotos no Android, no próprio aparelho | Termos do ML Kit (Google) |
+| **windows** (crate) | OCR do Windows no PC | MIT OR Apache-2.0 |
 | **keyring** | Acesso ao cofre de credenciais do sistema no PC | MIT OR Apache-2.0 |
 | **image** | Geração de miniaturas JPEG 512 px | MIT OR Apache-2.0 |

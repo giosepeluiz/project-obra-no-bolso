@@ -280,4 +280,13 @@
     <string name="notas_gravacao_video">Video</string>
     <string name="notas_parar_ouvir">Stop</string>
     <string name="itens_restaurar">Restore default items</string>
+    <string name="catalogo_nome">Appliance (brand and model)</string>
+    <string name="catalogo_ler_foto">Read from a photo</string>
+    <string name="catalogo_lendo">Reading the photo…</string>
+    <string name="catalogo_importar">Import list</string>
+    <string name="catalogo_importada">Appliances in the list</string>
+    <string name="catalogo_nao_reconhecido">Could not recognise the model in this photo.</string>
+    <string name="catalogo_lido">Read in the photo</string>
+    <string name="catalogo_usar">Use</string>
+    <string name="catalogo_invalida">The file has no valid list (brand;model).</string>
 </resources>

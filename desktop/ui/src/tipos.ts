@@ -211,6 +211,17 @@ export interface ItensObra {
   respostas: Record<string, Resposta>;
 }
 
+export interface ItemCatalogo {
+  marca: string;
+  modelo: string;
+}
+
+export interface LeituraFoto {
+  caminho: string;
+  texto: string;
+  sugestao: ItemCatalogo | null;
+}
+
 export interface ItemChecklist {
   id: string;
   rotulo: string;
