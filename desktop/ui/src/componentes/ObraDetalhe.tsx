@@ -15,10 +15,12 @@ import { GravadorNota } from "./NotaMidia";
 import type { ApiCatalogo } from "./CampoEquipamento";
 import { ItensObraPainel } from "./ItensObraPainel";
 import { Galeria } from "./Galeria";
+import { Anexos } from "./Anexos";
 import { NotasPainel } from "./NotasPainel";
 import { AcessoPainel } from "./AcessoPainel";
 import { EquipamentosPainel } from "./EquipamentosPainel";
 import { DadosPainel } from "./DadosPainel";
+import type { ListaTecnicos } from "./camposObra";
 import { Abas, BotaoIcone, DuplaConfirmacao, Interruptor, Modal, Vazio, botaoPrimario, campo, cartao, type Pedido } from "./ui";
 
 type Aba = "fotos" | "acesso" | "notas" | "equipamentos" | "itens" | "conferencia" | "dados" | "predio";
@@ -31,6 +33,7 @@ interface Props {
   onEnviarArquivos: (contexto: ContextoFoto, caminhos: string[], mutarAudio: boolean) => Promise<void>;
   onEscolherArquivos: (contexto: ContextoFoto, mutarAudio: boolean) => Promise<void>;
   onLerFotoUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
+  onLerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
   onExportarFotos: (fotoIds: string[], emZip: boolean) => Promise<void>;
   onExportarPastaObra: () => Promise<void>;
   onMoverFotoLixeira: (fotoId: string) => Promise<void>;
@@ -43,6 +46,7 @@ interface Props {
   onExcluirNota: (notaId: string) => Promise<void>;
   onSalvarEquipamento: (payload: EquipamentoPayload, foto?: string) => Promise<void>;
   catalogo: ApiCatalogo;
+  tecnicos: ListaTecnicos;
   onExcluirEquipamento: (eqId: string) => Promise<void>;
   onAbrirGerenciarCategorias: () => void;
   onAtualizarConferencia: (conf: Conferencia) => Promise<void>;
@@ -66,6 +70,7 @@ export function ObraDetalhe({
   onEnviarArquivos,
   onEscolherArquivos,
   onLerFotoUrl,
+  onLerMiniaturaAnexo,
   onExportarFotos,
   onExportarPastaObra,
   onMoverFotoLixeira,
@@ -78,6 +83,7 @@ export function ObraDetalhe({
   onExcluirNota,
   onSalvarEquipamento,
   catalogo,
+  tecnicos,
   onExcluirEquipamento,
   onAbrirGerenciarCategorias,
   onAtualizarConferencia,
@@ -230,16 +236,7 @@ export function ObraDetalhe({
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               {t("fotos.enviar_ou_arrastar")}
             </p>
-            {anexos.length > 0 && (
-              <ul className={`${cartao} space-y-1 text-xs`}>
-                {anexos.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between gap-2">
-                    <span className="truncate">{a.nomeOriginal}</span>
-                    <span className="text-[var(--color-muted-foreground)]">{formatarDataHora(a.criadoEm, idioma)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <Anexos obraId={obra.id} anexos={anexos} idioma={idioma} ler={onLerMiniaturaAnexo} />
           </>
         )}
 
@@ -307,7 +304,7 @@ export function ObraDetalhe({
           </section>
         )}
 
-        {aba === "dados" && <DadosPainel key={obra.id} obra={obra} idioma={idioma} onAtualizarDados={onAtualizarDados} />}
+        {aba === "dados" && <DadosPainel key={obra.id} obra={obra} idioma={idioma} tecnicos={tecnicos} onAtualizarDados={onAtualizarDados} />}
 
         {aba === "predio" && obra.predio && (
           <section className={`${cartao} space-y-3`}>

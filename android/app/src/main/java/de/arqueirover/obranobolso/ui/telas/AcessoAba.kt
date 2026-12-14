@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,14 +59,17 @@ private fun temPermissao(context: Context) = listOf(
     Manifest.permission.ACCESS_COARSE_LOCATION,
 ).any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
-/** Localização da obra: captura pelo GPS ou link colado (grava sozinho). */
+class CapturaGps(val buscando: Boolean, val falha: Boolean, val capturar: () -> Unit)
+
+/** Uma leitura da posição, pedindo a permissão quando preciso. */
 @Composable
-fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink: (String) -> Unit) {
+fun rememberCapturaGps(onGps: (Double, Double) -> Unit): CapturaGps {
     val context = LocalContext.current
+    val entregar by rememberUpdatedState(onGps)
     var buscando by remember { mutableStateOf(false) }
     var falha by remember { mutableStateOf(false) }
 
-    fun capturar() {
+    fun ler() {
         val gerente = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val provedor = fonte(gerente)
         if (provedor == null) {
@@ -77,7 +81,7 @@ fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink:
         try {
             LocationManagerCompat.getCurrentLocation(gerente, provedor, CancellationSignal(), ContextCompat.getMainExecutor(context)) { l: Location? ->
                 buscando = false
-                if (l == null) falha = true else onGps(l.latitude, l.longitude)
+                if (l == null) falha = true else entregar(l.latitude, l.longitude)
             }
         } catch (_: SecurityException) {
             buscando = false
@@ -85,8 +89,23 @@ fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink:
         }
     }
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (it.values.any { ok -> ok }) capturar() else falha = true
+        if (it.values.any { ok -> ok }) ler() else falha = true
     }
+
+    return CapturaGps(buscando, falha) {
+        if (temPermissao(context)) {
+            ler()
+        } else {
+            pedir.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+}
+
+/** Localização da obra: captura pelo GPS ou link colado (grava sozinho). */
+@Composable
+fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink: (String) -> Unit) {
+    val context = LocalContext.current
+    val gps = rememberCapturaGps(onGps)
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -94,17 +113,11 @@ fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink:
             Text(stringResource(R.string.localizacao_aviso_rua), style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    enabled = !buscando,
+                    enabled = !gps.buscando,
                     modifier = Modifier.weight(1f),
-                    onClick = {
-                        if (temPermissao(context)) {
-                            capturar()
-                        } else {
-                            pedir.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                        }
-                    },
+                    onClick = gps.capturar,
                 ) {
-                    if (buscando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.MyLocation, contentDescription = null)
+                    if (gps.buscando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.MyLocation, contentDescription = null)
                     Text(" ${stringResource(if (obra.localizacaoLat == null) R.string.localizacao_capturar_agora else R.string.localizacao_capturar_novamente)}")
                 }
                 obra.localizacaoLink?.let { link ->
@@ -113,7 +126,7 @@ fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink:
                     }
                 }
             }
-            if (falha) Text(stringResource(R.string.localizacao_falhou), color = MaterialTheme.colorScheme.error)
+            if (gps.falha) Text(stringResource(R.string.localizacao_falhou), color = MaterialTheme.colorScheme.error)
             obra.localizacaoLink?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             obra.localizacaoAviso?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             // Some depois de gravado: o link fica mostrado acima.

@@ -3,146 +3,76 @@
 <head>
 <meta charset="utf-8">
 <title>Instalador · Obra no Bolso</title>
-<style>
-  @font-face { font-family: "Space Grotesk"; src: url("/fonts/SpaceGrotesk-Regular.ttf") format("truetype"); font-weight: 400; }
-  @font-face { font-family: "Space Grotesk"; src: url("/fonts/SpaceGrotesk-Bold.ttf") format("truetype"); font-weight: 700; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: #F4F1EA; color: #15191E; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-  header { background: #1F3A5F; color: #FFFFFF; padding: 18px 28px; display: flex; align-items: center; gap: 16px; }
-  header img { width: 52px; height: 52px; object-fit: contain; border-radius: 12px; background: rgba(255,255,255,0.12); padding: 4px; }
-  .marca { font-family: "Space Grotesk", sans-serif; font-size: 22px; letter-spacing: -0.02em; }
-  .beta { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px; background: #F2B705; color: #15191E; font-size: 11px; font-weight: 700; vertical-align: middle; }
-  .sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
-  main { flex: 1; padding: 22px 28px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
-  .card { background: #FFFFFF; border: 1px solid #D7D3C9; border-radius: 12px; padding: 18px 20px; }
-  .dica-titulo { font-size: 16px; font-weight: 700; color: #1F3A5F; margin: 0 0 6px; }
-  .dica-texto { font-size: 13px; color: #525A66; line-height: 1.5; margin: 0; min-height: 40px; }
-  .dots { display: flex; gap: 8px; margin-top: 12px; }
-  .dot { width: 10px; height: 10px; border-radius: 99px; border: 0; background: #D7D3C9; cursor: pointer; padding: 0; }
-  .dot.ativo { background: #1F3A5F; width: 24px; }
-  label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
-  input[type=text] { width: 100%; padding: 9px 12px; border: 1px solid #D7D3C9; border-radius: 8px; font-size: 13px; }
-  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 400; }
-  .progress-wrap { width: 100%; height: 10px; background: #ECE9E1; border-radius: 99px; overflow: hidden; margin-top: 10px; }
-  .progress-bar { height: 100%; width: 0%; background: #1F3A5F; transition: width 0.2s; }
-  .status { font-size: 12px; color: #525A66; margin-top: 6px; min-height: 16px; }
-  .linha { display: flex; gap: 8px; }
-  .linha input { flex: 1; }
-  [hidden] { display: none !important; }
-  footer { display: flex; justify-content: flex-end; gap: 10px; }
-  button.btn { padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #D7D3C9; background: #FFFFFF; color: #15191E; }
-  button.primary { background: #1F3A5F; color: #FFFFFF; border-color: #1F3A5F; }
-  button:disabled { opacity: 0.5; cursor: default; }
-</style>
+<link rel="stylesheet" href="/estilo.css">
+<script src="/textos.js" defer></script>
+<script src="/app.js" defer></script>
 </head>
 <body>
 <header>
-  <img src="/brand/simbolo-128.png" alt="Obra no Bolso">
-  <div>
-    <div class="marca"><b>Obra</b> no <b>Bolso</b> <span class="beta">BETA</span></div>
-    <div class="sub" id="versaoSub">Instalador para Windows</div>
-  </div>
+  <img src="/brand/simbolo-128.png" alt="">
+  <div class="marca"><b>Obra</b> no <b>Bolso</b> <span class="beta">BETA</span></div>
+  <span class="versao" id="versao"></span>
+  <select id="idioma" aria-label="Idioma">
+    <option value="pt-BR">Português (Brasil)</option>
+    <option value="pt-PT">Português (Portugal)</option>
+    <option value="en">English</option>
+    <option value="es">Español</option>
+  </select>
 </header>
+
 <main>
-  <div class="card">
-    <div class="dica-titulo" id="dicaTitulo"></div>
-    <p class="dica-texto" id="dicaTexto"></p>
-    <div class="dots" id="dots"></div>
-  </div>
-
-  <div class="card">
-    <label for="destino">Pasta de instalação</label>
-    <div class="linha">
-      <input id="destino" type="text" value="" />
-      <button class="btn" id="btnProcurar" type="button" onclick="procurarPasta()">Procurar…</button>
+  <!-- Telas explicativas: boas-vindas, instalação e conclusão. -->
+  <section id="apresentacao">
+    <div class="texto">
+      <h1 id="slideTitulo"></h1>
+      <p id="slideTexto"></p>
     </div>
-    <label class="check"><input id="atalhoDesk" type="checkbox" checked> Criar atalho na Área de Trabalho</label>
-    <div class="progress-wrap"><div class="progress-bar" id="bar"></div></div>
-    <div class="status" id="status">Pronto para instalar.</div>
-  </div>
+    <div class="quadro">
+      <img id="slideImagem" alt="">
+    </div>
+    <div class="pontos" id="pontos"></div>
+  </section>
 
-  <footer>
-    <button class="btn" id="btnCancelar" onclick="window.close()">Cancelar</button>
-    <button class="btn primary" id="btnInstalar" onclick="instalar()">Instalar</button>
-    <button class="btn primary" id="btnAbrir" hidden onclick="abrirApp()">Abrir Obra no Bolso</button>
-  </footer>
+  <section id="licenca" hidden>
+    <h1 data-t="licencaTitulo"></h1>
+    <pre id="textoLicenca" tabindex="0"></pre>
+    <label class="check"><input id="aceite" type="checkbox"> <span data-t="aceito"></span></label>
+  </section>
+
+  <section id="opcoes" hidden>
+    <h1 data-t="opcoesTitulo"></h1>
+    <label for="destino" data-t="pasta"></label>
+    <div class="linha">
+      <input id="destino" type="text">
+      <button type="button" id="btnProcurar" data-t="procurar"></button>
+    </div>
+    <p class="apoio" data-t="pastaApoio"></p>
+    <label class="check"><input id="atalho" type="checkbox" checked> <span data-t="atalho"></span></label>
+    <label class="check"><input id="abrirNoFim" type="checkbox" checked> <span data-t="abrirNoFim"></span></label>
+  </section>
+
+  <section id="erro" hidden>
+    <h1 data-t="erroTitulo"></h1>
+    <p role="alert" id="erroTexto"></p>
+    <p class="apoio" data-t="erroAjuda"></p>
+    <button type="button" id="btnCopiar" data-t="copiar"></button>
+  </section>
 </main>
-<script>
-const dicas = [
-  { t: "Medição sem perder uma foto", d: "Cada foto capturada ou enviada é salva com confirmação de integridade e compactação JPEG XL sem perda." },
-  { t: "Funciona 100% no aparelho", d: "Não exige internet nem conta Google para trabalhar. Conecte seu Google Drive quando quiser sincronizar." },
-  { t: "Acesso à obra, notas e desenhos", d: "Anexe vídeos de acesso comprimidos com áudio opcional, notas-ponteiro e croquis com histórico." },
-  { t: "Localização exata e Lixeira segura", d: "Gera links canônicos coordenadas.arqueirover.de, detecta sinal invertido e protege exclusões com dupla confirmação." }
-];
-let idx = 0;
-function mostrarDica(i) {
-  idx = i % dicas.length;
-  document.getElementById("dicaTitulo").textContent = dicas[idx].t;
-  document.getElementById("dicaTexto").textContent = dicas[idx].d;
-  document.getElementById("dots").innerHTML = dicas.map((_, n) =>
-    "<button class=\"dot " + (n === idx ? "ativo" : "") + "\" onclick=\"mostrarDica(" + n + ")\" aria-label=\"Dica " + (n + 1) + "\"></button>"
-  ).join("");
-}
-mostrarDica(0);
-setInterval(() => mostrarDica(idx + 1), 4500);
 
-let exeInstalado = "";
-window.addEventListener("DOMContentLoaded", async () => {
-  // Pasta padrão exibida imediatamente (substituída pelo valor real vindo do Rust).
-  const padraoLocal = "%LOCALAPPDATA%\\Programs\\ObraNoBolso";
-  document.getElementById("destino").value = padraoLocal;
-  try {
-    const { invoke } = window.__TAURI__.core;
-    const { listen } = window.__TAURI__.event;
-    const info = await invoke("obter_info_instalador");
-    document.getElementById("versaoSub").textContent = "Versão " + info.versao + " · Instalador para Windows";
-    document.getElementById("destino").value = info.pastaPadrao;
-    await listen("progresso", (ev) => {
-      document.getElementById("bar").style.width = ev.payload.porcentagem + "%";
-      document.getElementById("status").textContent = ev.payload.etapa;
-    });
-  } catch (e) {
-    document.getElementById("status").textContent = "Falha ao iniciar o instalador: " + e;
-    document.getElementById("btnInstalar").disabled = true;
-  }
-});
-
-async function procurarPasta() {
-  const { invoke } = window.__TAURI__.core;
-  try {
-    const atual = document.getElementById("destino").value;
-    const escolhida = await invoke("escolher_pasta_instalacao", { inicial: atual });
-    if (escolhida) {
-      document.getElementById("destino").value = escolhida;
-    }
-  } catch (e) {
-    document.getElementById("status").textContent = "Erro ao abrir seletor: " + e;
-  }
-}
-
-async function instalar() {
-  const { invoke } = window.__TAURI__.core;
-  const btn = document.getElementById("btnInstalar");
-  btn.disabled = true;
-  try {
-    const destino = document.getElementById("destino").value;
-    const atalhoDesktop = document.getElementById("atalhoDesk").checked;
-    exeInstalado = await invoke("executar_instalacao", { destino, atalhoDesktop });
-    document.getElementById("status").textContent = "Instalado em " + exeInstalado.replace(/\\[^\\]+$/, "");
-    document.getElementById("btnInstalar").hidden = true;
-    document.getElementById("btnCancelar").textContent = "Concluir";
-    document.getElementById("btnAbrir").hidden = false;
-  } catch (e) {
-    document.getElementById("status").textContent = "Erro: " + e;
-    btn.disabled = false;
-  }
-}
-
-async function abrirApp() {
-  const { invoke } = window.__TAURI__.core;
-  await invoke("abrir_aplicativo_instalado", { exePath: exeInstalado });
-  window.close();
-}
-</script>
+<footer>
+  <div class="dica">
+    <p><strong data-t="dica"></strong> <span id="dicaTexto"></span></p>
+    <div id="progresso" hidden>
+      <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="barra"><div id="cheio"></div></div>
+      <p class="etapa" id="etapa" aria-live="polite"></p>
+    </div>
+    <p class="credito" data-t="credito"></p>
+  </div>
+  <div class="botoes">
+    <button type="button" id="btnVoltar" data-t="voltar"></button>
+    <button type="button" id="btnAvancar" class="principal"></button>
+    <button type="button" id="btnCancelar"></button>
+  </div>
+</footer>
 </body>
 </html>

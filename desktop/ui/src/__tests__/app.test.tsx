@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { NovaObraPayload } from "../api/tauri";
 import { App } from "../App";
 import type { ApiDesktop, EquipamentoPayload } from "../api/tauri";
 import type {
@@ -265,6 +266,7 @@ function criarMockApi(): ApiDesktop {
     },
     enviarArquivosObra: async () => ({ obra: obras[0], avisos: [], arquivosAdicionados: 0 }),
     lerFotoDataUrl: async () => "",
+    lerMiniaturaAnexo: async () => "",
     exportarFotosSelecionadas: async () => 0,
     exportarPastaObraPc: async () => ({ pastaFinal: "C:\\Obra", fotosExportadas: 0, arquivosTotais: 1 }),
     interpretarCoordenadas: async (_id, entrada) => {
@@ -478,6 +480,69 @@ describe("Obra no Bolso Desktop UI", () => {
     if (globalThis.localStorage) expect(localStorage.getItem("obra.larguraLateral")).toBe("560");
     await user.dblClick(divisor);
     expect(divisor).toHaveAttribute("aria-valuenow", "320");
+  });
+
+  it("nova retificação monta o nome, completa o material e respeita os limites", async () => {
+    const user = userEvent.setup();
+    const api = criarMockApi();
+    const criadas: NovaObraPayload[] = [];
+    const criar = api.criarObra;
+    api.criarObra = async (p) => (criadas.push(p), criar(p));
+    render(<App api={api} />);
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+    await user.click(screen.getByRole("button", { name: /Adicionar Retificação/i }));
+    const dlg = screen.getByRole("dialog");
+    const confirmar = within(dlg).getByRole("button", { name: "Confirmar" });
+    expect(confirmar).toBeDisabled();
+    expect(within(dlg).getByLabelText("Nome da obra")).toBeDisabled();
+    const ano = String(new Date().getFullYear()).slice(-2);
+    expect(within(dlg).getByLabelText("Orçamento (ORC)")).toHaveValue(`${ano}C/`);
+    expect(within(dlg).getByLabelText("Data da visita")).toHaveValue(new Date().toLocaleDateString("sv-SE"));
+    expect(within(dlg).queryByLabelText("Contato no local")).not.toBeInTheDocument();
+    expect(within(dlg).queryByLabelText("Instalação")).not.toBeInTheDocument();
+
+    await user.type(within(dlg).getByLabelText("FO"), "ab1234567");
+    expect(within(dlg).getByLabelText("FO")).toHaveValue("12345");
+    await user.type(within(dlg).getByLabelText("Cliente"), "Ana Sá");
+    await user.type(within(dlg).getByLabelText("Dono da obra"), "Rui");
+    expect(within(dlg).getByLabelText("Nome da obra")).toHaveValue("FO 12345 – ANA SÁ / RUI");
+
+    const material = within(dlg).getByLabelText("Material");
+    await user.type(material, "Sil");
+    expect(within(dlg).getAllByRole("option", { name: /^Silestone / }).length).toBeGreaterThan(10);
+    await user.clear(material);
+    await user.type(material, "Luna{Enter}");
+    expect(material).toHaveValue("Compac Luna");
+    await user.clear(material);
+    await user.type(material, "Pedra do quintal");
+    expect(within(dlg).queryByRole("listbox")).not.toBeInTheDocument();
+    await user.clear(material);
+    await user.type(material, "eclos ivo{Tab}");
+    expect(material).toHaveValue("Ēclos Ivora");
+
+    const frentes = within(dlg).getByLabelText("Frentes (cm)");
+    await user.click(within(dlg).getByRole("button", { name: "Aumentar frentes" }));
+    await user.click(within(dlg).getByRole("button", { name: "Aumentar frentes" }));
+    expect(frentes).toHaveValue("3");
+    await user.clear(frentes);
+    await user.type(frentes, "99");
+    await user.tab();
+    expect(frentes).toHaveValue("16");
+    await user.clear(frentes);
+    await user.type(frentes, "1,2");
+    await user.tab();
+    expect(frentes).toHaveValue("2.5");
+
+    await user.selectOptions(within(dlg).getByLabelText("Espessura"), "1.2");
+    await user.click(within(dlg).getByRole("button", { name: "Gerenciar técnicos" }));
+    await user.type(screen.getByRole("textbox", { name: "Nome do técnico" }), "Giosepe{Enter}");
+    expect(criadas).toHaveLength(0);
+    await user.click(within(screen.getByRole("dialog", { name: "Gerenciar técnicos" })).getByRole("button", { name: "Fechar" }));
+    await waitFor(() => expect(within(dlg).getByLabelText("Técnico")).toHaveValue("Giosepe"));
+
+    await user.click(confirmar);
+    await waitFor(() => expect(criadas).toHaveLength(1));
+    expect(criadas[0]).toMatchObject({ nome: "FO 12345 – ANA SÁ / RUI", orc: "", frentes: "2.5", espessura: "1.2", tecnico: "Giosepe", material: "Ēclos Ivora" });
   });
 
   it("só exclui nota depois de duas confirmações e deixa cancelar", async () => {

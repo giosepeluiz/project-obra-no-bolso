@@ -60,7 +60,7 @@ pub struct EntradaHistorico<T> {
     pub motivo: MotivoHistorico,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampoVersionado<T> {
     pub valor: T,
@@ -113,6 +113,9 @@ pub struct DadosObra {
     pub cliente: CampoVersionado<String>,
     pub dono_da_obra: CampoVersionado<String>,
     pub telefone: CampoVersionado<String>,
+    /// Telefone do dono da obra. Ausente em obras antigas.
+    #[serde(default)]
+    pub telefone_dono: CampoVersionado<String>,
     pub contato: CampoVersionado<String>,
     pub material: CampoVersionado<String>,
     pub espessura: CampoVersionado<String>,
@@ -575,6 +578,15 @@ pub struct LogotipoConfig {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Tecnico {
+    pub id: String,
+    pub nome: String,
+    #[serde(default)]
+    pub excluido_em: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ConfigSincronizada {
     pub esquema: u32,
     pub tema: ChaveConfig<String>,
@@ -589,6 +601,9 @@ pub struct ConfigSincronizada {
     pub planilhas: ChaveConfig<Vec<PlanilhaVinculada>>,
     pub nome_raiz: ChaveConfig<String>,
     pub categorias_equipamento: ChaveConfig<Vec<CategoriaEquipamento>>,
+    /// Nomes para o campo Técnico, geridos pelo usuário.
+    #[serde(default)]
+    pub tecnicos: Option<ChaveConfig<Vec<Tecnico>>>,
     /// Ausente em configurações antigas: vale a lista de fábrica.
     #[serde(default)]
     pub itens_checklist: Option<ChaveConfig<Vec<crate::itens::ItemChecklist>>>,

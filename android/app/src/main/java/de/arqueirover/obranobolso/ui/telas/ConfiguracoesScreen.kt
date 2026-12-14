@@ -53,6 +53,14 @@ import de.arqueirover.obranobolso.dados.ConfigUsuario
 import de.arqueirover.obranobolso.dados.PreferenciasStore
 import de.arqueirover.obranobolso.ui.comum.CampoAutomatico
 import de.arqueirover.obranobolso.ui.comum.LinhaInterruptor
+import de.arqueirover.obranobolso.ui.comum.SecaoLogotipo
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.rounded.Business
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -106,7 +114,12 @@ fun ConfiguracoesScreen(
                 Icons.Rounded.PrivacyTip to R.string.config_privacidade,
                 Icons.Rounded.Info to R.string.config_sobre,
             ).forEachIndexed { i, (icone, nome) ->
-                Tab(selected = aba == i, onClick = { aba = i }, icon = { Icon(icone, contentDescription = stringResource(nome)) })
+                Tab(
+                    selected = aba == i,
+                    onClick = { aba = i },
+                    icon = { Icon(icone, contentDescription = null) },
+                    text = { Text(stringResource(nome), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) },
+                )
             }
         }
 
@@ -134,7 +147,12 @@ fun ConfiguracoesScreen(
                     ),
                     config.tema,
                     { scope.launch { prefs.atualizarTema(it) } },
-                ) { id, _ -> Icon(temas.getValue(id), contentDescription = null) }
+                ) { id, nome ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(temas.getValue(id), contentDescription = null)
+                        Text(nome, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
 
                 Titulo(Icons.Rounded.FormatSize, stringResource(R.string.config_fonte))
                 val tamanhos = mapOf("pequeno" to 12.sp, "medio" to 15.sp, "grande" to 18.sp, "muito_grande" to 22.sp)
@@ -147,19 +165,39 @@ fun ConfiguracoesScreen(
                     ),
                     config.fonte,
                     { scope.launch { prefs.atualizarFonte(it) } },
-                ) { id, _ -> Text("A", fontSize = tamanhos.getValue(id)) }
+                ) { id, nome ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("A", fontSize = tamanhos.getValue(id))
+                        Text(nome, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2)
+                    }
+                }
 
                 Titulo(Icons.Rounded.Language, stringResource(R.string.config_idioma))
-                Segmentos(
+                // Cada idioma escrito na própria língua, um por linha.
+                Column(Modifier.selectableGroup()) {
                     listOf(
                         "pt-BR" to "Português (Brasil)",
                         "pt-PT" to "Português (Portugal)",
-                        "en-GB" to "English",
-                        "es-ES" to "Español",
-                    ),
-                    config.idioma,
-                    { scope.launch { prefs.atualizarIdioma(it) } },
-                ) { id, _ -> Text(mapOf("pt-BR" to "BR", "pt-PT" to "PT", "en-GB" to "EN", "es-ES" to "ES").getValue(id)) }
+                        "en-GB" to "English (UK)",
+                        "es-ES" to "Español (España)",
+                    ).forEach { (id, nome) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(selected = config.idioma == id, role = Role.RadioButton) { scope.launch { prefs.atualizarIdioma(id) } }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            RadioButton(selected = config.idioma == id, onClick = null)
+                            Text(nome)
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+                Titulo(Icons.Rounded.Business, stringResource(R.string.logo_empresa))
+                SecaoLogotipo(config.logotipoEmpresa, prefs, scope)
             }
 
             if (aba == 1) {

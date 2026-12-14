@@ -26,6 +26,7 @@ export interface NovaObraPayload {
   cliente: string;
   donoDaObra: string;
   telefone: string;
+  telefoneDono: string;
   contato: string;
   material: string;
   espessura: string;
@@ -84,6 +85,7 @@ export interface ApiDesktop {
     mutarAudioVideo: boolean
   ) => Promise<{ obra: Obra; avisos: string[]; arquivosAdicionados: number }>;
   lerFotoDataUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
+  lerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
   exportarFotosSelecionadas: (
     obraId: string,
     fotoIds: string[],
@@ -146,6 +148,7 @@ export const apiTauri: ApiDesktop = {
   restaurarCategoriasPadrao: () => invoke("restaurar_categorias_padrao_cmd"),
   enviarArquivosObra: (obraId, contexto, caminhos, mutarAudioVideo) =>
     invoke("enviar_arquivos_obra_cmd", { obraId, contexto, caminhos, mutarAudioVideo }),
+  lerMiniaturaAnexo: (obraId, anexoId) => invoke("ler_miniatura_anexo_cmd", { obraId, anexoId }),
   lerFotoDataUrl: (obraId, fotoId, miniatura) =>
     invoke("ler_foto_data_url_cmd", { obraId, fotoId, miniatura }),
   exportarFotosSelecionadas: (obraId, fotoIds, destino, emZip) =>

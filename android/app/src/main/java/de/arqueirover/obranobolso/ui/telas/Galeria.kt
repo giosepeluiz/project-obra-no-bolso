@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,7 +108,12 @@ fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGal
     var excluir by remember { mutableStateOf<List<FotoEntity>>(emptyList()) }
     var aBaixar by remember { mutableStateOf<List<FotoEntity>>(emptyList()) }
     val selecao = fotos.filter { it.id in marcadas }
-    val selecionando = selecao.isNotEmpty()
+    var escolhendo by rememberSaveable { mutableStateOf(false) }
+    val selecionando = escolhendo || selecao.isNotEmpty()
+    fun sair() {
+        marcadas = emptyList()
+        escolhendo = false
+    }
 
     val salvas = stringResource(R.string.galeria_salvas)
     val semPermissao = stringResource(R.string.galeria_erro_salvar)
@@ -135,26 +141,30 @@ fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGal
         marcadas = if (id in marcadas) marcadas - id else marcadas + id
     }
     fun tocar(f: FotoEntity) = if (selecionando) alternar(f.id) else aberta = f.id
-    BackHandler(enabled = selecionando) { marcadas = emptyList() }
+    BackHandler(enabled = selecionando) { sair() }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (selecionando) {
-                IconButton(onClick = { marcadas = emptyList() }) {
+                IconButton(onClick = { sair() }) {
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.fotos_limpar_selecao))
                 }
                 Text(stringResource(R.string.fotos_selecionadas_n).replace("{n}", "${selecao.size}"), Modifier.weight(1f))
                 IconButton(onClick = { marcadas = fotos.map { it.id } }) {
                     Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.fotos_selecionar_todas))
                 }
-                BotaoWhatsApp { Compartilhar.copiasDeFotos(it, selecao, nomes) }
-                IconButton(onClick = { baixar(selecao) }) {
+                if (selecao.isNotEmpty()) BotaoWhatsApp { Compartilhar.copiasDeFotos(it, selecao, nomes) }
+                IconButton(enabled = selecao.isNotEmpty(), onClick = { baixar(selecao) }) {
                     Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.comum_baixar))
                 }
-                IconButton(onClick = { excluir = selecao }) {
+                IconButton(enabled = selecao.isNotEmpty(), onClick = { excluir = selecao }) {
                     Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.fotos_mover_lixeira))
                 }
             } else {
+                TextButton(onClick = { escolhendo = true }, enabled = fotos.isNotEmpty()) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                    Text(" ${stringResource(R.string.galeria_selecionar)}")
+                }
                 Box(Modifier.weight(1f))
                 listOf(
                     Triple("miniaturas", Icons.Rounded.GridView, R.string.galeria_miniaturas),

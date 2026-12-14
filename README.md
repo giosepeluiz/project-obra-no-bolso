@@ -26,8 +26,8 @@
 
 As compilações prontas ficam disponíveis na aba **Releases** deste repositório:
 
-- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.6.0-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.6.0-windows-x64-portatil.zip`).
-- **Android (APK):** `ObraNoBolso-0.6.0-android-debug.apk` (Android 8.0 / API 26 ou superior).
+- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.7.0-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.7.0-windows-x64-portatil.zip`).
+- **Android (APK):** `ObraNoBolso-0.7.0-android-debug.apk` (Android 8.0 / API 26 ou superior).
 - **macOS:** workflow pronto em `.github/workflows/mac.yml` para geração da build Apple em runner macOS.
 
 ---

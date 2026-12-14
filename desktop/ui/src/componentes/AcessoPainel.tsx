@@ -5,6 +5,7 @@ import type { IdiomaApp, Obra, RespostaCoordenada, TipoNota } from "../tipos";
 import type { NovaObraPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
 import { Galeria, type AcoesFoto } from "./Galeria";
+import { BotaoGps } from "./camposObra";
 import { BotaoIcone, MenuAcao, Modal, botaoPrimario, campo, cartao } from "./ui";
 
 interface Props extends AcoesFoto {
@@ -40,9 +41,9 @@ export function AcessoPainel(props: Props) {
     return () => window.clearTimeout(id);
   }, [copiado]);
 
-  /** Grava sozinho ao sair do campo ou com Enter. */
-  async function gravarLocal() {
-    const valor = entrada.trim();
+  /** Grava sozinho ao sair do campo, com Enter ou depois da captura. */
+  async function gravarLocal(texto = entrada) {
+    const valor = texto.trim();
     if (!valor) return;
     const r = await props.onInterpretarCoordenadas(valor);
     setAviso(r.aviso ?? null);
@@ -97,6 +98,7 @@ export function AcessoPainel(props: Props) {
           onKeyDown={(e) => e.key === "Enter" && void gravarLocal()}
           className={campo}
         />
+        <BotaoGps t={t} onPosicao={(c) => void gravarLocal(c)} />
         {aviso && (
           <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-[var(--status-warn-bg)] p-2 text-xs font-semibold text-[var(--status-warn-fg)]">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

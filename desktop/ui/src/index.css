@@ -91,3 +91,22 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* O logotipo azul-marinho some no fundo escuro: cada tema mostra a sua versão. */
+.logo-tema-escuro,
+[data-theme="escuro"] .logo-tema-claro {
+  display: none;
+}
+[data-theme="escuro"] .logo-tema-escuro {
+  display: block;
+}
+
+/* Fundo branco: um logotipo escuro continua visível no tema escuro. */
+.logo-empresa {
+  object-fit: contain;
+}
+[data-theme="escuro"] .logo-empresa {
+  background: #fff;
+  border-radius: 8px;
+  padding: 4px;
+}

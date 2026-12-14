@@ -33,7 +33,7 @@ fn obter_info_instalador() -> InfoInstalador {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn executar_instalacao(
     window: tauri::Window,
     destino: String,
@@ -75,7 +75,8 @@ fn executar_instalacao(
             if let Some(pai) = saida.parent() {
                 fs::create_dir_all(pai).map_err(|e| e.to_string())?;
             }
-            let mut out = File::create(&saida).map_err(|e| e.to_string())?;
+            let mut out = File::create(&saida)
+                .map_err(|e| format!("Não foi possível gravar {}: {e}", nome_seguro.display()))?;
             std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
             arquivos.push(nome_seguro.clone());
         }
@@ -116,28 +117,14 @@ fn executar_instalacao(
     Ok(exe_path.to_string_lossy().to_string())
 }
 
-/// Abre o seletor nativo de pastas do Windows (FolderBrowserDialog) e devolve o caminho escolhido.
-#[tauri::command]
-fn escolher_pasta_instalacao(inicial: String) -> Result<Option<String>, String> {
-    let ps = "
-Add-Type -AssemblyName System.Windows.Forms;
-$d = New-Object System.Windows.Forms.FolderBrowserDialog;
-$d.Description = 'Escolha a pasta onde o Obra no Bolso será instalado';
-$d.ShowNewFolderButton = $true;
-if ($env:OBRA_INICIAL -and (Test-Path $env:OBRA_INICIAL)) { $d.SelectedPath = $env:OBRA_INICIAL }
-if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) }
-";
-    let saida = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", ps])
-        .env("OBRA_INICIAL", &inicial)
-        .output()
-        .map_err(|e| format!("Não foi possível abrir o seletor de pastas: {e}"))?;
-    let texto = String::from_utf8_lossy(&saida.stdout).trim().to_string();
-    if texto.is_empty() {
-        Ok(None)
-    } else {
-        Ok(Some(texto))
+/// Seletor nativo de pastas, preso à janela do instalador para não abrir por trás dela.
+#[tauri::command(async)]
+fn escolher_pasta_instalacao(window: tauri::Window, inicial: String) -> Option<String> {
+    let mut dialogo = rfd::FileDialog::new().set_parent(&window);
+    if Path::new(&inicial).is_dir() {
+        dialogo = dialogo.set_directory(&inicial);
     }
+    dialogo.pick_folder().map(|p| p.to_string_lossy().into_owned())
 }
 
 #[tauri::command]

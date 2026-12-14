@@ -254,6 +254,7 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         planilhas: ChaveConfig::nova(vec![], "pc", agora),
         nome_raiz: ChaveConfig::nova("OBRA NO BOLSO".into(), "pc", agora),
         itens_checklist: None,
+        tecnicos: None,
         categorias_equipamento: ChaveConfig::nova(categorias_iniciais("pc", agora), "pc", agora),
     };
     let mut cfg_pc = base.clone();

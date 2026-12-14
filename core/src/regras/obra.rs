@@ -92,6 +92,7 @@ pub fn criar_obra(
             cliente: CampoVersionado::novo(String::new(), aparelho_id, agora),
             dono_da_obra: CampoVersionado::novo(String::new(), aparelho_id, agora),
             telefone: CampoVersionado::novo(String::new(), aparelho_id, agora),
+            telefone_dono: CampoVersionado::novo(String::new(), aparelho_id, agora),
             contato: CampoVersionado::novo(String::new(), aparelho_id, agora),
             material: CampoVersionado::novo(String::new(), aparelho_id, agora),
             espessura: CampoVersionado::novo(String::new(), aparelho_id, agora),

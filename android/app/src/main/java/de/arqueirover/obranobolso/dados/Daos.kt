@@ -7,6 +7,24 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+interface DocumentoDao {
+    @Query("SELECT * FROM documentos WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadoEm DESC")
+    fun observar(obraId: String): Flow<List<DocumentoEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun salvar(documento: DocumentoEntity)
+}
+
+@Dao
+interface TecnicoDao {
+    @Query("SELECT * FROM tecnicos WHERE excluidoEm IS NULL ORDER BY nome COLLATE NOCASE")
+    fun observar(): Flow<List<TecnicoEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun salvar(tecnico: TecnicoEntity)
+}
+
+@Dao
 interface ObraDao {
     @Query("SELECT * FROM obras WHERE excluidoEm IS NULL ORDER BY atualizadoEm DESC")
     fun observarAtivas(): Flow<List<ObraEntity>>

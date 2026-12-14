@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.arqueirover.obranobolso.R
+import de.arqueirover.obranobolso.ui.comum.LogotipoOu
 import de.arqueirover.obranobolso.dados.ConfigUsuario
 import de.arqueirover.obranobolso.dados.ItemLixeiraEntity
 import de.arqueirover.obranobolso.dados.ObraEntity
@@ -99,13 +100,15 @@ fun ListaObrasScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Image(
-                painter = painterResource(R.drawable.android_foreground),
-                contentDescription = stringResource(R.string.app_nome),
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(AzulJeans, RoundedCornerShape(10.dp)),
-            )
+            LogotipoOu(config.logotipoEmpresa, 44) {
+                Image(
+                    painter = painterResource(R.drawable.android_foreground),
+                    contentDescription = stringResource(R.string.app_nome),
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(AzulJeans, RoundedCornerShape(10.dp)),
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = buildAnnotatedString {
@@ -183,98 +186,6 @@ fun ListaObrasScreen(
             }
         }
     }
-}
-
-@Composable
-fun NovaObraDialog(
-    onFechar: () -> Unit,
-    onCriar: (nome: String, fo: String, cliente: String, morada: String, data: String, predio: Boolean, coord: String) -> Unit,
-) {
-    var nome by remember { mutableStateOf("") }
-    var fo by remember { mutableStateOf("") }
-    var cliente by remember { mutableStateOf("") }
-    var morada by remember { mutableStateOf("") }
-    var dataVisita by remember { mutableStateOf("") }
-    var coord by remember { mutableStateOf("") }
-    var ehPredio by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onFechar,
-        title = { Text(stringResource(R.string.retificacao_nova)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = nome,
-                    onValueChange = { nome = it },
-                    label = { Text("${stringResource(R.string.campo_nome)} *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = fo,
-                    onValueChange = { fo = it },
-                    label = { Text(stringResource(R.string.campo_fo)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = cliente,
-                    onValueChange = { cliente = it },
-                    label = { Text(stringResource(R.string.campo_cliente)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = morada,
-                    onValueChange = { morada = it },
-                    label = { Text(stringResource(R.string.campo_morada)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = dataVisita,
-                    onValueChange = { dataVisita = it },
-                    label = { Text(stringResource(R.string.campo_data_visita)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = coord,
-                    onValueChange = { coord = it },
-                    label = { Text(stringResource(R.string.localizacao_colar_link)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                ) {
-                    Checkbox(checked = ehPredio, onCheckedChange = { ehPredio = it })
-                    Text(stringResource(R.string.lista_tipo_predio))
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = nome.isNotBlank(),
-                onClick = { onCriar(nome, fo, cliente, morada, dataVisita, ehPredio, coord) },
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-            ) {
-                Text(stringResource(R.string.comum_confirmar))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onFechar,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-            ) {
-                Text(stringResource(R.string.comum_cancelar))
-            }
-        },
-    )
 }
 
 @Composable

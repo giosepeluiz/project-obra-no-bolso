@@ -1,5 +1,6 @@
+import { DuplaConfirmacao, type Pedido } from "./ui";
 import { useState } from "react";
-import { Download, Info, Palette, RefreshCw, Shield, Sliders, Trash2, Upload, X, Monitor, Sun, Moon, ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight } from "lucide-react";
+import { Download, Info, Palette, RefreshCw, Shield, Sliders, Trash2, Upload, X, Monitor, Sun, Moon } from "lucide-react";
 import type { BootstrapApp, ConfigSincronizada, FonteApp, IdiomaApp, TemaApp } from "../tipos";
 import { traduzir } from "../i18n";
 import { SobrePanel } from "./SobrePanel";
@@ -12,6 +13,7 @@ interface Props {
   bootstrap: BootstrapApp;
   idioma: IdiomaApp;
   logotipoEmpresaUrl: string | null;
+  onRemoverLogotipoEmpresa: () => void;
   onFechar: () => void;
   onSalvarConfig: (cfg: ConfigSincronizada) => Promise<void>;
   onAdicionarPlanilha: (idOuUrl: string, nome: string) => Promise<void>;
@@ -30,6 +32,7 @@ export function ConfiguracoesModal({
   bootstrap,
   idioma,
   logotipoEmpresaUrl,
+  onRemoverLogotipoEmpresa,
   onFechar,
   onSalvarConfig,
   onAdicionarPlanilha,
@@ -42,6 +45,7 @@ export function ConfiguracoesModal({
   onAbrirLink,
 }: Props) {
   const [aba, setAba] = useState<AbaConfig>(abaInicial);
+  const [pedidoLogo, setPedidoLogo] = useState<Pedido | null>(null);
   const [novaPlanilhaUrl, setNovaPlanilhaUrl] = useState("");
   const [novaPlanilhaNome, setNovaPlanilhaNome] = useState("");
   const [confirmarApagar, setConfirmarApagar] = useState(false);
@@ -208,7 +212,7 @@ export function ConfiguracoesModal({
                 <div className="space-y-3 rounded-lg border border-[var(--color-border)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold">{t("config.posicao_logo")}</p>
+                      <p className="text-sm font-semibold">{t("logo.empresa")}</p>
                       {logotipoEmpresaUrl && (
                         <img
                           src={logotipoEmpresaUrl}
@@ -219,37 +223,23 @@ export function ConfiguracoesModal({
                     </div>
                     <button
                       type="button"
-                      onClick={onSelecionarLogotipoEmpresa}
+                      onClick={() => (logotipoEmpresaUrl ? setPedidoLogo({ pergunta: t("logo.confirmar_trocar"), agir: onSelecionarLogotipoEmpresa }) : onSelecionarLogotipoEmpresa())}
                       className="inline-flex items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-xs font-semibold hover:border-[var(--color-primary)]"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       <span>{t("comum.adicionar")} PNG / JPG / SVG</span>
                     </button>
                   </div>
-                  <div className="flex gap-1.5">
-                    {[
-                      { id: "superior_esquerdo", rot: t("config.logo_esquerda"), icone: ArrowUpLeft },
-                      { id: "superior_direito", rot: t("config.logo_direita"), icone: ArrowUpRight },
-                      { id: "inferior_esquerdo", rot: t("config.logo_esquerda"), icone: ArrowDownLeft },
-                      { id: "inferior_direito", rot: t("config.logo_direita"), icone: ArrowDownRight },
-                    ].map((pos) => (
-                      <button
-                        key={pos.id}
-                        type="button"
-                        aria-label={pos.rot}
-                        title={pos.rot}
-                        aria-pressed={cfg.logotipoCanto.valor === pos.id}
-                        onClick={() => atualizarChave("logotipoCanto", pos.id)}
-                        className={`inline-flex h-10 min-w-12 cursor-pointer items-center justify-center rounded-lg border px-3 ${
-                          cfg.logotipoCanto.valor === pos.id
-                            ? "border-[var(--color-primary)] bg-[var(--status-info-bg)] text-[var(--color-primary)]"
-                            : "border-[var(--color-border)] bg-[var(--color-surface)]"
-                        }`}
-                      >
-                        <pos.icone className="h-[18px] w-[18px]" aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
+                  {logotipoEmpresaUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setPedidoLogo({ pergunta: t("logo.confirmar_remover"), agir: onRemoverLogotipoEmpresa })}
+                      className="cursor-pointer rounded-md border border-[var(--color-border)] px-3 py-2 text-xs font-semibold hover:border-[var(--color-primary)]"
+                    >
+                      {t("logo.remover")}
+                    </button>
+                  )}
+                  <DuplaConfirmacao pedido={pedidoLogo} t={t} onFechar={() => setPedidoLogo(null)} />
                 </div>
               </div>
             )}

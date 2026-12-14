@@ -38,6 +38,10 @@ data class ObraEntity(
     val versao: Long,
     val excluidoEm: String?,
     @ColumnInfo(defaultValue = "{}") val itensJson: String = "{}",
+    @ColumnInfo(defaultValue = "") val orc: String = "",
+    @ColumnInfo(defaultValue = "") val donoDaObra: String = "",
+    @ColumnInfo(defaultValue = "") val telefoneDono: String = "",
+    @ColumnInfo(defaultValue = "") val frentes: String = "",
 )
 
 @Entity(tableName = "fotos")
@@ -59,6 +63,18 @@ data class FotoEntity(
     val excluidoEm: String?,
     /** Texto sobre a foto (JSON de `Legenda`); a imagem em si não muda. */
     @ColumnInfo(defaultValue = "") val legendaJson: String = "",
+)
+
+/** PDF digitalizado na obra. */
+@Entity(tableName = "documentos")
+data class DocumentoEntity(
+    @PrimaryKey val id: String,
+    val obraId: String,
+    val caminhoLocal: String,
+    val sha256: String,
+    val bytes: Long,
+    val criadoEm: String,
+    val excluidoEm: String? = null,
 )
 
 @Entity(tableName = "videos_acesso")
@@ -134,7 +150,16 @@ data class EquipamentoEntity(
     val criadoEm: String,
     val atualizadoEm: String,
     val versao: Long,
-    val excluidoEm: String?
+    val excluidoEm: String?,
+    @ColumnInfo(defaultValue = "") val instalacao: String = "",
+)
+
+/** Nomes para o campo Técnico, geridos pelo usuário. */
+@Entity(tableName = "tecnicos")
+data class TecnicoEntity(
+    @PrimaryKey val id: String,
+    val nome: String,
+    val excluidoEm: String? = null,
 )
 
 @Entity(tableName = "apartamentos")

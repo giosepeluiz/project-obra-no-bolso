@@ -125,7 +125,7 @@
     <string name="equipamentos_instalacao" formatted="false">Instalação</string>
     <string name="equipamentos_mais_usadas" formatted="false">Mais usadas</string>
     <string name="equipamentos_marca" formatted="false">Marca</string>
-    <string name="equipamentos_medida_corte_cm" formatted="false">Medida de corte (cm, usar ponto .)</string>
+    <string name="equipamentos_medida_corte_cm" formatted="false">Medida de corte (cm)</string>
     <string name="equipamentos_modelo" formatted="false">Modelo</string>
     <string name="equipamentos_nova_categoria" formatted="false">Nova categoria</string>
     <string name="equipamentos_observacao" formatted="false">Observação</string>
@@ -330,4 +330,52 @@
     <string name="predio_vazio" formatted="false">Ainda não há apartamentos.</string>
     <string name="whatsapp_enviar">Enviar para o WhatsApp</string>
     <string name="whatsapp_erro">Não foi possível preparar o envio.</string>
+    <string name="campo_tipologia">Tipologia</string>
+    <string name="campo_predio">Prédio</string>
+    <string name="campo_telefone_dono">Telefone do dono</string>
+    <string name="campo_nome_automatico">Preencha FO, cliente ou dono</string>
+    <string name="frentes_menos">Diminuir frentes</string>
+    <string name="frentes_mais">Aumentar frentes</string>
+    <string name="tecnicos_gerenciar">Gerir técnicos</string>
+    <string name="tecnicos_nome">Nome do técnico</string>
+    <string name="tecnicos_vazio">Nenhum técnico registado.</string>
+    <string name="tecnicos_confirmar_editar">Mudar o nome deste técnico? As obras já criadas não mudam.</string>
+    <string name="tecnicos_confirmar_excluir">Eliminar este técnico da lista? As obras já criadas não mudam.</string>
+    <string-array name="instalacao_opcoes">
+        <item>Inferior</item>
+        <item>Superior</item>
+        <item>À face</item>
+        <item>Pousado</item>
+        <item>Em pedra</item>
+    </string-array>
+    <string name="secao_identificacao">Identificação</string>
+    <string name="secao_pessoas">Cliente e dono</string>
+    <string name="secao_pedra">Pedra</string>
+    <string name="secao_visita">Visita e local</string>
+    <string name="retificacao_descartar">Descartar o que foi preenchido?</string>
+    <string name="comum_descartar">Descartar</string>
+    <string name="logo_empresa">Logótipo da empresa</string>
+    <string name="logo_apoio">Aparece no lugar do logótipo da app. PNG ou JPG até 5 MB.</string>
+    <string name="logo_enviar">Enviar logótipo</string>
+    <string name="logo_trocar">Trocar logótipo</string>
+    <string name="logo_remover">Voltar ao logótipo da app</string>
+    <string name="logo_recusado">Imagem não aceite. Use PNG ou JPG até 5 MB.</string>
+    <string name="logo_confirmar_trocar">Trocar o logótipo da empresa?</string>
+    <string name="logo_confirmar_remover">Remover o logótipo da empresa e voltar ao da app?</string>
+    <string name="dados_titulo">Usar dados móveis?</string>
+    <string name="dados_pergunta">Está a usar dados móveis e há envios para o Drive em espera. Quer mesmo usar os dados móveis?</string>
+    <string name="dados_sim">Sim, vou usar</string>
+    <string name="dados_nao_mostrar">Não mostrar mais</string>
+    <string name="dados_esperar_wifi">Esperar pelo Wi-Fi</string>
+    <string name="equip_tipo">Tipo</string>
+    <string name="equip_nome">Equipamento</string>
+    <string name="equip_ler_nome">Ler o nome com a câmara</string>
+    <string name="equip_tirar_foto">Tirar fotografias</string>
+    <string name="equip_digitalizar">Digitalizar para PDF</string>
+    <string name="equip_fotos">Fotografias guardadas</string>
+    <string name="equip_escolher_texto">Que texto manter?</string>
+    <string name="equip_sem_texto">Nenhum texto foi reconhecido.</string>
+    <string name="equip_sem_digitalizador">Digitalizador indisponível. Precisa dos serviços do Google Play e, da primeira vez, de internet.</string>
+    <string name="equip_enviar">Enviar PDF</string>
+    <string name="galeria_selecionar">Selecionar</string>
 </resources>

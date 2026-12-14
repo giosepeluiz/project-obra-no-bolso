@@ -1,6 +1,6 @@
 [package]
 name = "obra-no-bolso-installer"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 license = "MIT"
 description = "Instalador personalizado (880x620) do Obra no Bolso para Windows."
@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 directories = "5"
 open = "5"
+rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2" }
 zip = { version = "2", default-features = false, features = ["deflate"] }

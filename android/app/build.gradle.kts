@@ -106,6 +106,7 @@ dependencies {
     implementation(libs.androidx.camera.video)
     // OCR no próprio aparelho (modelo latino incluído no APK)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.document.scanner)
 
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)

@@ -1,6 +1,6 @@
 # Política de Privacidade · Obra no Bolso
 
-**Última atualização:** 2026-12-13
+**Última atualização:** 2026-12-14
 
 Esta política explica de forma direta como o **Obra no Bolso** trata os dados no aplicativo para computador (Windows, Linux e macOS) e Android, em conformidade com a **LGPD** (Brasil) e o **GDPR** (Portugal e União Europeia).
 
@@ -13,7 +13,7 @@ Esta política explica de forma direta como o **Obra no Bolso** trata os dados n
 - **Não** exige conta própria do aplicativo, **não** exibe anúncios, **não** inclui rastreadores e **não** coleta telemetria ou estatísticas de uso.
 
 ## 3. O que fica guardado no aparelho
-- Obras, retificações, notas, desenhos, equipamentos, categorias, fotos, vídeos de acesso, gravações de áudio e vídeo das notas, lista de equipamentos importada, miniaturas e preferências (tema, tamanho de fonte, idioma, logotipo da empresa) ficam guardados localmente neste aparelho em banco SQLite / Room e pastas privadas do aplicativo.
+- Obras, retificações, notas, desenhos, equipamentos, categorias, fotos, vídeos de acesso, gravações de áudio e vídeo das notas, documentos digitalizados em PDF, nomes dos técnicos, lista de equipamentos importada, miniaturas e preferências (tema, tamanho de fonte, idioma, logotipo da empresa) ficam guardados localmente neste aparelho em banco SQLite / Room e pastas privadas do aplicativo.
 - Você pode funcionar **100% em modo local**, exportar seus dados ou apagar todos os dados locais em **Configurações**.
 
 ## 4. Conexões de rede (opcionais ou acionadas por você)
@@ -22,10 +22,12 @@ Esta política explica de forma direta como o **Obra no Bolso** trata os dados n
 3. **Resolução de links curtos de mapa:** apenas quando você cola um link curto (ex.: `maps.app.goo.gl`), seguindo redirecionamentos HTTPS sem cookies para ler as coordenadas finais.
 4. **Verificação de atualizações (builds publicadas):** consulta as releases oficiais no GitHub. O GitHub pode registrar o endereço IP da requisição conforme a política própria do serviço.
 
-## 5. Permissões no Android
+## 5. Permissões no Android e no Windows
 - **Câmera e armazenamento local:** usadas somente quando você abre a câmera para registrar fotos ou vídeos.
 - **Microfone:** usado somente quando você grava uma nota de áudio ou de vídeo (ou um vídeo com áudio ativo). A gravação fica no aparelho.
 - **Localização (GPS):** usada somente quando você toca em capturar localização na obra; nunca em segundo plano.
+- **Localização no PC:** só quando você toca em capturar. Usa o serviço de localização do Windows, que pode consultar a Microsoft (por exemplo, com as redes Wi-Fi próximas) conforme as configurações do seu Windows.
+- **Digitalizar em PDF (Android):** usa o digitalizador dos serviços do Google Play, que é baixado na primeira utilização. A imagem é tratada no aparelho; o módulo segue a política de privacidade do Google.
 - **Fotos baixadas:** quando você toca em baixar, uma cópia vai para a pasta `Imagens/Obra no Bolso` (com o nome da obra ou do cliente). Essa cópia fica visível para outros aplicativos com acesso às suas fotos.
 - **Enviar para o WhatsApp (Android):** só quando você toca no botão. O app entrega uma cópia do item ao WhatsApp; o contato é escolhido por você e, a partir daí, valem as regras do WhatsApp.
 

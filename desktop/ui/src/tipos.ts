@@ -34,6 +34,8 @@ export interface DadosObra {
   cliente: CampoVersionado<string>;
   donoDaObra: CampoVersionado<string>;
   telefone: CampoVersionado<string>;
+  /** Ausente em obras antigas. */
+  telefoneDono?: CampoVersionado<string>;
   contato: CampoVersionado<string>;
   material: CampoVersionado<string>;
   espessura: CampoVersionado<string>;
@@ -276,7 +278,14 @@ export interface PlanilhaVinculada {
   ultimaLeituraEm?: string | null;
 }
 
+export interface Tecnico {
+  id: string;
+  nome: string;
+  excluidoEm?: string | null;
+}
+
 export interface ConfigSincronizada {
+  tecnicos?: { valor: Tecnico[]; atualizadoEm: string; atualizadoPor: string; versao: number } | null;
   esquema: number;
   tema: ChaveConfig<string>;
   fonte: ChaveConfig<string>;

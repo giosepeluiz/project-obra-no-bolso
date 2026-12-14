@@ -239,6 +239,13 @@ fn merge_chave_config<T: Clone + PartialEq>(
     }
 }
 
+fn merge_opcional<T: Clone + PartialEq>(local: &Option<ChaveConfig<T>>, remoto: &Option<ChaveConfig<T>>) -> Option<ChaveConfig<T>> {
+    match (local, remoto) {
+        (Some(l), Some(r)) => Some(merge_chave_config(l, r)),
+        (l, r) => l.clone().or_else(|| r.clone()),
+    }
+}
+
 /// Faz junção chave a chave das configurações entre PC e Android (`T-054`).
 pub fn merge_config(local: &ConfigSincronizada, remoto: &ConfigSincronizada) -> ConfigSincronizada {
     ConfigSincronizada {
@@ -254,7 +261,9 @@ pub fn merge_config(local: &ConfigSincronizada, remoto: &ConfigSincronizada) -> 
         tecnico_agenda: merge_chave_config(&local.tecnico_agenda, &remoto.tecnico_agenda),
         planilhas: merge_chave_config(&local.planilhas, &remoto.planilhas),
         nome_raiz: merge_chave_config(&local.nome_raiz, &remoto.nome_raiz),
-        itens_checklist: None,
+        // Listas do usuário: fica a mais recente; a que só existe de um lado não se perde.
+        itens_checklist: merge_opcional(&local.itens_checklist, &remoto.itens_checklist),
+        tecnicos: merge_opcional(&local.tecnicos, &remoto.tecnicos),
         categorias_equipamento: merge_chave_config(
             &local.categorias_equipamento,
             &remoto.categorias_equipamento,

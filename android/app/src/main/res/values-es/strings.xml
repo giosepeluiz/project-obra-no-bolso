@@ -125,7 +125,7 @@
     <string name="equipamentos_instalacao" formatted="false">Instalación</string>
     <string name="equipamentos_mais_usadas" formatted="false">Más usadas</string>
     <string name="equipamentos_marca" formatted="false">Marca</string>
-    <string name="equipamentos_medida_corte_cm" formatted="false">Medida de corte (cm, usar punto .)</string>
+    <string name="equipamentos_medida_corte_cm" formatted="false">Medida de corte (cm)</string>
     <string name="equipamentos_modelo" formatted="false">Modelo</string>
     <string name="equipamentos_nova_categoria" formatted="false">Nueva categoría</string>
     <string name="equipamentos_observacao" formatted="false">Observación</string>
@@ -330,4 +330,52 @@
     <string name="predio_vazio" formatted="false">Todavía no hay apartamentos.</string>
     <string name="whatsapp_enviar">Enviar por WhatsApp</string>
     <string name="whatsapp_erro">No se pudo preparar el envío.</string>
+    <string name="campo_tipologia">Tipología</string>
+    <string name="campo_predio">Edificio</string>
+    <string name="campo_telefone_dono">Teléfono del dueño</string>
+    <string name="campo_nome_automatico">Rellene FO, cliente o dueño</string>
+    <string name="frentes_menos">Reducir frentes</string>
+    <string name="frentes_mais">Aumentar frentes</string>
+    <string name="tecnicos_gerenciar">Gestionar técnicos</string>
+    <string name="tecnicos_nome">Nombre del técnico</string>
+    <string name="tecnicos_vazio">Ningún técnico registrado.</string>
+    <string name="tecnicos_confirmar_editar">¿Cambiar el nombre de este técnico? Las obras ya creadas no cambian.</string>
+    <string name="tecnicos_confirmar_excluir">¿Eliminar este técnico de la lista? Las obras ya creadas no cambian.</string>
+    <string-array name="instalacao_opcoes">
+        <item>Bajo encimera</item>
+        <item>Sobre encimera</item>
+        <item>Enrasado</item>
+        <item>Apoyado</item>
+        <item>En piedra</item>
+    </string-array>
+    <string name="secao_identificacao">Identificación</string>
+    <string name="secao_pessoas">Cliente y dueño</string>
+    <string name="secao_pedra">Piedra</string>
+    <string name="secao_visita">Visita y ubicación</string>
+    <string name="retificacao_descartar">¿Descartar lo que rellenó?</string>
+    <string name="comum_descartar">Descartar</string>
+    <string name="logo_empresa">Logotipo de la empresa</string>
+    <string name="logo_apoio">Se muestra en lugar del logotipo de la app. PNG o JPG hasta 5 MB.</string>
+    <string name="logo_enviar">Subir logotipo</string>
+    <string name="logo_trocar">Cambiar logotipo</string>
+    <string name="logo_remover">Volver al logotipo de la app</string>
+    <string name="logo_recusado">Imagen no aceptada. Use PNG o JPG hasta 5 MB.</string>
+    <string name="logo_confirmar_trocar">¿Cambiar el logotipo de la empresa?</string>
+    <string name="logo_confirmar_remover">¿Quitar el logotipo de la empresa y volver al de la app?</string>
+    <string name="dados_titulo">¿Usar datos móviles?</string>
+    <string name="dados_pergunta">Está usando datos móviles y hay envíos a Drive pendientes. ¿Quiere usar los datos móviles?</string>
+    <string name="dados_sim">Sí, los usaré</string>
+    <string name="dados_nao_mostrar">No mostrar más</string>
+    <string name="dados_esperar_wifi">Esperar al Wi-Fi</string>
+    <string name="equip_tipo">Tipo</string>
+    <string name="equip_nome">Equipo</string>
+    <string name="equip_ler_nome">Leer el nombre con la cámara</string>
+    <string name="equip_tirar_foto">Hacer fotos</string>
+    <string name="equip_digitalizar">Escanear a PDF</string>
+    <string name="equip_fotos">Fotos guardadas</string>
+    <string name="equip_escolher_texto">¿Qué texto conservar?</string>
+    <string name="equip_sem_texto">No se reconoció ningún texto.</string>
+    <string name="equip_sem_digitalizador">Escáner no disponible. Necesita los servicios de Google Play y, la primera vez, internet.</string>
+    <string name="equip_enviar">Enviar PDF</string>
+    <string name="galeria_selecionar">Seleccionar</string>
 </resources>

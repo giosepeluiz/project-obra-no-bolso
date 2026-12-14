@@ -15,6 +15,7 @@ import type {
   Obra,
   TemaApp,
   TipoNota,
+  Tecnico
 } from "./tipos";
 import { resolverIdioma, traduzir } from "./i18n";
 import { ObraDetalhe } from "./componentes/ObraDetalhe";
@@ -155,32 +156,29 @@ export function App({ api }: AppProps) {
     ["hoje", t("lista.agenda_hoje")],
   ];
 
-  const canto = bootstrap.config.logotipoCanto.valor;
+  const listaAtual = bootstrap.config.tecnicos;
+  const tecnicos = {
+    lista: listaAtual?.valor ?? [],
+    onMudar: async (valor: Tecnico[]) => {
+      const config = await api.salvarConfig({
+        ...bootstrap.config,
+        tecnicos: { valor, atualizadoEm: new Date().toISOString(), atualizadoPor: "pc", versao: (listaAtual?.versao ?? 0) + 1 },
+      });
+      setBootstrap((prev) => (prev ? { ...prev, config } : prev));
+    },
+  };
 
   return (
     <div className="relative flex h-screen w-screen overflow-hidden bg-[var(--color-background)] text-[var(--color-foreground)]">
-      {/* Logotipo personalizado da empresa no canto configurado */}
-      {logotipoEmpresaUrl && (
-        <img
-          src={logotipoEmpresaUrl}
-          alt=""
-          className={`pointer-events-none fixed z-30 h-9 max-w-[140px] object-contain opacity-90 ${
-            canto === "superior_esquerdo"
-              ? "top-3 left-3"
-              : canto === "inferior_esquerdo"
-                ? "bottom-3 left-3"
-                : canto === "inferior_direito"
-                  ? "right-4 bottom-3"
-                  : "top-3 right-4"
-          }`}
-        />
-      )}
-
       {/* Barra lateral fixa Fluent */}
       <aside style={{ width: lateral.largura }} className="flex max-w-[60vw] shrink-0 flex-col bg-[var(--color-surface)]">
         <div className="border-b border-[var(--color-border)] p-4">
           <div className="flex items-center gap-2.5">
-            <img src="/brand/simbolo-128.png" alt={t("app.nome")} className="h-9 w-9 object-contain" />
+            {logotipoEmpresaUrl ? (
+              <img src={logotipoEmpresaUrl} alt={t("logo.empresa")} className="logo-empresa h-9 max-w-[96px]" />
+            ) : (
+              <img src="/brand/simbolo-128.png" alt={t("app.nome")} className="h-9 w-9 object-contain" />
+            )}
             <div className="min-w-0 flex-1">
               <p className="font-marca truncate text-base text-[var(--color-foreground)]">
                 <span className="font-bold">Obra</span>{" "}
@@ -354,6 +352,7 @@ export function App({ api }: AppProps) {
               if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
             }}
             onLerFotoUrl={(oId, fId, min) => api.lerFotoDataUrl(oId, fId, min)}
+            onLerMiniaturaAnexo={(oId, aId) => api.lerMiniaturaAnexo(oId, aId)}
             onExportarFotos={async (fotoIds, emZip) => {
               if (emZip) {
                 const dest = await api.salvarArquivoDialogo(`${obraAtual.dados.nome.valor}.zip`, ["zip"]);
@@ -408,6 +407,7 @@ export function App({ api }: AppProps) {
               const atualizada = await api.excluirNota(obraAtual.id, notaId);
               substituirObraLocal(atualizada);
             }}
+            tecnicos={tecnicos}
             catalogo={{
               sugerir: (consulta) => api.sugerirEquipamentos(consulta),
               lerFoto: async () => {
@@ -468,7 +468,14 @@ export function App({ api }: AppProps) {
           />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-            <img src="/brand/logo-escrito-transparente.png" alt={t("app.nome")} className="h-14 object-contain" />
+            {logotipoEmpresaUrl ? (
+              <img src={logotipoEmpresaUrl} alt={t("logo.empresa")} className="logo-empresa max-h-64 w-full max-w-lg" />
+            ) : (
+              <>
+                <img src="/brand/logo-escrito-transparente.png" alt={t("app.nome")} className="logo-tema-claro w-full max-w-2xl object-contain" />
+                <img src="/brand/logo-escrito-transparente-claro.png" alt={t("app.nome")} className="logo-tema-escuro w-full max-w-2xl object-contain" />
+              </>
+            )}
             <p className="max-w-md text-sm text-[var(--color-muted-foreground)]">
               {t("lista.selecione_uma_obra")}
             </p>
@@ -478,6 +485,7 @@ export function App({ api }: AppProps) {
 
       <NovaObraModal
         aberto={modalNovaObra}
+        tecnicos={tecnicos}
         idioma={idioma}
         onFechar={() => setModalNovaObra(false)}
         onInterpretarCoordenadas={(ent) => api.interpretarCoordenadas(null, ent)}
@@ -507,6 +515,15 @@ export function App({ api }: AppProps) {
         onRemoverPlanilha={async (id) => {
           const salva = await api.removerPlanilhaConfig(id);
           setBootstrap((prev) => (prev ? { ...prev, config: salva } : prev));
+        }}
+        onRemoverLogotipoEmpresa={async () => {
+          const atual = bootstrap.config.logotipo;
+          const salva = await api.salvarConfig({
+            ...bootstrap.config,
+            logotipo: { valor: null, atualizadoEm: new Date().toISOString(), atualizadoPor: "pc", versao: atual.versao + 1 },
+          });
+          setBootstrap((prev) => (prev ? { ...prev, config: salva } : prev));
+          setLogotipoEmpresaUrl(null);
         }}
         onSelecionarLogotipoEmpresa={async () => {
           const files = await api.selecionarArquivosDialogo(false, [

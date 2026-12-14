@@ -2,6 +2,27 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.7.0] — 2026-12-14 (BETA)
+
+### Mudado
+- **Nova retificação (PC e Android):** o nome é montado sozinho (`FO 000 – CLIENTE / DONO`); Tipologia; FO com até 5 algarismos; orçamento já começa com o ano (`26C/`); telefone do cliente e do dono; material com sugestões; espessura em lista; frentes de 2.5 a 16 cm de 0.5 em 0.5; data de hoje; técnico escolhido numa lista própria. O campo Contato saiu e "Pormenores" passou a "Observações" no pt-BR.
+- **Instalação** (lava-loiça) saiu do formulário e passou para o equipamento.
+- **PC, tema escuro:** logotipo claro, maior, ao centro.
+- **Android:** nomes dos temas, fontes e idiomas por extenso.
+- **Android, equipamento:** tipo em lista; nome preenchido pela marca e modelo ou lido pela câmera, escolhendo o texto; botões para tirar fotos e digitalizar em PDF. "Importar lista" saiu deste ecrã.
+
+### Adicionado
+- Logotipo da própria empresa no lugar do logotipo do app.
+- Captura da localização por GPS também no PC.
+- Miniaturas dos PDFs (PC e Android).
+- **Android:** botão "Selecionar" na galeria, para marcar várias ou todas as fotos e enviar de uma vez ao WhatsApp.
+- **Android:** aviso antes de usar dados móveis (passa a agir quando o envio ao Drive existir).
+- **Instalador do Windows:** telas explicativas com imagens e dicas, licença, escolha de pasta e 4 idiomas.
+
+### Corrigido
+- **Instalador do Windows:** os botões Instalar, Procurar, Cancelar e Abrir não respondiam ao clique.
+- A união de dados de dois aparelhos podia perder os itens de logística e conferência.
+
 ## [0.6.0] — 2026-12-14 (BETA)
 
 ### Mudado

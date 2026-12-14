@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissões mínimas do instalador 880x620",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-close"]
 }

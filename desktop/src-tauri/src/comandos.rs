@@ -30,6 +30,7 @@ use obra_core::regras::coordenadas::{
     extrair_coordenadas, gerar_link_canonico, validar_coordenadas, ParCoordenadas,
     ResultadoExtracao,
 };
+use obra_core::regras::nome::{limpar_fo, nome_automatico};
 use obra_core::regras::obra::{
     adicionar_categoria, adicionar_nota_acesso_como_ponteiro, atualizar_equipamento_com_historico,
     categorias_iniciais, concluir_retificacao, criar_obra, desvincular_equipamento,
@@ -83,6 +84,8 @@ pub struct NovaObraInput {
     #[serde(default)]
     pub telefone: String,
     #[serde(default)]
+    pub telefone_dono: String,
+    #[serde(default)]
     pub contato: String,
     #[serde(default)]
     pub material: String,
@@ -121,6 +124,7 @@ pub struct AtualizacaoObraInput {
     pub cliente: Option<String>,
     pub dono_da_obra: Option<String>,
     pub telefone: Option<String>,
+    pub telefone_dono: Option<String>,
     pub contato: Option<String>,
     pub material: Option<String>,
     pub espessura: Option<String>,
@@ -330,15 +334,51 @@ fn validar_tamanhos(nome: Option<&str>, textos: &[&String]) -> Result<(), ErroDe
     Ok(())
 }
 
+const ESPESSURAS_CM: [&str; 6] = ["0.4", "0.6", "0.8", "1.2", "2", "3"];
+
+fn validar_campos_obra(fo: Option<&str>, espessura: Option<&str>, frentes: Option<&str>) -> Result<(), ErroDesktop> {
+    let erro = |m: &str| Err(ErroDesktop::Validacao(m.into()));
+    if let Some(v) = fo.map(str::trim) {
+        if !v.is_empty() && limpar_fo(v) != v {
+            return erro("O FO tem só algarismos, no máximo 5.");
+        }
+    }
+    if let Some(v) = espessura.map(str::trim) {
+        if !v.is_empty() && !ESPESSURAS_CM.contains(&v) {
+            return erro("Espessura fora da lista.");
+        }
+    }
+    if let Some(v) = frentes.map(str::trim) {
+        let valida = v.parse::<f64>().is_ok_and(|n| (2.5..=16.0).contains(&n) && (n * 2.0).fract() == 0.0);
+        if !v.is_empty() && !valida {
+            return erro("Frentes vão de 2.5 a 16 cm, de 0.5 em 0.5.");
+        }
+    }
+    Ok(())
+}
+
 pub fn criar_obra_impl(
     estado: &EstadoApp,
     input: NovaObraInput,
 ) -> Result<RespostaObra, ErroDesktop> {
-    let nome = input.nome.trim();
+    // O nome vem do FO, cliente e dono; o enviado só vale quando os três estão vazios.
+    let automatico = nome_automatico(&input.fo, &input.cliente, &input.dono_da_obra);
+    let nome = if automatico.is_empty() { input.nome.trim() } else { automatico.as_str() };
     if nome.is_empty() {
-        return Err(ErroDesktop::Validacao("O nome da obra é obrigatório.".into()));
+        return Err(ErroDesktop::Validacao("Informe o FO, o cliente ou o dono da obra.".into()));
     }
-    validar_tamanhos(Some(nome), &[&input.fo, &input.orc, &input.cliente, &input.dono_da_obra,
+    validar_campos_obra(Some(&input.fo), Some(&input.espessura), Some(&input.frentes))?;
+    gravar_nova_obra(estado, input)
+}
+
+/// Grava sem exigir os formatos do formulário: a planilha é guardada como está escrita.
+fn gravar_nova_obra(
+    estado: &EstadoApp,
+    input: NovaObraInput,
+) -> Result<RespostaObra, ErroDesktop> {
+    let automatico = nome_automatico(&input.fo, &input.cliente, &input.dono_da_obra);
+    let nome = if automatico.is_empty() { input.nome.trim() } else { automatico.as_str() };
+    validar_tamanhos(Some(nome), &[&input.telefone_dono, &input.fo, &input.orc, &input.cliente, &input.dono_da_obra,
         &input.telefone, &input.contato, &input.material, &input.espessura, &input.frentes,
         &input.instalacao, &input.pormenores, &input.data_visita, &input.tecnico, &input.morada,
         &input.coordenada_ou_link])?;
@@ -356,6 +396,7 @@ pub fn criar_obra_impl(
         (&mut obra.dados.cliente, input.cliente),
         (&mut obra.dados.dono_da_obra, input.dono_da_obra),
         (&mut obra.dados.telefone, input.telefone),
+        (&mut obra.dados.telefone_dono, input.telefone_dono),
         (&mut obra.dados.contato, input.contato),
         (&mut obra.dados.material, input.material),
         (&mut obra.dados.espessura, input.espessura),
@@ -410,7 +451,7 @@ pub fn atualizar_dados_obra_impl(
     estado: &EstadoApp,
     input: AtualizacaoObraInput,
 ) -> Result<RespostaObra, ErroDesktop> {
-    let textos: Vec<&String> = [&input.fo, &input.orc, &input.cliente, &input.dono_da_obra,
+    let textos: Vec<&String> = [&input.telefone_dono, &input.fo, &input.orc, &input.cliente, &input.dono_da_obra,
         &input.telefone, &input.contato, &input.material, &input.espessura, &input.frentes,
         &input.instalacao, &input.pormenores, &input.data_visita, &input.tecnico, &input.morada,
         &input.coordenada_ou_link]
@@ -446,12 +487,23 @@ pub fn atualizar_dados_obra_impl(
             };
         }
 
+        // Só o que mudou é validado: valores antigos continuam como estão.
+        let mudou = |novo: &Option<String>, atual: &str| novo.clone().filter(|v| v.trim() != atual);
+        validar_campos_obra(
+            mudou(&input.fo, &obra.dados.fo.valor).as_deref(),
+            mudou(&input.espessura, &obra.dados.espessura.valor).as_deref(),
+            mudou(&input.frentes, &obra.dados.frentes.valor).as_deref(),
+        )?;
+        let muda_nome = mudou(&input.fo, &obra.dados.fo.valor).is_some()
+            || mudou(&input.cliente, &obra.dados.cliente.valor).is_some()
+            || mudou(&input.dono_da_obra, &obra.dados.dono_da_obra.valor).is_some();
         atualizar_se_mudou!(obra.dados.nome, input.nome);
         atualizar_se_mudou!(obra.dados.fo, input.fo);
         atualizar_se_mudou!(obra.dados.orc, input.orc);
         atualizar_se_mudou!(obra.dados.cliente, input.cliente);
         atualizar_se_mudou!(obra.dados.dono_da_obra, input.dono_da_obra);
         atualizar_se_mudou!(obra.dados.telefone, input.telefone);
+        atualizar_se_mudou!(obra.dados.telefone_dono, input.telefone_dono);
         atualizar_se_mudou!(obra.dados.contato, input.contato);
         atualizar_se_mudou!(obra.dados.material, input.material);
         atualizar_se_mudou!(obra.dados.espessura, input.espessura);
@@ -461,6 +513,14 @@ pub fn atualizar_dados_obra_impl(
         atualizar_se_mudou!(obra.dados.data_visita, input.data_visita);
         atualizar_se_mudou!(obra.dados.tecnico, input.tecnico);
         atualizar_se_mudou!(obra.dados.morada, input.morada);
+
+        if muda_nome {
+            let d = &obra.dados;
+            let automatico = nome_automatico(&d.fo.valor, &d.cliente.valor, &d.dono_da_obra.valor);
+            if !automatico.is_empty() {
+                atualizar_se_mudou!(obra.dados.nome, Some(automatico));
+            }
+        }
 
         if let Some(coord) = input.coordenada_ou_link {
             aviso_coordenada = aplicar_coordenada_se_informada(&banco, &mut obra, &coord, &agora);
@@ -1277,6 +1337,40 @@ fn comprimir_video_se_possivel(
     }
 }
 
+/// Miniatura de um anexo PDF. O caminho vem sempre do banco, nunca da tela.
+pub fn ler_miniatura_anexo_impl(estado: &EstadoApp, obra_id: &str, anexo_id: &str) -> Result<String, ErroDesktop> {
+    let arquivo = {
+        let banco = estado.banco.lock().map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        obra.anexos
+            .iter()
+            .find(|a| a.id == anexo_id)
+            .map(|a| a.arquivo.clone())
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Anexo não encontrado.".into()))?
+    };
+    if Path::new(&arquivo).file_name().and_then(|n| n.to_str()) != Some(arquivo.as_str())
+        || !arquivo.to_ascii_lowercase().ends_with(".pdf")
+    {
+        return Err(ErroDesktop::Validacao("Este anexo não é um PDF.".into()));
+    }
+    let origem = estado.dir_midia.join(obra_id).join("anexos").join(&arquivo);
+    let png = crate::pdf::primeira_pagina_png(&origem, 320).map_err(ErroDesktop::Validacao)?;
+    Ok(format!("data:image/png;base64,{}", BASE64.encode(png)))
+}
+
+// Assíncrono: desenhar a página não pode ocupar a linha da janela.
+#[tauri::command]
+pub async fn ler_miniatura_anexo_cmd(app: tauri::AppHandle, obra_id: String, anexo_id: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        ler_miniatura_anexo_impl(&tauri::Manager::state::<EstadoApp>(&app), &obra_id, &anexo_id).map_err(err_str)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 pub fn ler_foto_data_url_impl(
     estado: &EstadoApp,
     obra_id: &str,
@@ -1621,6 +1715,10 @@ pub fn salvar_config_impl(
     estado: &EstadoApp,
     config: ConfigSincronizada,
 ) -> Result<ConfigSincronizada, ErroDesktop> {
+    let tecnicos = config.tecnicos.as_ref().map(|c| c.valor.as_slice()).unwrap_or_default();
+    if tecnicos.len() > 200 || tecnicos.iter().any(|t| t.nome.trim().is_empty() || t.nome.chars().count() > 80) {
+        return Err(ErroDesktop::Validacao("O nome do técnico é obrigatório e pode ter até 80 letras.".into()));
+    }
     let agora = agora_utc_iso();
     let banco = estado
         .banco
@@ -2594,6 +2692,7 @@ pub fn importar_linha_planilha_impl(
         cliente: linha.cliente.clone(),
         dono_da_obra: String::new(),
         telefone: linha.telefone.clone(),
+        telefone_dono: String::new(),
         contato: linha.contato.clone(),
         material: linha.material.clone(),
         espessura: linha.espessura.clone(),
@@ -2605,7 +2704,7 @@ pub fn importar_linha_planilha_impl(
         morada: linha.morada.clone(),
         coordenada_ou_link: linha.link_morada.clone().unwrap_or_default(),
     };
-    let mut res = criar_obra_impl(estado, input)?;
+    let mut res = gravar_nova_obra(estado, input)?;
     let agora = agora_utc_iso();
     for np in &linha.notas {
         res.obra.notas.push(Nota {

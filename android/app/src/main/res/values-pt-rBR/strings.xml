@@ -43,7 +43,7 @@
     <string name="campo_morada" formatted="false">Endereço / Morada</string>
     <string name="campo_nome" formatted="false">Nome da obra</string>
     <string name="campo_orc" formatted="false">Orçamento (ORC)</string>
-    <string name="campo_pormenores" formatted="false">Pormenores</string>
+    <string name="campo_pormenores" formatted="false">Observações</string>
     <string name="campo_tecnico" formatted="false">Técnico</string>
     <string name="campo_telefone" formatted="false">Telefone</string>
     <string name="comum_adicionar" formatted="false">Adicionar</string>
@@ -125,7 +125,7 @@
     <string name="equipamentos_instalacao" formatted="false">Instalação</string>
     <string name="equipamentos_mais_usadas" formatted="false">Mais usadas</string>
     <string name="equipamentos_marca" formatted="false">Marca</string>
-    <string name="equipamentos_medida_corte_cm" formatted="false">Medida de corte (cm, usar ponto .)</string>
+    <string name="equipamentos_medida_corte_cm" formatted="false">Medida de corte (cm)</string>
     <string name="equipamentos_modelo" formatted="false">Modelo</string>
     <string name="equipamentos_nova_categoria" formatted="false">Nova categoria</string>
     <string name="equipamentos_observacao" formatted="false">Observação</string>
@@ -330,4 +330,52 @@
     <string name="predio_vazio" formatted="false">Nenhum apartamento ainda.</string>
     <string name="whatsapp_enviar">Enviar para o WhatsApp</string>
     <string name="whatsapp_erro">Não foi possível preparar o envio.</string>
+    <string name="campo_tipologia">Tipologia</string>
+    <string name="campo_predio">Prédio</string>
+    <string name="campo_telefone_dono">Telefone do dono</string>
+    <string name="campo_nome_automatico">Preencha FO, cliente ou dono</string>
+    <string name="frentes_menos">Diminuir frentes</string>
+    <string name="frentes_mais">Aumentar frentes</string>
+    <string name="tecnicos_gerenciar">Gerenciar técnicos</string>
+    <string name="tecnicos_nome">Nome do técnico</string>
+    <string name="tecnicos_vazio">Nenhum técnico cadastrado.</string>
+    <string name="tecnicos_confirmar_editar">Mudar o nome deste técnico? As obras já criadas não mudam.</string>
+    <string name="tecnicos_confirmar_excluir">Excluir este técnico da lista? As obras já criadas não mudam.</string>
+    <string-array name="instalacao_opcoes">
+        <item>Inferior</item>
+        <item>Superior</item>
+        <item>À face</item>
+        <item>Pousado</item>
+        <item>Em pedra</item>
+    </string-array>
+    <string name="secao_identificacao">Identificação</string>
+    <string name="secao_pessoas">Cliente e dono</string>
+    <string name="secao_pedra">Pedra</string>
+    <string name="secao_visita">Visita e local</string>
+    <string name="retificacao_descartar">Descartar o que foi preenchido?</string>
+    <string name="comum_descartar">Descartar</string>
+    <string name="logo_empresa">Logotipo da empresa</string>
+    <string name="logo_apoio">Aparece no lugar do logotipo do app. PNG ou JPG até 5 MB.</string>
+    <string name="logo_enviar">Enviar logotipo</string>
+    <string name="logo_trocar">Trocar logotipo</string>
+    <string name="logo_remover">Voltar ao logotipo do app</string>
+    <string name="logo_recusado">Imagem não aceita. Use PNG ou JPG até 5 MB.</string>
+    <string name="logo_confirmar_trocar">Trocar o logotipo da empresa?</string>
+    <string name="logo_confirmar_remover">Remover o logotipo da empresa e voltar ao do app?</string>
+    <string name="dados_titulo">Usar dados móveis?</string>
+    <string name="dados_pergunta">Você está nos dados móveis e há envios para o Drive à espera. Quer mesmo usar os dados móveis?</string>
+    <string name="dados_sim">Sim, vou usar</string>
+    <string name="dados_nao_mostrar">Não mostrar mais</string>
+    <string name="dados_esperar_wifi">Esperar o Wi-Fi</string>
+    <string name="equip_tipo">Tipo</string>
+    <string name="equip_nome">Equipamento</string>
+    <string name="equip_ler_nome">Ler o nome com a câmera</string>
+    <string name="equip_tirar_foto">Tirar fotos</string>
+    <string name="equip_digitalizar">Digitalizar em PDF</string>
+    <string name="equip_fotos">Fotos guardadas</string>
+    <string name="equip_escolher_texto">Qual texto manter?</string>
+    <string name="equip_sem_texto">Nenhum texto foi reconhecido.</string>
+    <string name="equip_sem_digitalizador">Digitalizador indisponível. Ele precisa dos serviços do Google Play e, na primeira vez, de internet.</string>
+    <string name="equip_enviar">Enviar PDF</string>
+    <string name="galeria_selecionar">Selecionar</string>
 </resources>

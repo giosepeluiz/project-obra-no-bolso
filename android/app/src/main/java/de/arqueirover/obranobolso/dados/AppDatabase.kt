@@ -19,14 +19,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FilaEnvioEntity::class,
         ItemLixeiraEntity::class,
         ItemChecklistEntity::class,
+        TecnicoEntity::class,
+        DocumentoEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun obraDao(): ObraDao
     abstract fun categoriaDao(): CategoriaDao
     abstract fun itemChecklistDao(): ItemChecklistDao
+    abstract fun tecnicoDao(): TecnicoDao
+    abstract fun documentoDao(): DocumentoDao
     abstract fun filaEnvioDao(): FilaEnvioDao
     abstract fun lixeiraDao(): LixeiraDao
 
@@ -51,6 +55,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Acrescenta os campos da nova retificação e os técnicos, sem tocar no que existe. */
+        val MIGRACAO_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (coluna in listOf("orc", "donoDaObra", "telefoneDono", "frentes")) {
+                    db.execSQL("ALTER TABLE obras ADD COLUMN $coluna TEXT NOT NULL DEFAULT ''")
+                }
+                db.execSQL("ALTER TABLE equipamentos ADD COLUMN instalacao TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `documentos` (`id` TEXT NOT NULL, `obraId` TEXT NOT NULL, " +
+                        "`caminhoLocal` TEXT NOT NULL, `sha256` TEXT NOT NULL, `bytes` INTEGER NOT NULL, " +
+                        "`criadoEm` TEXT NOT NULL, `excluidoEm` TEXT, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tecnicos` (`id` TEXT NOT NULL, `nome` TEXT NOT NULL, " +
+                        "`excluidoEm` TEXT, PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         @Volatile
         private var instancia: AppDatabase? = null
 
@@ -62,7 +85,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "obra_no_bolso.db"
                 )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3)
+                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4)
                     .build()
                 instancia = nova
                 nova

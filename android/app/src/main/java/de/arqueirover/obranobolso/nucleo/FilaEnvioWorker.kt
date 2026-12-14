@@ -35,6 +35,11 @@ class FilaEnvioWorker(
             return Result.success()
         }
 
+        // Por dados móveis, só depois de a pessoa dizer que sim.
+        if (!RedeMovel.podeEnviar(RedeMovel.emDadosMoveis(applicationContext), cfg.usarDadosMoveis, cfg.avisoDadosOculto)) {
+            return Result.retry()
+        }
+
         val pendentes = db.filaEnvioDao().listarPendentes()
         for (item in pendentes) {
             if (RegrasLocal.podeApagarArquivoLocal(item.estado)) {

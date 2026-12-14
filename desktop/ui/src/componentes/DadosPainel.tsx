@@ -4,9 +4,12 @@ import { History, Pencil } from "lucide-react";
 import type { IdiomaApp, Obra } from "../tipos";
 import type { NovaObraPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
+import { limparFo } from "../nomeObra";
+import { CampoFrentes, CampoMaterial, SeletorEspessura, SeletorTecnico, ajustarFrentes, type ListaTecnicos } from "./camposObra";
 import { BotaoIcone, DuplaConfirmacao, Modal, botaoPrimario, campo as classeCampo, cartao, type Pedido } from "./ui";
 
-export function DadosPainel({ obra, idioma, onAtualizarDados }: {
+export function DadosPainel({ obra, idioma, tecnicos, onAtualizarDados }: {
+  tecnicos: ListaTecnicos;
   obra: Obra;
   idioma: IdiomaApp;
   onAtualizarDados: (patch: Partial<NovaObraPayload>) => Promise<void>;
@@ -22,10 +25,14 @@ export function DadosPainel({ obra, idioma, onAtualizarDados }: {
     ["orc", t("campo.orc"), d.orc],
     ["cliente", t("campo.cliente"), d.cliente],
     ["telefone", t("campo.telefone"), d.telefone],
-    ["contato", t("campo.contato"), d.contato],
+    ["donoDaObra", t("campo.dono_obra"), d.donoDaObra],
+    ["telefoneDono", t("campo.telefone_dono"), d.telefoneDono ?? { ...d.telefone, valor: "", historico: [] }],
+    // Campos que deixaram de ser pedidos só aparecem se já tiverem dado.
+    ...(d.contato.valor ? [["contato", t("campo.contato"), d.contato] as const] : []),
     ["material", t("campo.material"), d.material],
     ["espessura", t("campo.espessura"), d.espessura],
-    ["instalacao", t("campo.instalacao"), d.instalacao],
+    ["frentes", t("campo.frentes"), d.frentes],
+    ...(d.instalacao.valor ? [["instalacao", t("campo.instalacao"), d.instalacao] as const] : []),
     ["dataVisita", t("campo.data_visita"), d.dataVisita],
     ["tecnico", t("campo.tecnico"), d.tecnico],
     ["morada", t("campo.morada"), d.morada],
@@ -40,7 +47,8 @@ export function DadosPainel({ obra, idioma, onAtualizarDados }: {
 
   function confirmar() {
     if (!editando) return;
-    const { chave, valor, tinha } = editando;
+    const { chave, tinha } = editando;
+    const valor = chave === "frentes" ? ajustarFrentes(editando.valor) : editando.valor;
     setEditando(null);
     const agir = () => onAtualizarDados({ [chave]: valor });
     if (tinha) setPedido({ pergunta: t("dados.confirmar_editar"), agir });
@@ -56,7 +64,7 @@ export function DadosPainel({ obra, idioma, onAtualizarDados }: {
               <p className="text-xs font-semibold text-[var(--color-muted-foreground)]">{rotulo}</p>
               <p className="text-sm break-words">{mostrar(campo.valor)}</p>
             </div>
-            <BotaoIcone rotulo={`${t("comum.editar")} ${rotulo}`} icone={Pencil} onClick={() => setEditando({ chave, rotulo, valor: campo.valor, tinha: !!campo.valor })} />
+            {chave !== "nome" && <BotaoIcone rotulo={`${t("comum.editar")} ${rotulo}`} icone={Pencil} onClick={() => setEditando({ chave, rotulo, valor: campo.valor, tinha: !!campo.valor })} />}
           </div>
           {campo.historico.length > 0 && (
             <details className="mt-1 text-[11px] text-[var(--color-muted-foreground)]">
@@ -75,7 +83,26 @@ export function DadosPainel({ obra, idioma, onAtualizarDados }: {
       ))}
       {editando && (
         <Modal titulo={editando.rotulo} fechar={t("comum.fechar")} onFechar={() => setEditando(null)}>
-          <input autoFocus aria-label={editando.rotulo} value={editando.valor} onChange={(e) => setEditando({ ...editando, valor: e.target.value })} onKeyDown={(e) => e.key === "Enter" && confirmar()} className={classeCampo} />
+          <label htmlFor="editar-dado" className="sr-only">{editando.rotulo}</label>
+          {editando.chave === "material" ? (
+            <CampoMaterial id="editar-dado" valor={editando.valor} onMudar={(valor) => setEditando({ ...editando, valor })} t={t} />
+          ) : editando.chave === "espessura" ? (
+            <SeletorEspessura id="editar-dado" valor={editando.valor} onMudar={(valor) => setEditando({ ...editando, valor })} />
+          ) : editando.chave === "frentes" ? (
+            <CampoFrentes id="editar-dado" valor={editando.valor} onMudar={(valor) => setEditando({ ...editando, valor })} t={t} />
+          ) : editando.chave === "tecnico" ? (
+            <SeletorTecnico id="editar-dado" valor={editando.valor} onMudar={(valor) => setEditando({ ...editando, valor })} tecnicos={tecnicos} t={t} />
+          ) : (
+            <input
+              id="editar-dado"
+              autoFocus
+              type={editando.chave === "dataVisita" ? "date" : editando.chave.startsWith("telefone") ? "tel" : "text"}
+              value={editando.valor}
+              onChange={(e) => setEditando({ ...editando, valor: editando.chave === "fo" ? limparFo(e.target.value) : e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && confirmar()}
+              className={classeCampo}
+            />
+          )}
           <button type="button" onClick={confirmar} className={`w-full ${botaoPrimario}`}>
             {t("comum.confirmar")}
           </button>

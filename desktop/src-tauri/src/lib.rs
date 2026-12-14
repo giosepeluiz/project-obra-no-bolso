@@ -4,6 +4,7 @@ pub mod atualizacao;
 pub mod comandos;
 pub mod estado;
 mod ocr;
+mod pdf;
 
 use estado::EstadoApp;
 
@@ -31,6 +32,7 @@ pub fn run() {
             comandos::restaurar_categorias_padrao_cmd,
             comandos::enviar_arquivos_obra_cmd,
             comandos::ler_foto_data_url_cmd,
+            comandos::ler_miniatura_anexo_cmd,
             comandos::exportar_fotos_selecionadas_cmd,
             comandos::interpretar_coordenadas_cmd,
             comandos::listar_lixeira_cmd,

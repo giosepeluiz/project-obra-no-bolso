@@ -45,6 +45,7 @@ import de.arqueirover.obranobolso.ui.telas.DetalheObraScreen
 import de.arqueirover.obranobolso.ui.telas.ListaObrasScreen
 import de.arqueirover.obranobolso.ui.telas.LixeiraScreen
 import de.arqueirover.obranobolso.ui.telas.NovaObraDialog
+import de.arqueirover.obranobolso.ui.comum.AvisoDadosMoveis
 import de.arqueirover.obranobolso.ui.tema.ObraNoBolsoTheme
 import de.arqueirover.obranobolso.ui.tema.contextoComIdioma
 import kotlinx.coroutines.launch
@@ -181,13 +182,15 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    AvisoDadosMoveis(config, prefs)
+
                     if (mostrarNovaObra) {
                         NovaObraDialog(
                             onFechar = { mostrarNovaObra = false },
-                            onCriar = { nome, fo, cli, mor, data, predio, coord ->
+                            onCriar = { dados ->
                                 mostrarNovaObra = false
                                 scope.launch {
-                                    val criada = repository.criarObra(nome, fo, cli, mor, data, predio, coord)
+                                    val criada = repository.criarObra(dados)
                                     obraAbertaId = criada.id
                                 }
                             },

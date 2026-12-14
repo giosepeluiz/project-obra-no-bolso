@@ -79,6 +79,8 @@ import de.arqueirover.obranobolso.dados.ObraEntity
 import de.arqueirover.obranobolso.nucleo.Compartilhar
 import de.arqueirover.obranobolso.nucleo.Midia
 import de.arqueirover.obranobolso.nucleo.ObraRepository
+import de.arqueirover.obranobolso.nucleo.RegrasObraNova
+import androidx.compose.ui.res.stringArrayResource
 import de.arqueirover.obranobolso.nucleo.RegrasLocal
 import de.arqueirover.obranobolso.ui.comum.AcaoCentral
 import de.arqueirover.obranobolso.ui.comum.BarraInferior
@@ -257,6 +259,7 @@ fun DetalheObraScreen(
         ) {
             when (secao) {
                 "fotos" -> {
+                    ListaDocumentos(obra.id)
                     val daObra = fotos.filter { it.contexto != "acesso_obra" && it.contexto != "nota" }
                     if (daObra.isEmpty()) {
                         Vazio(Icons.Rounded.PhotoLibrary, stringResource(R.string.fotos_vazio))
@@ -303,6 +306,7 @@ fun DetalheObraScreen(
                 "notas" -> NotasAba(notas, fotos.filter { it.contexto == "nota" }, nomes, galeria)
 
                 "equipamentos" -> {
+                    ListaDocumentos(obra.id)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         IconButton(onClick = { abrirCategorias = true }) {
                             Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.equipamentos_gerenciar_categorias))
@@ -315,6 +319,10 @@ fun DetalheObraScreen(
                                 Text(eq.rotulo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                 Text("${eq.marca} ${eq.modelo}".trim(), fontWeight = FontWeight.SemiBold)
                                 if (eq.medidaCorteCm.isNotBlank()) Text("${eq.medidaCorteCm} cm")
+                                if (eq.instalacao.isNotEmpty()) {
+                                    val nomes = stringArrayResource(R.array.instalacao_opcoes)
+                                    Text(nomes.getOrNull(RegrasObraNova.INSTALACOES.indexOf(eq.instalacao)) ?: eq.instalacao)
+                                }
                                 Text(dataLegivel(eq.criadoEm), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -412,8 +420,9 @@ fun DetalheObraScreen(
         DialogoEquipamento(
             categorias = categorias.map { it.id to it.rotulo },
             onFoto = { repository.registrarFotoJpeg(obra.id, "equipamento", it, usarJxl) },
-            onAdicionar = { cat, rotulo, marca, modelo, medida ->
-                scope.launch { repository.salvarEquipamento(obra.id, cat, rotulo, marca, modelo, medida, false, "") }
+            onDocumento = { repository.guardarDocumento(obra.id, it) },
+            onAdicionar = { cat, rotulo, marca, modelo, medida, instalacao ->
+                scope.launch { repository.salvarEquipamento(obra.id, cat, rotulo, marca, modelo, medida, false, "", instalacao) }
             },
             onFechar = { novoEquipamento = false },
         )
@@ -578,7 +587,8 @@ private fun DialogoVideo(obraId: String, repository: ObraRepository, onFechar: (
 private fun DialogoEquipamento(
     categorias: List<Pair<String, String>>,
     onFoto: suspend (File) -> Unit,
-    onAdicionar: (categoriaId: String, rotulo: String, marca: String, modelo: String, medida: String) -> Unit,
+    onDocumento: suspend (android.net.Uri) -> Unit,
+    onAdicionar: (categoriaId: String, rotulo: String, marca: String, modelo: String, medida: String, instalacao: String) -> Unit,
     onFechar: () -> Unit,
 ) {
     var escolhida by rememberSaveable { mutableStateOf<String?>(null) }
@@ -586,6 +596,7 @@ private fun DialogoEquipamento(
     var modelo by rememberSaveable { mutableStateOf("") }
     var nome by rememberSaveable { mutableStateOf("") }
     var medida by rememberSaveable { mutableStateOf("") }
+    var instalacao by rememberSaveable { mutableStateOf("") }
     val categoria = categorias.firstOrNull { it.first == escolhida } ?: categorias.firstOrNull()
 
     AlertDialog(
@@ -593,26 +604,35 @@ private fun DialogoEquipamento(
         title = { Text(stringResource(R.string.equipamentos_novo)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    categorias.forEach { (id, rotulo) ->
-                        FilterChip(selected = id == categoria?.first, onClick = { escolhida = id }, label = { Text(rotulo) })
-                    }
-                }
+                CampoEscolha(
+                    stringResource(R.string.equip_tipo),
+                    categoria?.first.orEmpty(),
+                    categorias,
+                    { escolhida = it },
+                    Modifier.fillMaxWidth(),
+                    comVazio = false,
+                )
+                // O que a pessoa escreve em marca e modelo aparece aqui; sem isso, o texto lido.
                 CampoEquipamento(
-                    nome = nome,
-                    onNome = { nome = it },
-                    onEscolhido = {
-                        marca = it.marca
-                        modelo = it.modelo
+                    nome = "$marca $modelo".trim().ifEmpty { nome },
+                    onNomeLido = { nome = it },
+                    onReconhecido = {
+                        if (marca.isBlank()) marca = it.marca
+                        if (modelo.isBlank()) modelo = it.modelo
                     },
                     onFoto = onFoto,
+                    onDocumento = onDocumento,
                 )
                 OutlinedTextField(value = marca, onValueChange = { marca = it }, label = { Text(stringResource(R.string.equipamentos_marca)) }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = modelo, onValueChange = { modelo = it }, label = { Text(stringResource(R.string.equipamentos_modelo)) }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = medida, onValueChange = { medida = it }, label = { Text(stringResource(R.string.equipamentos_medida_corte_cm)) }, modifier = Modifier.fillMaxWidth())
+                CampoEscolha(
+                    stringResource(R.string.campo_instalacao),
+                    instalacao,
+                    RegrasObraNova.INSTALACOES.zip(stringArrayResource(R.array.instalacao_opcoes).toList()),
+                    { instalacao = it },
+                    Modifier.fillMaxWidth(),
+                )
             }
         },
         confirmButton = {
@@ -621,7 +641,7 @@ private fun DialogoEquipamento(
                 onClick = {
                     val (id, rotulo) = categoria ?: return@Button
                     // Texto livre fora da lista não se perde: vira o modelo.
-                    onAdicionar(id, rotulo, marca, modelo.ifBlank { nome.removePrefix(marca).trim() }, medida)
+                    onAdicionar(id, rotulo, marca, modelo.ifBlank { nome.removePrefix(marca).trim() }, medida, instalacao)
                     onFechar()
                 },
             ) { Text(stringResource(R.string.comum_adicionar)) }

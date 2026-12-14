@@ -2,6 +2,7 @@ package de.arqueirover.obranobolso.nucleo
 
 import android.content.Context
 import android.net.Uri
+import de.arqueirover.obranobolso.dados.DocumentoEntity
 import de.arqueirover.obranobolso.dados.ApartamentoEntity
 import de.arqueirover.obranobolso.dados.ItemChecklistEntity
 import de.arqueirover.obranobolso.dados.ItensObra
@@ -36,37 +37,32 @@ class ObraRepository(
         if (db.itemChecklistDao().contarTodos() == 0) db.itemChecklistDao().salvarTodos(itensDeFabrica())
     }
 
-    suspend fun criarObra(
-        nome: String,
-        fo: String,
-        cliente: String,
-        morada: String,
-        dataVisita: String,
-        ehPredio: Boolean,
-        coordenadaEntrada: String,
-    ): ObraEntity {
+    suspend fun criarObra(dados: DadosNovaObra): ObraEntity {
+        require(dados.nome.isNotBlank()) { "Informe o FO, o cliente ou o dono da obra." }
+        require(dados.espessura.isEmpty() || dados.espessura in RegrasObraNova.ESPESSURAS)
         val agora = RegrasLocal.agoraIsoUtc()
         val id = bridge.novoId()
-        val resCoord = if (coordenadaEntrada.isNotBlank()) {
-            bridge.interpretarCoordenadas(coordenadaEntrada)
-        } else {
-            null
-        }
+        val resCoord = if (dados.coordenada.isNotBlank()) bridge.interpretarCoordenadas(dados.coordenada) else null
+        fun limpo(s: String) = s.trim().take(200)
 
         val obra = ObraEntity(
             id = id,
-            nome = nome.trim().take(200),
-            fo = fo.trim(),
-            cliente = cliente.trim(),
-            telefone = "",
+            nome = dados.nome.take(200),
+            fo = RegrasObraNova.limparFo(dados.fo),
+            cliente = limpo(dados.cliente),
+            telefone = limpo(dados.telefone),
             contato = "",
-            material = "",
-            espessura = "",
-            morada = morada.trim(),
-            dataVisita = dataVisita.trim(),
-            tecnico = "",
-            pormenores = "",
-            tipo = if (ehPredio) "predio" else "obra",
+            material = limpo(dados.material),
+            espessura = dados.espessura,
+            morada = limpo(dados.morada),
+            dataVisita = dados.dataVisita,
+            tecnico = limpo(dados.tecnico),
+            pormenores = dados.observacoes.trim().take(2000),
+            tipo = if (dados.ehPredio) "predio" else "obra",
+            orc = limpo(dados.orc),
+            donoDaObra = limpo(dados.donoDaObra),
+            telefoneDono = limpo(dados.telefoneDono),
+            frentes = RegrasObraNova.ajustarFrentes(dados.frentes),
             estado = "em_obra",
             localizacaoLink = resCoord?.linkCanonico ?: resCoord?.linkCurtoPendente,
             localizacaoLat = resCoord?.lat,
@@ -329,6 +325,29 @@ class ObraRepository(
         )
     }
 
+    /** Copia o PDF digitalizado para a obra e só depois o regista. */
+    suspend fun guardarDocumento(obraId: String, origem: Uri) = withContext(Dispatchers.IO) {
+        val id = bridge.novoId()
+        val dir = File(File(dirMidia, obraId), "documentos").apply { mkdirs() }
+        val destino = File(dir, "doc_$id.pdf")
+        val resumo = java.security.MessageDigest.getInstance("SHA-256")
+        checkNotNull(context.contentResolver.openInputStream(origem)) { "PDF ilegível." }.use { entrada ->
+            java.io.FileOutputStream(destino).use { saida ->
+                val bloco = ByteArray(64 * 1024)
+                while (true) {
+                    val n = entrada.read(bloco)
+                    if (n < 0) break
+                    saida.write(bloco, 0, n)
+                    resumo.update(bloco, 0, n)
+                }
+                saida.fd.sync()
+            }
+        }
+        check(destino.length() > 0) { "PDF vazio." }
+        val sha = resumo.digest().joinToString("") { "%02x".format(it) }
+        db.documentoDao().salvar(DocumentoEntity(id, obraId, destino.absolutePath, sha, destino.length(), RegrasLocal.agoraIsoUtc()))
+    }
+
     suspend fun salvarEquipamento(
         obraId: String,
         categoriaId: String,
@@ -338,6 +357,7 @@ class ObraRepository(
         medidaCorte: String,
         fornecido: Boolean,
         observacao: String,
+        instalacao: String = "",
     ) {
         val agora = RegrasLocal.agoraIsoUtc()
         val eq = EquipamentoEntity(
@@ -356,6 +376,7 @@ class ObraRepository(
             atualizadoEm = agora,
             versao = 1L,
             excluidoEm = null,
+            instalacao = instalacao.takeIf { it in RegrasObraNova.INSTALACOES }.orEmpty(),
         )
         db.obraDao().salvarEquipamento(eq)
     }

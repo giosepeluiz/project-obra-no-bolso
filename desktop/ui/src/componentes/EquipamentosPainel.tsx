@@ -4,6 +4,7 @@ import { Check, Copy, Settings, Trash2, Wrench } from "lucide-react";
 import type { CategoriaEquipamento, IdiomaApp, Obra } from "../tipos";
 import type { EquipamentoPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
+import { INSTALACOES, chaveInstalacao } from "./camposObra";
 import { CampoEquipamento, type ApiCatalogo } from "./CampoEquipamento";
 import { BotaoIcone, DuplaConfirmacao, Modal, Vazio, botaoPrimario, campo, cartao, type Pedido } from "./ui";
 
@@ -21,7 +22,7 @@ interface Props {
   onAbrirGerenciarCategorias: () => void;
 }
 
-const VAZIO = { nome: "", marca: "", modelo: "", medida: "", obs: "", foto: "", fornecido: false };
+const VAZIO = { nome: "", marca: "", modelo: "", medida: "", obs: "", foto: "", instalacao: "", fornecido: false };
 
 export function EquipamentosPainel(props: Props) {
   const { obra, idioma, nova, onNova } = props;
@@ -56,7 +57,7 @@ export function EquipamentosPainel(props: Props) {
         // Texto livre fora do catálogo não se perde: vira o modelo.
         modelo: f.modelo.trim() || (f.nome.startsWith(f.marca) ? f.nome.slice(f.marca.length) : f.nome).trim(),
         referencia: "",
-        instalacao: "",
+        instalacao: f.instalacao,
         origemFornecido: f.fornecido,
         medidaCorte: f.medida,
         observacao: f.obs,
@@ -93,6 +94,7 @@ export function EquipamentosPainel(props: Props) {
                 <p className="text-xs font-semibold text-[var(--color-muted-foreground)]">{e.rotulo}</p>
                 <p className="font-bold break-words">{`${e.marca} ${e.modelo}`.trim() || "—"}</p>
                 {e.medidaCorte && <p>{e.medidaCorte} cm</p>}
+                {e.instalacao && <p>{INSTALACOES.includes(e.instalacao) ? t(chaveInstalacao(e.instalacao)) : e.instalacao}</p>}
                 {e.observacao && <p className="text-[var(--color-muted-foreground)]">{e.observacao}</p>}
                 <p className="mt-1 text-[11px] text-[var(--color-muted-foreground)]">{formatarDataHora(e.criadoEm, idioma)}</p>
               </div>
@@ -129,6 +131,12 @@ export function EquipamentosPainel(props: Props) {
             <input aria-label={t("equipamentos.modelo")} placeholder={t("equipamentos.modelo")} value={f.modelo} onChange={(e) => mudar({ modelo: e.target.value })} className={campo} />
           </div>
           <input aria-label={t("equipamentos.medida_corte_cm")} placeholder={t("equipamentos.medida_corte_cm")} inputMode="decimal" value={f.medida} onChange={(e) => mudar({ medida: e.target.value })} className={campo} />
+          <select aria-label={t("campo.instalacao")} value={f.instalacao} onChange={(e) => mudar({ instalacao: e.target.value })} className={campo}>
+            <option value="">{t("campo.instalacao")}: —</option>
+            {INSTALACOES.map((i) => (
+              <option key={i} value={i}>{t(chaveInstalacao(i))}</option>
+            ))}
+          </select>
           <input aria-label={t("equipamentos.observacao")} placeholder={t("equipamentos.observacao")} value={f.obs} onChange={(e) => mudar({ obs: e.target.value })} className={campo} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={f.fornecido} onChange={(e) => mudar({ fornecido: e.target.checked })} />

@@ -125,7 +125,7 @@
     <string name="equipamentos_instalacao" formatted="false">Installation</string>
     <string name="equipamentos_mais_usadas" formatted="false">Most used</string>
     <string name="equipamentos_marca" formatted="false">Brand</string>
-    <string name="equipamentos_medida_corte_cm" formatted="false">Cutout size (cm, use dot .)</string>
+    <string name="equipamentos_medida_corte_cm" formatted="false">Cut-out size (cm)</string>
     <string name="equipamentos_modelo" formatted="false">Model</string>
     <string name="equipamentos_nova_categoria" formatted="false">New category</string>
     <string name="equipamentos_observacao" formatted="false">Note</string>
@@ -330,4 +330,52 @@
     <string name="predio_vazio" formatted="false">No apartments yet.</string>
     <string name="whatsapp_enviar">Send to WhatsApp</string>
     <string name="whatsapp_erro">Could not prepare the file to send.</string>
+    <string name="campo_tipologia">Job type</string>
+    <string name="campo_predio">Building</string>
+    <string name="campo_telefone_dono">Owner phone</string>
+    <string name="campo_nome_automatico">Fill in FO, client or owner</string>
+    <string name="frentes_menos">Decrease fronts</string>
+    <string name="frentes_mais">Increase fronts</string>
+    <string name="tecnicos_gerenciar">Manage technicians</string>
+    <string name="tecnicos_nome">Technician name</string>
+    <string name="tecnicos_vazio">No technicians yet.</string>
+    <string name="tecnicos_confirmar_editar">Rename this technician? Existing jobs are not changed.</string>
+    <string name="tecnicos_confirmar_excluir">Remove this technician from the list? Existing jobs are not changed.</string>
+    <string-array name="instalacao_opcoes">
+        <item>Undermount</item>
+        <item>Top mount</item>
+        <item>Flush</item>
+        <item>Countertop</item>
+        <item>Stone bowl</item>
+    </string-array>
+    <string name="secao_identificacao">Identification</string>
+    <string name="secao_pessoas">Client and owner</string>
+    <string name="secao_pedra">Stone</string>
+    <string name="secao_visita">Visit and location</string>
+    <string name="retificacao_descartar">Discard what you filled in?</string>
+    <string name="comum_descartar">Discard</string>
+    <string name="logo_empresa">Company logo</string>
+    <string name="logo_apoio">Shown instead of the app logo. PNG or JPG up to 5 MB.</string>
+    <string name="logo_enviar">Upload logo</string>
+    <string name="logo_trocar">Change logo</string>
+    <string name="logo_remover">Use the app logo again</string>
+    <string name="logo_recusado">Image not accepted. Use PNG or JPG up to 5 MB.</string>
+    <string name="logo_confirmar_trocar">Replace the company logo?</string>
+    <string name="logo_confirmar_remover">Remove the company logo and use the app logo?</string>
+    <string name="dados_titulo">Use mobile data?</string>
+    <string name="dados_pergunta">You are on mobile data and there are uploads to Drive waiting. Do you really want to use mobile data?</string>
+    <string name="dados_sim">Yes, use it</string>
+    <string name="dados_nao_mostrar">Don\'t show again</string>
+    <string name="dados_esperar_wifi">Wait for Wi-Fi</string>
+    <string name="equip_tipo">Type</string>
+    <string name="equip_nome">Appliance</string>
+    <string name="equip_ler_nome">Read the name with the camera</string>
+    <string name="equip_tirar_foto">Take photos</string>
+    <string name="equip_digitalizar">Scan to PDF</string>
+    <string name="equip_fotos">Photos saved</string>
+    <string name="equip_escolher_texto">Which text to keep?</string>
+    <string name="equip_sem_texto">No text was recognised.</string>
+    <string name="equip_sem_digitalizador">Scanner unavailable. It needs Google Play services and, the first time, an internet connection.</string>
+    <string name="equip_enviar">Send PDF</string>
+    <string name="galeria_selecionar">Select</string>
 </resources>
