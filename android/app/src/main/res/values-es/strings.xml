@@ -170,7 +170,7 @@
     <string name="lixeira_col_tipo" formatted="false">Tipo</string>
     <string name="lixeira_confirmar_limpar" formatted="false">Escribe LIMPAR para confirmar el borrado definitivo.</string>
     <string name="lixeira_limpar" formatted="false">Vaciar papelera</string>
-    <string name="lixeira_restaurar_selecionados" formatted="false">Restaurar seleccionados</string>
+    <string name="lixeira_restaurar_selecionados">Restaurar seleccionados</string>
     <string name="lixeira_titulo" formatted="false">Papelera</string>
     <string name="lixeira_vazia" formatted="false">La Papelera está vacía.</string>
     <string name="localizacao_abrir_mapa" formatted="false">Abrir en el navegador</string>
@@ -290,7 +290,7 @@
     <string name="catalogo_usar">Usar</string>
     <string name="catalogo_invalida">El archivo no tiene una lista válida (marca;modelo).</string>
     <string name="arquivo_titulo" formatted="false">Archivo</string>
-    <string name="arquivo_vazio" formatted="false">El Archivo aún no tiene función.</string>
+    <string name="arquivo_vazio">No hay obras archivadas.</string>
     <string name="config_titulo_curto" formatted="false">Ajustes</string>
     <string name="config_dados_moveis" formatted="false">Enviar con datos móviles</string>
     <string name="comum_mais" formatted="false">Más opciones</string>
@@ -378,4 +378,39 @@
     <string name="equip_sem_digitalizador">Escáner no disponible. Necesita los servicios de Google Play y, la primera vez, internet.</string>
     <string name="equip_enviar">Enviar PDF</string>
     <string name="galeria_selecionar">Seleccionar</string>
+    <string name="itens_f_dificuldade_escadas">Dificultad con las escaleras</string>
+    <string name="desenho_ferramenta">Tipo de bolígrafo</string>
+    <string name="desenho_cor">Color</string>
+    <string name="desenho_espessura">Grosor de línea</string>
+    <string name="desenho_confirmar_limpar">¿Borrar todo el dibujo?</string>
+    <string name="desenho_f_lapis">Lápiz</string>
+    <string name="desenho_f_caneta">Bolígrafo</string>
+    <string name="desenho_f_giz">Tiza</string>
+    <string name="desenho_f_pincel">Pincel</string>
+    <string name="desenho_f_canetao">Rotulador</string>
+    <string name="desenho_f_borracha">Goma</string>
+    <string name="desenho_f_texto">Texto</string>
+    <string name="desenho_cor_preto">Negro</string>
+    <string name="desenho_cor_marinho">Azul marino</string>
+    <string name="desenho_cor_azul">Azul</string>
+    <string name="desenho_cor_verde">Verde</string>
+    <string name="desenho_cor_vermelho">Rojo</string>
+    <string name="desenho_cor_laranja">Naranja</string>
+    <string name="desenho_cor_amarelo">Amarillo</string>
+    <string name="desenho_cor_roxo">Morado</string>
+    <string name="desenho_cor_castanho">Marrón</string>
+    <string name="desenho_cor_cinza">Gris</string>
+    <string name="arquivo_explicacao">Las obras llegan aquí 2 días después de crearse y van a la Papelera a los 15 días.</string>
+    <string name="arquivo_desarquivar">Desarchivar</string>
+    <string name="arquivo_vai_para_lixeira">Va a la Papelera en %1$d día(s)</string>
+    <string name="arquivo_confirmar">¿Desarchivar %1$s? La cuenta de días vuelve a empezar.</string>
+    <string name="lixeira_apagar">Eliminar para siempre</string>
+    <string name="lixeira_apagar_selecionados">Eliminar seleccionados</string>
+    <string name="lixeira_selecionar_todos">Seleccionar todos</string>
+    <string name="lixeira_confirmar_restaurar">¿Restaurar %1$d elemento(s)?</string>
+    <string name="lixeira_confirmar_apagar">¿Eliminar %1$d elemento(s) para siempre, con datos, fotos y notas? Liberará %2$s. No se puede deshacer.</string>
+    <string name="lixeira_espaco">Liberará %1$s.</string>
+    <string name="espaco_titulo">Espacio en disco</string>
+    <string name="espaco_neste_aparelho">Obra no Bolso ocupa %1$s en este dispositivo.</string>
+    <string name="espaco_livre">%1$s libres de %2$s</string>
 </resources>

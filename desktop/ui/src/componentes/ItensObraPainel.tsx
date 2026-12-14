@@ -116,8 +116,9 @@ export function ItensObraPainel({ obra, idioma, itens, onResponder, onGerenciar,
     <div className="space-y-4">
       {grupos.map((grupo) => (
         <section key={grupo} className={`${cartao} space-y-2`}>
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold">{t(`itens.${grupo}`)}</h3>
+          {/* Faixa do título: separa o grupo das linhas clicáveis. */}
+          <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--color-primary)] pb-2">
+            <h3 className="text-base font-bold tracking-wide text-[var(--color-primary)] uppercase">{t(`itens.${grupo}`)}</h3>
             <BotaoIcone rotulo={`${t("itens.gerenciar")}: ${t(`itens.${grupo}`)}`} icone={Settings} onClick={onGerenciar} />
           </div>
           {visiveis.filter((i) => i.grupo === grupo).map(desenhar)}

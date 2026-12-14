@@ -24,8 +24,12 @@ fun itensDeFabrica(): List<ItemChecklistEntity> = listOf(
     Triple("carro", "logistica", "simNao"),
     Triple("grua", "logistica", "simNao"),
     Triple("elevador", "logistica", "simNao"),
+    Triple("dificuldade-escadas", "logistica", "nivel"),
+    // Aposentado: a pergunta era ao contrário, por isso as respostas antigas ficam nele.
     Triple("escadas", "logistica", "simNao"),
-).mapIndexed { i, (id, grupo, tipo) -> ItemChecklistEntity(id, "", grupo, tipo, true, i, null) }
+).mapIndexed { i, (id, grupo, tipo) -> ItemChecklistEntity(id, "", grupo, tipo, true, i, APOSENTADO_EM.takeIf { id == "escadas" }) }
+
+const val APOSENTADO_EM = "2026-12-14T00:00:00Z"
 
 /** Respostas do checklist, no mesmo formato JSON do PC. */
 class ItensObra(json: String) {

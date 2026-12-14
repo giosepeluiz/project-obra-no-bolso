@@ -484,6 +484,9 @@ pub struct Obra {
     pub planilha: Option<OrigemPlanilhaObra>,
     #[serde(default)]
     pub excluido_em: Option<String>,
+    /// Início do ciclo Obras → Arquivo → Lixeira (criação ou última restauração).
+    #[serde(default)]
+    pub ciclo_em: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

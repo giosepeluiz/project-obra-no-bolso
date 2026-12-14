@@ -51,6 +51,7 @@ private val NOMES_FABRICA = mapOf(
     "carro" to R.string.itens_f_carro,
     "grua" to R.string.itens_f_grua,
     "elevador" to R.string.itens_f_elevador,
+    "dificuldade-escadas" to R.string.itens_f_dificuldade_escadas,
     "escadas" to R.string.itens_f_escadas,
 )
 

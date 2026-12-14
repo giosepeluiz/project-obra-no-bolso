@@ -267,6 +267,7 @@ function criarMockApi(): ApiDesktop {
     enviarArquivosObra: async () => ({ obra: obras[0], avisos: [], arquivosAdicionados: 0 }),
     lerFotoDataUrl: async () => "",
     lerMiniaturaAnexo: async () => "",
+    exportarPdf: async () => {},
     exportarFotosSelecionadas: async () => 0,
     exportarPastaObraPc: async () => ({ pastaFinal: "C:\\Obra", fotosExportadas: 0, arquivosTotais: 1 }),
     interpretarCoordenadas: async (_id, entrada) => {
@@ -293,6 +294,10 @@ function criarMockApi(): ApiDesktop {
     moverFotoLixeira: async () => [obras[0], lixeira],
     moverObraLixeira: async () => lixeira,
     restaurarItensLixeira: async () => lixeira,
+    desarquivarObra: async () => {},
+    tamanhoLixeira: async () => 2048,
+    apagarLixeira: async () => 1,
+    usoDisco: async () => ({ midia: 0, total: 1024, discoLivre: 1024, discoTotal: 4096 }),
     limparLixeiraDefinitivo: async (texto) => {
       if (texto.trim() !== "LIMPAR") {
         throw new Error("Confirmação recusada");
@@ -574,7 +579,7 @@ describe("Obra no Bolso Desktop UI", () => {
     expect(excluir).toHaveBeenCalledTimes(1);
   });
 
-  it("mostra Arquivo reservado, pede duas confirmações para a obra e usa interruptores", async () => {
+  it("mostra o Arquivo vazio, pede duas confirmações para a obra e usa interruptores", async () => {
     const user = userEvent.setup();
     const api = criarMockApi();
     const lixo = vi.spyOn(api, "moverObraLixeira");
@@ -591,6 +596,6 @@ describe("Obra no Bolso Desktop UI", () => {
     expect(conferir).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ regua: "sim" }));
 
     await user.click(screen.getByRole("button", { name: "Arquivo" }));
-    expect(screen.getByText("Espaço reservado para uma próxima função.")).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma obra arquivada.")).toBeInTheDocument();
   });
 });

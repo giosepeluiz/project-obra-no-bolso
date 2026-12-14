@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Eraser, Grid3x3, Pen, Save } from "lucide-react";
+import { Brush, Eraser, Grid3x3, Highlighter, Pen, PenLine, PencilRuler, Pencil, Save, SprayCan, Trash2, Type, type LucideIcon } from "lucide-react";
 import type { Foto, IdiomaApp } from "../tipos";
 import type { NotaDesenhoPayload } from "../api/tauri";
 import { traduzir } from "../i18n";
+import { CORES, ESPESSURAS, FERRAMENTAS, LETRA, pintarItem, tamanhoTexto, type Ferramenta, type Item, type Ponto } from "./desenho";
+import { Escolha } from "./Escolha";
+import { DuplaConfirmacao, type Pedido } from "./ui";
+
+const ICONES: Record<Ferramenta, LucideIcon> = { lapis: Pencil, caneta: PenLine, giz: SprayCan, pincel: Brush, canetao: Highlighter, borracha: Eraser, texto: Type };
 
 interface Props {
   obraId: string;
@@ -10,17 +15,6 @@ interface Props {
   fotos: Foto[];
   carregarFotoUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
   onSalvarDesenho: (payload: NotaDesenhoPayload) => Promise<void>;
-}
-
-interface Ponto {
-  x: number;
-  y: number;
-}
-
-interface Traco {
-  cor: string;
-  largura: number;
-  pontos: Ponto[];
 }
 
 export function DesenhoCanvas({
@@ -36,9 +30,13 @@ export function DesenhoCanvas({
   const [cor, setCor] = useState("#15191E");
   const [fundoFotoId, setFundoFotoId] = useState<string>("");
   const [fundoDataUrl, setFundoDataUrl] = useState<string | null>(null);
-  const [tracos, setTracos] = useState<Traco[]>([]);
+  const [tracos, setTracos] = useState<Item[]>([]);
   const [desenhando, setDesenhando] = useState(false);
-  const [confirmarLimpar, setConfirmarLimpar] = useState(false);
+  const [ferramenta, setFerramenta] = useState<Ferramenta>("caneta");
+  const [largura, setLargura] = useState(4);
+  // Texto a ser escrito: posição no desenho e, em %, na tela.
+  const [escrita, setEscrita] = useState<{ ponto: Ponto; x: number; y: number; texto: string } | null>(null);
+  const [pedido, setPedido] = useState<Pedido | null>(null);
   const [notaAtualId, setNotaAtualId] = useState<string | null>(null);
 
   const t = (k: string) => traduzir(idioma, k);
@@ -91,19 +89,14 @@ export function DesenhoCanvas({
         }
       }
 
-      for (const tr of tracos) {
-        if (tr.pontos.length < 2) continue;
-        ctx.strokeStyle = tr.cor;
-        ctx.lineWidth = tr.largura;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(tr.pontos[0].x, tr.pontos[0].y);
-        for (let i = 1; i < tr.pontos.length; i++) {
-          ctx.lineTo(tr.pontos[i].x, tr.pontos[i].y);
-        }
-        ctx.stroke();
-      }
+      // Os traços vão numa camada à parte, para a borracha não apagar o fundo.
+      const camada = document.createElement("canvas");
+      camada.width = canvas.width;
+      camada.height = canvas.height;
+      const pincel = camada.getContext("2d");
+      if (!pincel) return;
+      for (const item of tracos) pintarItem(pincel, item);
+      ctx.drawImage(camada, 0, 0);
     };
 
     if (fundoDataUrl) {
@@ -126,9 +119,23 @@ export function DesenhoCanvas({
   }
 
   function aoBaixarPonteiro(e: React.PointerEvent<HTMLCanvasElement>) {
+    // O ponto é lido já: dentro da atualização de estado o evento já não tem o canvas.
+    const inicio = posCanvas(e);
+    if (ferramenta === "texto") {
+      e.preventDefault();
+      gravarTexto();
+      setEscrita({ ponto: inicio, x: (inicio.x / e.currentTarget.width) * 100, y: (inicio.y / e.currentTarget.height) * 100, texto: "" });
+      return;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     setDesenhando(true);
-    setTracos((prev) => [...prev, { cor, largura: 3, pontos: [posCanvas(e)] }]);
+    setTracos((prev) => [...prev, { tipo: ferramenta, cor, largura, pontos: [inicio] }]);
+  }
+
+  function gravarTexto() {
+    const texto = escrita?.texto.trim();
+    if (escrita && texto) setTracos((prev) => [...prev, { tipo: "texto", cor, largura, pontos: [escrita.ponto], texto }]);
+    setEscrita(null);
   }
 
   function aoMoverPonteiro(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -138,6 +145,7 @@ export function DesenhoCanvas({
       if (prev.length === 0) return prev;
       const copia = [...prev];
       const ultimo = copia[copia.length - 1];
+      if (ultimo.tipo === "texto") return prev;
       copia[copia.length - 1] = { ...ultimo, pontos: [...ultimo.pontos, p] };
       return copia;
     });
@@ -167,7 +175,7 @@ export function DesenhoCanvas({
     });
     if (limparAntes) {
       setTracos([]);
-      setConfirmarLimpar(false);
+      setEscrita(null);
     }
     if (!notaAtualId) {
       setNotaAtualId(null);
@@ -190,20 +198,54 @@ export function DesenhoCanvas({
           />
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {["#15191E", "#1F3A5F", "#B42318"].map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={`Cor ${c}`}
-              onClick={() => setCor(c)}
-              className={`h-7 w-7 rounded-full border-2 ${
-                cor === c ? "border-[var(--color-accent-warm)]" : "border-transparent"
-              }`}
-              style={{ backgroundColor: c }}
-            />
-          ))}
-        </div>
+        <Escolha
+          rotulo={t("desenho.ferramenta")}
+          valor={ferramenta}
+          onEscolher={(v) => {
+            gravarTexto();
+            setFerramenta(v);
+          }}
+          opcoes={FERRAMENTAS.map((v) => {
+            const Icone = ICONES[v];
+            return { valor: v, nome: t(`desenho.f_${v}`), amostra: <Icone className="h-4 w-4" aria-hidden="true" /> };
+          })}
+          botao={(() => {
+            const Icone = ICONES[ferramenta];
+            return (
+              <>
+                <Icone className="h-4 w-4" aria-hidden="true" />
+                {t(`desenho.f_${ferramenta}`)}
+              </>
+            );
+          })()}
+        />
+        <Escolha
+          rotulo={t("desenho.cor")}
+          valor={cor}
+          onEscolher={setCor}
+          opcoes={CORES.map(([nome, valor]) => ({
+            valor,
+            nome: t(`desenho.cor_${nome}`),
+            amostra: <span className="h-4 w-4 rounded-full border border-[var(--color-border)]" style={{ backgroundColor: valor }} />,
+          }))}
+          botao={<span className="h-4 w-4 rounded-full border border-[var(--color-border)]" style={{ backgroundColor: cor }} />}
+        />
+        <Escolha
+          rotulo={t("desenho.espessura")}
+          valor={largura}
+          onEscolher={setLargura}
+          opcoes={ESPESSURAS.map((v) => ({
+            valor: v,
+            nome: `${v} px`,
+            amostra: <span className="w-12 rounded-full bg-[var(--color-foreground,currentColor)]" style={{ height: v }} />,
+          }))}
+          botao={
+            <>
+              <PencilRuler className="h-4 w-4" aria-hidden="true" />
+              <span className="w-8 rounded-full" style={{ height: largura, backgroundColor: cor }} />
+            </>
+          }
+        />
 
         <button
           type="button"
@@ -235,36 +277,14 @@ export function DesenhoCanvas({
             ))}
         </select>
 
-        {confirmarLimpar ? (
-          <div className="flex items-center gap-1.5 rounded bg-[var(--status-warn-bg)] px-2.5 py-1 text-xs">
-            <span className="font-semibold text-[var(--status-warn-fg)]">
-              {t("notas.confirmar_limpar_desenho")}
-            </span>
-            <button
-              type="button"
-              onClick={() => void salvar(true)}
-              className="rounded bg-[var(--status-err-fg)] px-2 py-1 font-semibold text-white"
-            >
-              {t("comum.confirmar")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmarLimpar(false)}
-              className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1"
-            >
-              {t("comum.cancelar")}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmarLimpar(true)}
-            className="inline-flex items-center gap-1 rounded border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--status-err-fg)]"
-          >
-            <Eraser className="h-3.5 w-3.5" />
-            <span>{t("notas.limpar_desenho")}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setPedido({ pergunta: t("notas.confirmar_limpar_desenho"), agir: () => salvar(true) })}
+          className="inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--status-err-fg)]"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>{t("notas.limpar_desenho")}</span>
+        </button>
 
         <button
           type="button"
@@ -281,17 +301,39 @@ export function DesenhoCanvas({
           <Pen className="h-3 w-3" />
           <span>{t("aba.desenho")}</span>
         </div>
-        <canvas
-          ref={canvasRef}
-          width={860}
-          height={440}
-          onPointerDown={aoBaixarPonteiro}
-          onPointerMove={aoMoverPonteiro}
-          onPointerUp={() => setDesenhando(false)}
-          onPointerCancel={() => setDesenhando(false)}
-          className="w-full cursor-crosshair touch-none rounded border border-[var(--color-border)]"
-        />
+        <div className="relative">
+          <canvas
+            ref={canvasRef}
+            width={860}
+            height={440}
+            onPointerDown={aoBaixarPonteiro}
+            onPointerMove={aoMoverPonteiro}
+            onPointerUp={() => setDesenhando(false)}
+            onPointerCancel={() => setDesenhando(false)}
+            className="block w-full cursor-crosshair touch-none rounded border border-[var(--color-border)]"
+          />
+          {escrita && (
+            <input
+              autoFocus
+              aria-label={t("desenho.f_texto")}
+              value={escrita.texto}
+              maxLength={120}
+              onChange={(e) => setEscrita({ ...escrita, texto: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") gravarTexto();
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setEscrita(null);
+                }
+              }}
+              onBlur={gravarTexto}
+              style={{ left: `${escrita.x}%`, top: `${escrita.y}%`, color: cor, fontFamily: LETRA, fontSize: tamanhoTexto(largura) }}
+              className="absolute w-64 max-w-[60%] -translate-y-1/2 rounded border border-dashed border-[#1F3A5F] bg-white/90 px-1 outline-none"
+            />
+          )}
+        </div>
       </div>
+      <DuplaConfirmacao pedido={pedido} t={t} onFechar={() => setPedido(null)} />
     </div>
   );
 }

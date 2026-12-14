@@ -21,9 +21,11 @@ import { resolverIdioma, traduzir } from "./i18n";
 import { ObraDetalhe } from "./componentes/ObraDetalhe";
 import { NovaObraModal } from "./componentes/NovaObraModal";
 import { LixeiraView } from "./componentes/LixeiraView";
+import { ArquivoView } from "./componentes/ArquivoView";
+import { arquivada } from "./ciclo";
 import { ConfiguracoesModal } from "./componentes/ConfiguracoesModal";
 import { GerenciarCategoriasModal } from "./componentes/GerenciarCategoriasModal";
-import { ITENS_FABRICA, nomeDoItem } from "./checklist";
+import { ITENS_FABRICA, atualizarItens, nomeDoItem } from "./checklist";
 
 type FiltroLista = "todas" | "preparada" | "em_obra" | "concluida" | "predio" | "hoje";
 
@@ -98,12 +100,17 @@ export function App({ api }: AppProps) {
     document.documentElement.setAttribute("data-theme", efetivo);
   }, [bootstrap, idioma]);
 
+  useEffect(() => {
+    const relogio = window.setInterval(() => void carregarTudo(), 3_600_000);
+    return () => window.clearInterval(relogio);
+  }, []);
+
   const obrasFiltradas = useMemo(() => {
     if (!bootstrap) return [];
     const q = busca.trim().toLowerCase();
     const hojeIso = new Date().toISOString().slice(0, 10);
 
-    return bootstrap.obras.filter((o) => {
+    return bootstrap.obras.filter((o) => !arquivada(o.cicloEm)).filter((o) => {
       if (filtro === "preparada" && o.estado !== "preparada") return false;
       if (filtro === "em_obra" && o.estado !== "em_obra") return false;
       if (filtro === "concluida" && o.estado !== "concluida") return false;
@@ -125,7 +132,7 @@ export function App({ api }: AppProps) {
 
   const obraAtual: Obra | null = useMemo(() => {
     if (!bootstrap || !obraSelecionadaId) return null;
-    return bootstrap.obras.find((o) => o.id === obraSelecionadaId) ?? null;
+    return bootstrap.obras.find((o) => o.id === obraSelecionadaId && !arquivada(o.cicloEm)) ?? null;
   }, [bootstrap, obraSelecionadaId]);
 
   const substituirObraLocal = useCallback((atualizada: Obra) => {
@@ -272,7 +279,7 @@ export function App({ api }: AppProps) {
           {(
             [
               ["obras", t("nav.obras"), ClipboardList, 0],
-              ["arquivo", t("nav.arquivo"), Archive, 0],
+              ["arquivo", t("nav.arquivo"), Archive, bootstrap.obras.filter((o) => arquivada(o.cicloEm)).length],
               ["lixeira", t("lixeira.titulo"), Trash2, lixeira.itens.length],
               ["config", t("config.titulo"), Settings, 0],
             ] as const
@@ -326,13 +333,27 @@ export function App({ api }: AppProps) {
               setLixeira(novaLix);
               await carregarTudo();
             }}
+            onTamanho={(ids) => api.tamanhoLixeira(ids)}
+            onApagar={async (ids) => {
+              await api.apagarLixeira(ids, "LIMPAR");
+              await carregarTudo();
+            }}
             onLimparDefinitivo={async (texto) => {
               await api.limparLixeiraDefinitivo(texto);
               await carregarTudo();
             }}
           />
         ) : visao === "arquivo" ? (
-          <Vazio icone={Archive} texto={t("arquivo.em_breve")} />
+          <ArquivoView
+            obras={bootstrap.obras.filter((o) => arquivada(o.cicloEm))}
+            idioma={idioma}
+            onDesarquivar={async (id) => {
+              await api.desarquivarObra(id);
+              await carregarTudo();
+              setObraSelecionadaId(id);
+              setVisao("obras");
+            }}
+          />
         ) : obraAtual ? (
           <ObraDetalhe
             obra={obraAtual}
@@ -353,6 +374,14 @@ export function App({ api }: AppProps) {
             }}
             onLerFotoUrl={(oId, fId, min) => api.lerFotoDataUrl(oId, fId, min)}
             onLerMiniaturaAnexo={(oId, aId) => api.lerMiniaturaAnexo(oId, aId)}
+            logoEmpresaUrl={logotipoEmpresaUrl}
+            onLerDesenho={(oId, png) => api.lerDesenhoDataUrl(oId, png)}
+            onExportarPdf={async (nome) => {
+              const destino = await api.salvarArquivoDialogo(`${nome.replace(/[\\/:*?"<>|]/g, "-")}.pdf`, ["pdf"]);
+              if (!destino) return;
+              await api.exportarPdf(destino);
+              setAvisoGlobal(`PDF -> ${destino}`);
+            }}
             onExportarFotos={async (fotoIds, emZip) => {
               if (emZip) {
                 const dest = await api.salvarArquivoDialogo(`${obraAtual.dados.nome.valor}.zip`, ["zip"]);
@@ -409,22 +438,30 @@ export function App({ api }: AppProps) {
             }}
             tecnicos={tecnicos}
             catalogo={{
-              sugerir: (consulta) => api.sugerirEquipamentos(consulta),
               lerFoto: async () => {
                 const [caminho] = await api.selecionarArquivosDialogo(false, [{ name: "JPG, PNG", extensions: ["jpg", "jpeg", "png"] }]);
                 return caminho ? api.lerFotoEquipamento(caminho) : null;
               },
-              importar: async () => {
-                const [caminho] = await api.selecionarArquivosDialogo(false, [{ name: "CSV, JSON", extensions: ["csv", "json", "txt"] }]);
-                return caminho ? api.importarCatalogo(caminho) : null;
+              escolherFotos: () => api.selecionarArquivosDialogo(true, [{ name: "JPG, PNG", extensions: ["jpg", "jpeg", "png"] }]),
+              anexarPdf: async () => {
+                const caminhos = await api.selecionarArquivosDialogo(true, [{ name: "PDF", extensions: ["pdf"] }]);
+                if (caminhos.length === 0) return 0;
+                const res = await api.enviarArquivosObra(obraAtual.id, "equipamento", caminhos, false);
+                substituirObraLocal(res.obra);
+                if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
+                return res.arquivosAdicionados;
               },
             }}
-            onSalvarEquipamento={async (payload: EquipamentoPayload, foto?: string) => {
+            onSalvarEquipamento={async (payload: EquipamentoPayload, fotos?: string[]) => {
               let atualizada = await api.salvarEquipamento(payload);
-              if (foto) {
+              if (fotos) {
                 const antes = obraAtual.equipamentos.map((e) => e.id);
                 const criado = atualizada.equipamentos.find((e) => !antes.includes(e.id));
-                if (criado) atualizada = (await api.enviarFotosEquipamento(atualizada.id, criado.id, [foto])).obra;
+                if (criado) {
+                  const res = await api.enviarFotosEquipamento(atualizada.id, criado.id, fotos);
+                  atualizada = res.obra;
+                  if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
+                }
               }
               substituirObraLocal(atualizada);
             }}
@@ -433,7 +470,7 @@ export function App({ api }: AppProps) {
               substituirObraLocal(atualizada);
             }}
             onAbrirGerenciarCategorias={() => setModalCategorias(true)}
-            itensChecklist={bootstrap.config.itensChecklist?.valor ?? ITENS_FABRICA}
+            itensChecklist={atualizarItens(bootstrap.config.itensChecklist?.valor ?? ITENS_FABRICA)}
             onGerenciarItens={() => setModalItens(true)}
             onResponderItem={async (itemId, resposta) => {
               const atualizada = await api.responderItem(obraAtual.id, itemId, resposta);
@@ -500,6 +537,7 @@ export function App({ api }: AppProps) {
 
       <ConfiguracoesModal
         aberto={modalConfig}
+        usoDisco={() => api.usoDisco()}
         bootstrap={bootstrap}
         idioma={idioma}
         logotipoEmpresaUrl={logotipoEmpresaUrl}
@@ -566,7 +604,7 @@ export function App({ api }: AppProps) {
         titulo={traduzir(idioma, "itens.gerenciar")}
         rotuloNovo={traduzir(idioma, "itens.novo")}
         rotuloRestaurar={traduzir(idioma, "itens.restaurar")}
-        categorias={(bootstrap.config.itensChecklist?.valor ?? ITENS_FABRICA).map((i) => ({
+        categorias={(atualizarItens(bootstrap.config.itensChecklist?.valor ?? ITENS_FABRICA)).map((i) => ({
           ...i,
           rotulo: nomeDoItem(i, (k) => traduzir(idioma, k)),
         }))}

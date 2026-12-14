@@ -235,6 +235,7 @@ export interface ItemChecklist {
 
 export interface Obra {
   itens?: ItensObra;
+  cicloEm?: string | null;
   esquema: number;
   id: string;
   tipo: TipoObra;

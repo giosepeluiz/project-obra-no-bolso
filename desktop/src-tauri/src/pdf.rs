@@ -75,3 +75,53 @@ mod testes {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+/// Grava a página em PDF com o motor do próprio WebView2 (usa o estilo de impressão).
+#[tauri::command]
+pub async fn exportar_pdf_cmd(janela: tauri::WebviewWindow, destino: String) -> Result<(), String> {
+    let caminho = std::path::PathBuf::from(&destino);
+    let e_pdf = caminho.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    if !caminho.is_absolute() || !e_pdf {
+        return Err("Escolha um arquivo .pdf.".into());
+    }
+    imprimir_em_pdf(janela, caminho).await
+}
+
+#[cfg(windows)]
+async fn imprimir_em_pdf(janela: tauri::WebviewWindow, destino: std::path::PathBuf) -> Result<(), String> {
+    use webview2_com::{Microsoft::Web::WebView2::Win32::ICoreWebView2_7, PrintToPdfCompletedHandler};
+    use windows_core::{Interface, HSTRING};
+
+    let (envia, recebe) = std::sync::mpsc::channel::<bool>();
+    janela
+        .with_webview(move |w| {
+            let falha = envia.clone();
+            let pedir = || -> windows_core::Result<()> {
+                // SAFETY: chamadas COM na linha da janela, onde o Tauri executa este fecho.
+                unsafe {
+                    let pagina: ICoreWebView2_7 = w.controller().CoreWebView2()?.cast()?;
+                    let fim = PrintToPdfCompletedHandler::create(Box::new(move |erro, gravado| {
+                        let _ = envia.send(erro.is_ok() && gravado);
+                        Ok(())
+                    }));
+                    pagina.PrintToPdf(&HSTRING::from(destino.as_os_str()), None, &fim)
+                }
+            };
+            if pedir().is_err() {
+                let _ = falha.send(false);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    let gravado = tokio::task::spawn_blocking(move || recebe.recv_timeout(std::time::Duration::from_secs(120)))
+        .await
+        .map_err(|e| e.to_string())?;
+    match gravado {
+        Ok(true) => Ok(()),
+        _ => Err("Não foi possível gravar o PDF. O arquivo pode estar aberto em outro programa.".into()),
+    }
+}
+
+#[cfg(not(windows))]
+async fn imprimir_em_pdf(_janela: tauri::WebviewWindow, _destino: std::path::PathBuf) -> Result<(), String> {
+    Err("A exportação em PDF ainda só existe no Windows.".into())
+}

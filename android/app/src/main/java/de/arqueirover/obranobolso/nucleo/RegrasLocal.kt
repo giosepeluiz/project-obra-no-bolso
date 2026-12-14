@@ -137,6 +137,22 @@ object CoreBridgeNativo : CoreBridge {
 object RegrasLocal {
     fun agoraIsoUtc(): String = Instant.now().toString()
 
+    // Mesmos prazos do núcleo (core/src/ciclo.rs).
+    const val DIAS_NA_LISTA = 2L
+    const val DIAS_NO_ARQUIVO = 15L
+
+    private fun idadeSegundos(inicio: String?, agora: Instant): Long =
+        inicio?.let { runCatching { agora.epochSecond - Instant.parse(it).epochSecond }.getOrNull() } ?: 0L
+
+    fun arquivada(inicio: String?, agora: Instant = Instant.now()): Boolean =
+        idadeSegundos(inicio, agora) >= DIAS_NA_LISTA * 86_400
+
+    fun vencida(inicio: String?, agora: Instant = Instant.now()): Boolean =
+        idadeSegundos(inicio, agora) >= (DIAS_NA_LISTA + DIAS_NO_ARQUIVO) * 86_400
+
+    fun diasAteLixeira(inicio: String?, agora: Instant = Instant.now()): Long =
+        (((DIAS_NA_LISTA + DIAS_NO_ARQUIVO) * 86_400 - idadeSegundos(inicio, agora) + 86_399) / 86_400).coerceAtLeast(1)
+
     /** Catálogo inicial em Kotlin puro, usado quando a biblioteca nativa não está disponível. */
     fun categoriasIniciaisFallback(agoraIso: String): List<CategoriaEquipamentoEntity> {
         val lista = listOf(

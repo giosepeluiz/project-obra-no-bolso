@@ -1,8 +1,7 @@
 // Tela de uma obra: cabeçalho com as ações, abas e conteúdo.
 import { useEffect, useState } from "react";
 import {
-  Building2, Camera, CheckCircle2, ClipboardCheck, DoorOpen, FolderOutput, ImagePlus, Info,
-  ListChecks, Plus, StickyNote, Trash2, Upload, Wrench,
+  Building2, Camera, CheckCircle2, ClipboardCheck, DoorOpen, FolderOutput, ImagePlus, ListChecks, Plus, StickyNote, Trash2, Upload, Wrench, Pencil, FileText,
 } from "lucide-react";
 import type {
   CategoriaEquipamento, Conferencia, ContextoFoto, IdiomaApp, ItemChecklist, Resposta,
@@ -20,10 +19,11 @@ import { NotasPainel } from "./NotasPainel";
 import { AcessoPainel } from "./AcessoPainel";
 import { EquipamentosPainel } from "./EquipamentosPainel";
 import { DadosPainel } from "./DadosPainel";
+import { Relatorio } from "./Relatorio";
 import type { ListaTecnicos } from "./camposObra";
 import { Abas, BotaoIcone, DuplaConfirmacao, Interruptor, Modal, Vazio, botaoPrimario, campo, cartao, type Pedido } from "./ui";
 
-type Aba = "fotos" | "acesso" | "notas" | "equipamentos" | "itens" | "conferencia" | "dados" | "predio";
+type Aba = "fotos" | "acesso" | "notas" | "equipamentos" | "itens" | "conferencia" | "relatorio" | "predio";
 
 interface Props {
   obra: Obra;
@@ -44,7 +44,7 @@ interface Props {
   onAdicionarNota: (tipo: TipoNota, texto: string, comoAcesso: boolean) => Promise<void>;
   onEditarNota: (notaId: string, texto: string) => Promise<void>;
   onExcluirNota: (notaId: string) => Promise<void>;
-  onSalvarEquipamento: (payload: EquipamentoPayload, foto?: string) => Promise<void>;
+  onSalvarEquipamento: (payload: EquipamentoPayload, fotos?: string[]) => Promise<void>;
   catalogo: ApiCatalogo;
   tecnicos: ListaTecnicos;
   onExcluirEquipamento: (eqId: string) => Promise<void>;
@@ -57,6 +57,9 @@ interface Props {
   onAdicionarApartamento: (nome: string) => Promise<void>;
   onAtualizarModoPredio: (modo: ModoEquipamentosPredio) => Promise<void>;
   onSalvarDesenho: (payload: NotaDesenhoPayload) => Promise<void>;
+  logoEmpresaUrl?: string | null;
+  onLerDesenho: (obraId: string, nomePng: string) => Promise<string>;
+  onExportarPdf: (nome: string) => Promise<void>;
   onGravacao: (tipo: "audio" | "video", titulo: string, base64: string, duracaoMs: number) => Promise<void>;
   onLerGravacao: (notaId: string) => Promise<string>;
   onAbrirLink: (url: string) => void;
@@ -94,12 +97,16 @@ export function ObraDetalhe({
   onAdicionarApartamento,
   onAtualizarModoPredio,
   onSalvarDesenho,
+  logoEmpresaUrl,
+  onLerDesenho,
+  onExportarPdf,
   onGravacao,
   onLerGravacao,
   onAbrirLink,
 }: Props) {
   const [aba, setAba] = useState<Aba>("fotos");
   const [desenhando, setDesenhando] = useState(false);
+  const [editandoDados, setEditandoDados] = useState(false);
   const [gravacao, setGravacao] = useState<{ tipo: "audio" | "video" } | null>(null);
   const [novaCategoria, setNovaCategoria] = useState<string | null>(null);
   const [novoApt, setNovoApt] = useState("");
@@ -109,6 +116,7 @@ export function ObraDetalhe({
   useEffect(() => {
     setAba("fotos");
     setDesenhando(false);
+    setEditandoDados(false);
     setNovaCategoria(null);
   }, [obra.id]);
 
@@ -190,6 +198,7 @@ export function ObraDetalhe({
               {principal.rotulo}
             </button>
           )}
+          <BotaoIcone rotulo={t("dados.editar")} icone={Pencil} onClick={() => setEditandoDados(true)} />
           <BotaoIcone rotulo={t("retificacao.exportar_pasta_pc")} icone={FolderOutput} onClick={() => void onExportarPastaObra()} />
           {obra.estado !== "concluida" && <BotaoIcone rotulo={t("retificacao.concluir")} icone={CheckCircle2} onClick={() => void onConcluirObra()} />}
           <BotaoIcone rotulo={t("retificacao.mover_lixeira")} icone={Trash2} perigo onClick={() => setPedido({ pergunta: t("retificacao.confirmar_lixeira"), agir: onMoverObraLixeira })} />
@@ -207,7 +216,7 @@ export function ObraDetalhe({
           { id: "equipamentos", rotulo: t("equipamentos.titulo"), icone: Wrench },
           { id: "itens", rotulo: t("aba.itens"), icone: ClipboardCheck },
           { id: "conferencia", rotulo: t("aba.conferencia"), icone: ListChecks },
-          { id: "dados", rotulo: t("aba.dados_historico"), icone: Info },
+          { id: "relatorio", rotulo: t("aba.relatorio"), icone: FileText },
           ...(obra.tipo === "predio" ? [{ id: "predio", rotulo: t("aba.predio"), icone: Building2 }] : []),
         ]}
       />
@@ -282,6 +291,7 @@ export function ObraDetalhe({
             nova={novaCategoria}
             onNova={setNovaCategoria}
             onSalvarEquipamento={onSalvarEquipamento}
+            onLerMiniaturaAnexo={onLerMiniaturaAnexo}
             catalogo={catalogo}
             onExcluirEquipamento={onExcluirEquipamento}
             onAbrirGerenciarCategorias={onAbrirGerenciarCategorias}
@@ -304,7 +314,9 @@ export function ObraDetalhe({
           </section>
         )}
 
-        {aba === "dados" && <DadosPainel key={obra.id} obra={obra} idioma={idioma} tecnicos={tecnicos} onAtualizarDados={onAtualizarDados} />}
+        {aba === "relatorio" && (
+          <Relatorio key={obra.id} obra={obra} idioma={idioma} categorias={categorias} itens={itensChecklist} logoEmpresaUrl={logoEmpresaUrl} onLerFotoUrl={onLerFotoUrl} onLerDesenho={onLerDesenho} onExportarPdf={onExportarPdf} />
+        )}
 
         {aba === "predio" && obra.predio && (
           <section className={`${cartao} space-y-3`}>
@@ -338,6 +350,12 @@ export function ObraDetalhe({
           </section>
         )}
       </div>
+
+      {editandoDados && (
+        <Modal largo titulo={t("dados.editar")} fechar={t("comum.fechar")} onFechar={() => setEditandoDados(false)}>
+          <DadosPainel key={obra.id} obra={obra} idioma={idioma} tecnicos={tecnicos} onAtualizarDados={onAtualizarDados} />
+        </Modal>
+      )}
 
       {desenhando && (
         <Modal largo titulo={t("notas.tipo_desenho")} fechar={t("comum.fechar")} onFechar={() => setDesenhando(false)}>

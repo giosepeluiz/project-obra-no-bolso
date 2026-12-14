@@ -18,7 +18,9 @@
 - **Notas, desenhos e conferência:** texto livre, gravação de áudio e vídeo, solicitações ao cliente, alertas, croquis em canvas (com fundo quadriculado ou sobre foto da obra e dupla confirmação antes de limpar) e checklist de conferência antes de sair.
 - **Prédios com apartamentos:** cadastre unidades com ordenação natural (`CV`, `R/C`, `1º ESQ`, `2º DTO`…) e gerencie equipamentos por prédio ou por apartamento.
 - **Coordenadas sem susto:** gera sempre links no padrão `https://coordenadas.arqueirover.de/?c=LAT,LNG` (6 casas decimais), lê links do Google Maps, Waze, Apple Maps e links curtos, e avisa se alguma coordenada parecer sem o sinal de menos.
-- **Lixeira com dupla confirmação:** nada é apagado de primeira; para limpar de vez é preciso digitar `LIMPAR`.
+- **Arquivo e Lixeira automáticos:** a obra fica 2 dias na tela principal, passa para o Arquivo e, 15 dias depois, vai para a Lixeira. Desarquivar ou restaurar recomeça a contagem.
+- **Lixeira com dupla confirmação:** nada é apagado de primeira; antes de apagar para sempre o app avisa quanto espaço será libertado (e para limpar tudo é preciso digitar `LIMPAR`).
+- **Relatório, desenho e espaço em disco:** relatório da obra para imprimir ou exportar em PDF (no PC), desenho com vários tipos de caneta, borracha e texto, e o espaço ocupado nas Configurações.
 
 ---
 
@@ -26,8 +28,8 @@
 
 As compilações prontas ficam disponíveis na aba **Releases** deste repositório:
 
-- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.7.0-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.7.0-windows-x64-portatil.zip`).
-- **Android (APK):** `ObraNoBolso-0.7.0-android-debug.apk` (Android 8.0 / API 26 ou superior).
+- **Windows (x64):** instalador personalizado (`ObraNoBolso-0.8.0-windows-x64-setup.exe`) e versão portátil em `.zip` (`ObraNoBolso-0.8.0-windows-x64-portatil.zip`).
+- **Android (APK):** `ObraNoBolso-0.8.0-android-debug.apk` (Android 8.0 / API 26 ou superior).
 - **macOS:** workflow pronto em `.github/workflows/mac.yml` para geração da build Apple em runner macOS.
 
 ---

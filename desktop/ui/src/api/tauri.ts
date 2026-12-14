@@ -99,6 +99,10 @@ export interface ApiDesktop {
   moverObraLixeira: (obraId: string) => Promise<IndiceLixeira>;
   restaurarItensLixeira: (itemIds: string[]) => Promise<IndiceLixeira>;
   limparLixeiraDefinitivo: (confirmacaoTexto: string) => Promise<number>;
+  desarquivarObra: (obraId: string) => Promise<void>;
+  tamanhoLixeira: (itemIds: string[]) => Promise<number>;
+  apagarLixeira: (itemIds: string[], confirmacaoTexto: string) => Promise<number>;
+  usoDisco: () => Promise<UsoDisco>;
   salvarConfig: (config: ConfigSincronizada) => Promise<ConfigSincronizada>;
   adicionarPlanilhaConfig: (spreadsheetIdOuUrl: string, nome: string) => Promise<ConfigSincronizada>;
   removerPlanilhaConfig: (spreadsheetId: string) => Promise<ConfigSincronizada>;
@@ -122,6 +126,7 @@ export interface ApiDesktop {
   atualizarModoEquipamentosPredio: (obraId: string, modo: ModoEquipamentosPredio) => Promise<Obra>;
   salvarNotaDesenho: (input: NotaDesenhoPayload) => Promise<Obra>;
   lerDesenhoDataUrl: (obraId: string, nomePng: string) => Promise<string>;
+  exportarPdf: (destino: string) => Promise<void>;
   salvarLogotipoEmpresa: (caminho: string) => Promise<ConfigSincronizada>;
   lerLogotipoEmpresaDataUrl: () => Promise<string | null>;
   selecionarArquivosDialogo: (multiplo?: boolean, filtros?: { name: string; extensions: string[] }[]) => Promise<string[]>;
@@ -161,6 +166,10 @@ export const apiTauri: ApiDesktop = {
   moverFotoLixeira: (obraId, fotoId) => invoke("mover_foto_lixeira_cmd", { obraId, fotoId }),
   moverObraLixeira: (obraId) => invoke("mover_obra_lixeira_cmd", { obraId }),
   restaurarItensLixeira: (itemIds) => invoke("restaurar_itens_lixeira_cmd", { itemIds }),
+  desarquivarObra: (obraId) => invoke("desarquivar_obra_cmd", { obraId }),
+  tamanhoLixeira: (itemIds) => invoke("tamanho_lixeira_cmd", { itemIds }),
+  apagarLixeira: (itemIds, confirmacaoTexto) => invoke("apagar_lixeira_cmd", { itemIds, confirmacaoTexto }),
+  usoDisco: () => invoke("uso_disco_cmd"),
   limparLixeiraDefinitivo: (confirmacaoTexto) =>
     invoke("limpar_lixeira_definitivo_cmd", { confirmacaoTexto }),
   salvarConfig: (config) => invoke("salvar_config_cmd", { config }),
@@ -192,6 +201,7 @@ export const apiTauri: ApiDesktop = {
     invoke("atualizar_modo_equipamentos_predio_cmd", { obraId, modo }),
   salvarNotaDesenho: (input) => invoke("salvar_nota_desenho_cmd", { input }),
   lerDesenhoDataUrl: (obraId, nomePng) => invoke("ler_desenho_data_url_cmd", { obraId, nomePng }),
+  exportarPdf: (destino) => invoke("exportar_pdf_cmd", { destino }),
   salvarLogotipoEmpresa: (caminho) => invoke("salvar_logotipo_empresa_cmd", { caminho }),
   lerLogotipoEmpresaDataUrl: () => invoke("ler_logotipo_empresa_data_url_cmd"),
   selecionarArquivosDialogo: async (multiplo = true, filters) => {
@@ -211,3 +221,10 @@ export const apiTauri: ApiDesktop = {
     return res ?? null;
   },
 };
+
+export interface UsoDisco {
+  midia: number;
+  total: number;
+  discoLivre: number;
+  discoTotal: number;
+}

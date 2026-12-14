@@ -1,5 +1,11 @@
 package de.arqueirover.obranobolso.ui.telas
 
+import de.arqueirover.obranobolso.ui.comum.DuplaConfirmacao
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.DeleteForever
+import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -188,32 +194,57 @@ fun ListaObrasScreen(
     }
 }
 
+/** Confirmação simples, para desarquivar e restaurar. */
+@Composable
+fun Confirmacao(pergunta: String, onConfirmar: () -> Unit, onFechar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(stringResource(R.string.comum_confirmar)) },
+        text = { Text(pergunta) },
+        confirmButton = {
+            Button(onClick = { onConfirmar(); onFechar() }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                Text(stringResource(R.string.comum_confirmar))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onFechar, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text(stringResource(R.string.comum_cancelar)) }
+        },
+    )
+}
+
 @Composable
 fun LixeiraScreen(
     itens: List<ItemLixeiraEntity>,
-    onRestaurar: (ItemLixeiraEntity) -> Unit,
+    tamanho: suspend (List<ItemLixeiraEntity>) -> Long,
+    onRestaurar: (List<ItemLixeiraEntity>) -> Unit,
+    onApagar: (List<ItemLixeiraEntity>) -> Unit,
     onLimparTudo: (String) -> Unit,
 ) {
+    val contexto = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var marcados by remember { mutableStateOf(setOf<String>()) }
+    var restaurar by remember { mutableStateOf<List<ItemLixeiraEntity>?>(null) }
+    var apagar by remember { mutableStateOf<Pair<List<ItemLixeiraEntity>, String>?>(null) }
     var modalLimpar by remember { mutableStateOf(false) }
+    var espacoTotal by remember { mutableStateOf("") }
     var textoConfirm by remember { mutableStateOf("") }
+    val escolhidos = itens.filter { it.itemId in marcados }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    // O tamanho é medido antes de perguntar, para a pessoa saber o que ganha.
+    fun pedirApagar(lista: List<ItemLixeiraEntity>) {
+        scope.launch { apagar = lista to Formatter.formatShortFileSize(contexto, tamanho(lista)) }
+    }
+
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.lixeira_titulo), style = MaterialTheme.typography.titleLarge)
             Button(
                 enabled = itens.isNotEmpty(),
                 onClick = {
                     textoConfirm = ""
+                    espacoTotal = ""
                     modalLimpar = true
+                    scope.launch { espacoTotal = Formatter.formatShortFileSize(contexto, tamanho(itens)) }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
@@ -224,26 +255,31 @@ fun LixeiraScreen(
         }
 
         if (itens.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.lixeira_vazia), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = escolhidos.size == itens.size,
+                    onCheckedChange = { marcar -> marcados = if (marcar) itens.map { it.itemId }.toSet() else emptySet() },
+                )
+                Text(stringResource(R.string.lixeira_selecionar_todos), Modifier.weight(1f))
+                IconButton(enabled = escolhidos.isNotEmpty(), onClick = { restaurar = escolhidos }) {
+                    Icon(Icons.Rounded.RestoreFromTrash, contentDescription = stringResource(R.string.lixeira_restaurar_selecionados))
+                }
+                IconButton(enabled = escolhidos.isNotEmpty(), onClick = { pedirApagar(escolhidos) }) {
+                    Icon(Icons.Rounded.DeleteForever, contentDescription = stringResource(R.string.lixeira_apagar_selecionados))
+                }
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(itens, key = { it.itemId }) { item ->
-                    Card(
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                    Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = item.itemId in marcados,
+                                onCheckedChange = { marcados = if (it) marcados + item.itemId else marcados - item.itemId },
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.descricao, fontWeight = FontWeight.SemiBold)
                                 Text(
@@ -252,12 +288,11 @@ fun LixeiraScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            OutlinedButton(
-                                onClick = { onRestaurar(item) },
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                            ) {
-                                Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null)
-                                Text(" ${stringResource(R.string.comum_restaurar)}")
+                            IconButton(onClick = { restaurar = listOf(item) }) {
+                                Icon(Icons.Rounded.RestoreFromTrash, contentDescription = stringResource(R.string.comum_restaurar))
+                            }
+                            IconButton(onClick = { pedirApagar(listOf(item)) }) {
+                                Icon(Icons.Rounded.DeleteForever, contentDescription = stringResource(R.string.lixeira_apagar), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -266,6 +301,20 @@ fun LixeiraScreen(
         }
     }
 
+    restaurar?.let { lista ->
+        Confirmacao(
+            stringResource(R.string.lixeira_confirmar_restaurar, lista.size),
+            onConfirmar = { onRestaurar(lista); marcados = emptySet() },
+            onFechar = { restaurar = null },
+        )
+    }
+    apagar?.let { (lista, espaco) ->
+        DuplaConfirmacao(
+            pergunta = stringResource(R.string.lixeira_confirmar_apagar, lista.size, espaco),
+            onConfirmar = { onApagar(lista); marcados = emptySet() },
+            onFechar = { apagar = null },
+        )
+    }
     if (modalLimpar) {
         AlertDialog(
             onDismissRequest = { modalLimpar = false },
@@ -273,6 +322,7 @@ fun LixeiraScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.lixeira_confirmar_limpar))
+                    if (espacoTotal.isNotEmpty()) Text(stringResource(R.string.lixeira_espaco, espacoTotal), fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = textoConfirm,
                         onValueChange = { textoConfirm = it },
@@ -288,18 +338,14 @@ fun LixeiraScreen(
                     onClick = {
                         onLimparTudo(textoConfirm)
                         modalLimpar = false
+                        marcados = emptySet()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                ) {
-                    Text(stringResource(R.string.comum_confirmar))
-                }
+                ) { Text(stringResource(R.string.comum_confirmar)) }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { modalLimpar = false },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                ) {
+                TextButton(onClick = { modalLimpar = false }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
                     Text(stringResource(R.string.comum_cancelar))
                 }
             },

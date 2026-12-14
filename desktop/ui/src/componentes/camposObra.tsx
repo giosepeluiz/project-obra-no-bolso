@@ -253,8 +253,8 @@ export function BotaoGps({ onPosicao, t }: { onPosicao: (coordenadas: string) =>
     );
   }
   return (
-    <div className="space-y-1">
-      <button type="button" disabled={estado.buscando} onClick={capturar} className={botaoPrimario}>
+    <div className="max-w-56 shrink-0 space-y-1">
+      <button type="button" disabled={estado.buscando} onClick={capturar} className={`${botaoPrimario} whitespace-nowrap`}>
         <LocateFixed className="h-4 w-4" aria-hidden="true" />
         {t(estado.buscando ? "comum.carregando" : "localizacao.capturar_agora")}
       </button>

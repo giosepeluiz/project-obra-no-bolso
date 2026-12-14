@@ -114,17 +114,17 @@ export function Interruptor({ rotulo, ligado, onMudar, extra }: {
   extra?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 py-1">
-      <span className="min-w-0 flex-1 text-sm">{rotulo}</span>
-      {extra}
+    // A linha toda liga e desliga; o botão continua a ser o controle para o teclado.
+    <div onClick={() => onMudar(!ligado)} className="-mx-2 flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-[var(--color-surface-muted)]">
+      <span className="min-w-0 flex-1 text-sm select-none">{rotulo}</span>
+      {extra && <span onClick={(e) => e.stopPropagation()}>{extra}</span>}
       <button
         type="button"
         role="switch"
         aria-checked={ligado}
         aria-label={rotulo}
-        onClick={() => onMudar(!ligado)}
         className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors ${
-          ligado ? "border-[var(--color-primary)] bg-[var(--color-primary)]" : "border-[var(--color-muted-foreground)] bg-[var(--color-surface-muted)]"
+          ligado ? "border-[var(--color-primary)] bg-[var(--color-primary)]" : "border-[var(--color-muted-foreground)] bg-[var(--color-surface)]"
         }`}
       >
         <span

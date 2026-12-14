@@ -1,5 +1,8 @@
 package de.arqueirover.obranobolso
 
+import kotlinx.coroutines.delay
+import de.arqueirover.obranobolso.ui.telas.ArquivoScreen
+import de.arqueirover.obranobolso.nucleo.RegrasLocal
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -9,7 +12,6 @@ import androidx.compose.material.icons.rounded.Archive
 import de.arqueirover.obranobolso.ui.comum.AcaoCentral
 import de.arqueirover.obranobolso.ui.comum.BarraInferior
 import de.arqueirover.obranobolso.ui.comum.ItemBarra
-import de.arqueirover.obranobolso.ui.comum.Vazio
 import de.arqueirover.obranobolso.ui.telas.GerenciarCategoriasSheet
 import de.arqueirover.obranobolso.ui.telas.LinhaGerenciador
 import androidx.activity.compose.setContent
@@ -92,6 +94,16 @@ class MainActivity : ComponentActivity() {
                 runCatching { repository.garantirCategoriasIniciais() }
             }
 
+            // Prazos do Arquivo e da Lixeira: ao abrir e de hora a hora.
+            var relogio by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    runCatching { repository.aplicarCiclo() }
+                    delay(3_600_000)
+                    relogio++
+                }
+            }
+
             // Guarda o idioma escolhido para aplicar no próximo início (attachBaseContext).
             val ctxApp = LocalContext.current
             LaunchedEffect(config.idioma) {
@@ -134,6 +146,7 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         BackHandler(enabled = abaPrincipal != 0) { abaPrincipal = 0 }
+                        val (arquivadas, naLista) = remember(obras, relogio) { obras.partition { RegrasLocal.arquivada(it.cicloEm) } }
                         Scaffold(
                             bottomBar = {
                                 fun destino(i: Int, icone: androidx.compose.ui.graphics.vector.ImageVector, rotulo: String, contador: Int = 0) =
@@ -141,7 +154,7 @@ class MainActivity : ComponentActivity() {
                                 BarraInferior(
                                     itens = listOf(
                                         destino(0, Icons.Rounded.HomeWork, stringResource(R.string.lista_titulo)),
-                                        destino(1, Icons.Rounded.Archive, stringResource(R.string.arquivo_titulo)),
+                                        destino(1, Icons.Rounded.Archive, stringResource(R.string.arquivo_titulo), arquivadas.size),
                                         destino(2, Icons.Rounded.Delete, stringResource(R.string.lixeira_titulo), lixeira.size),
                                         destino(3, Icons.Rounded.Settings, stringResource(R.string.config_titulo_curto)),
                                     ),
@@ -153,11 +166,13 @@ class MainActivity : ComponentActivity() {
                         ) { padding ->
                             Box(modifier = Modifier.padding(padding)) {
                                 when (abaPrincipal) {
-                                    0 -> ListaObrasScreen(obras = obras, config = config, onAbrirObra = { obraAbertaId = it })
-                                    1 -> Vazio(Icons.Rounded.Archive, stringResource(R.string.arquivo_vazio), Modifier.fillMaxSize())
+                                    0 -> ListaObrasScreen(obras = naLista, config = config, onAbrirObra = { obraAbertaId = it })
+                                    1 -> ArquivoScreen(arquivadas) { obra -> scope.launch { repository.desarquivar(obra.id) } }
                                     2 -> LixeiraScreen(
                                         itens = lixeira,
-                                        onRestaurar = { item -> scope.launch { repository.restaurarItemLixeira(item) } },
+                                        tamanho = repository::tamanhoNaLixeira,
+                                        onRestaurar = { lista -> scope.launch { lista.forEach { repository.restaurarItemLixeira(it) } } },
+                                        onApagar = { lista -> scope.launch { repository.apagarDaLixeira(lista, "LIMPAR") } },
                                         onLimparTudo = { conf -> scope.launch { repository.limparLixeiraDefinitivo(conf) } },
                                     )
                                     else -> ConfiguracoesScreen(

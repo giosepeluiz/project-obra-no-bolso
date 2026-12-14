@@ -3,6 +3,7 @@
 //! JPEG XL sem perda, banco SQLite local, motor de envio, sincronia, Drive e Planilha.
 
 pub mod catalogo;
+pub mod ciclo;
 pub mod itens;
 pub mod banco;
 pub mod drive;

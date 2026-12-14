@@ -29,6 +29,27 @@ interface ObraDao {
     @Query("SELECT * FROM obras WHERE excluidoEm IS NULL ORDER BY atualizadoEm DESC")
     fun observarAtivas(): Flow<List<ObraEntity>>
 
+    @Query("SELECT * FROM obras WHERE excluidoEm IS NULL")
+    suspend fun listarAtivas(): List<ObraEntity>
+
+    @Query("DELETE FROM notas WHERE obraId = :obraId")
+    suspend fun removerNotasDaObra(obraId: String)
+
+    @Query("DELETE FROM equipamentos WHERE obraId = :obraId")
+    suspend fun removerEquipamentosDaObra(obraId: String)
+
+    @Query("DELETE FROM videos_acesso WHERE obraId = :obraId")
+    suspend fun removerVideosDaObra(obraId: String)
+
+    @Query("DELETE FROM apartamentos WHERE obraId = :obraId")
+    suspend fun removerApartamentosDaObra(obraId: String)
+
+    @Query("DELETE FROM documentos WHERE obraId = :obraId")
+    suspend fun removerDocumentosDaObra(obraId: String)
+
+    @Query("DELETE FROM fila_envio WHERE obraId = :obraId")
+    suspend fun removerFilaDaObra(obraId: String)
+
     @Query("SELECT * FROM obras WHERE id = :id")
     suspend fun buscarPorId(id: String): ObraEntity?
 
@@ -152,6 +173,9 @@ interface LixeiraDao {
 
     @Query("DELETE FROM lixeira WHERE itemId = :itemId")
     suspend fun remover(itemId: String)
+
+    @Query("DELETE FROM lixeira WHERE obraId = :obraId")
+    suspend fun removerDaObra(obraId: String)
 
     @Query("DELETE FROM lixeira")
     suspend fun limparTudo()

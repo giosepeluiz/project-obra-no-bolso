@@ -170,7 +170,7 @@
     <string name="lixeira_col_tipo" formatted="false">Tipo</string>
     <string name="lixeira_confirmar_limpar" formatted="false">Digite LIMPAR para confirmar a exclusão definitiva.</string>
     <string name="lixeira_limpar" formatted="false">Limpar lixeira</string>
-    <string name="lixeira_restaurar_selecionados" formatted="false">Restaurar selecionados</string>
+    <string name="lixeira_restaurar_selecionados">Restaurar selecionados</string>
     <string name="lixeira_titulo" formatted="false">Lixeira</string>
     <string name="lixeira_vazia" formatted="false">A Lixeira está vazia.</string>
     <string name="localizacao_abrir_mapa" formatted="false">Abrir no navegador</string>
@@ -290,7 +290,7 @@
     <string name="catalogo_usar">Usar</string>
     <string name="catalogo_invalida">O arquivo não tem uma lista válida (marca;modelo).</string>
     <string name="arquivo_titulo" formatted="false">Arquivo</string>
-    <string name="arquivo_vazio" formatted="false">O Arquivo ainda não tem função.</string>
+    <string name="arquivo_vazio">Nenhuma obra arquivada.</string>
     <string name="config_titulo_curto" formatted="false">Ajustes</string>
     <string name="config_dados_moveis" formatted="false">Enviar usando dados móveis</string>
     <string name="comum_mais" formatted="false">Mais opções</string>
@@ -378,4 +378,39 @@
     <string name="equip_sem_digitalizador">Digitalizador indisponível. Ele precisa dos serviços do Google Play e, na primeira vez, de internet.</string>
     <string name="equip_enviar">Enviar PDF</string>
     <string name="galeria_selecionar">Selecionar</string>
+    <string name="itens_f_dificuldade_escadas">Dificuldade com as escadas</string>
+    <string name="desenho_ferramenta">Tipo de caneta</string>
+    <string name="desenho_cor">Cor</string>
+    <string name="desenho_espessura">Espessura da linha</string>
+    <string name="desenho_confirmar_limpar">Limpar todo o desenho?</string>
+    <string name="desenho_f_lapis">Lápis</string>
+    <string name="desenho_f_caneta">Caneta</string>
+    <string name="desenho_f_giz">Giz</string>
+    <string name="desenho_f_pincel">Pincel</string>
+    <string name="desenho_f_canetao">Canetão</string>
+    <string name="desenho_f_borracha">Borracha</string>
+    <string name="desenho_f_texto">Texto</string>
+    <string name="desenho_cor_preto">Preto</string>
+    <string name="desenho_cor_marinho">Azul-marinho</string>
+    <string name="desenho_cor_azul">Azul</string>
+    <string name="desenho_cor_verde">Verde</string>
+    <string name="desenho_cor_vermelho">Vermelho</string>
+    <string name="desenho_cor_laranja">Laranja</string>
+    <string name="desenho_cor_amarelo">Amarelo</string>
+    <string name="desenho_cor_roxo">Roxo</string>
+    <string name="desenho_cor_castanho">Marrom</string>
+    <string name="desenho_cor_cinza">Cinza</string>
+    <string name="arquivo_explicacao">As obras chegam aqui 2 dias depois de criadas e vão para a Lixeira após 15 dias.</string>
+    <string name="arquivo_desarquivar">Desarquivar</string>
+    <string name="arquivo_vai_para_lixeira">Vai para a Lixeira em %1$d dia(s)</string>
+    <string name="arquivo_confirmar">Desarquivar %1$s? A contagem de dias recomeça.</string>
+    <string name="lixeira_apagar">Apagar para sempre</string>
+    <string name="lixeira_apagar_selecionados">Apagar selecionados</string>
+    <string name="lixeira_selecionar_todos">Selecionar todos</string>
+    <string name="lixeira_confirmar_restaurar">Restaurar %1$d item(ns)?</string>
+    <string name="lixeira_confirmar_apagar">Apagar %1$d item(ns) para sempre, com dados, fotos e notas? Vai liberar %2$s. Não há como desfazer.</string>
+    <string name="lixeira_espaco">Vai liberar %1$s.</string>
+    <string name="espaco_titulo">Espaço em disco</string>
+    <string name="espaco_neste_aparelho">Obra no Bolso ocupa %1$s neste aparelho.</string>
+    <string name="espaco_livre">%1$s livres de %2$s</string>
 </resources>

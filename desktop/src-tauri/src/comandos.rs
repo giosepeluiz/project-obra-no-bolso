@@ -10,7 +10,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use obra_core::catalogo::{self, ItemCatalogo};
 use obra_core::itens::{
-    adicionar_item, editar_item, excluir_item, itens_de_fabrica, restaurar_fabrica, ItemChecklist, Resposta, ID_TOMADA,
+    adicionar_item, atualizar_lista, editar_item, excluir_item, itens_de_fabrica, restaurar_fabrica, ItemChecklist, Resposta, ID_TOMADA,
 };
 use obra_core::banco::PacoteExportacaoLocal;
 use obra_core::envio::md5_hex;
@@ -179,6 +179,7 @@ fn err_str(e: ErroDesktop) -> String {
 
 pub fn obter_bootstrap_impl(estado: &EstadoApp) -> Result<BootstrapApp, ErroDesktop> {
     let config = estado.garantir_config()?;
+    crate::ciclo::aplicar_ciclo(estado)?;
     let indice = estado.reconstruir_indice_local()?;
     let banco = estado
         .banco
@@ -774,7 +775,7 @@ pub fn salvar_equipamento_impl(
 
 /// Lê a lista de itens do checklist (a de fábrica, se nunca foi alterada).
 fn lista_checklist(cfg: &ConfigSincronizada) -> Vec<ItemChecklist> {
-    cfg.itens_checklist.as_ref().map_or_else(itens_de_fabrica, |c| c.valor.clone())
+    cfg.itens_checklist.as_ref().map_or_else(itens_de_fabrica, |c| atualizar_lista(c.valor.clone()))
 }
 
 /// Aplica uma mudança na lista de itens e grava a configuração.
@@ -1613,6 +1614,7 @@ pub fn restaurar_itens_lixeira_impl(
             {
                 if item.tipo == "obra" {
                     obra.excluido_em = None;
+                    obra.ciclo_em = Some(agora.clone());
                     obra.atualizado_em = agora.clone();
                     obra.versao += 1;
                     lixeira.itens.retain(|i| i.item_id != *id);

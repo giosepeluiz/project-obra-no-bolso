@@ -42,6 +42,8 @@ data class ObraEntity(
     @ColumnInfo(defaultValue = "") val donoDaObra: String = "",
     @ColumnInfo(defaultValue = "") val telefoneDono: String = "",
     @ColumnInfo(defaultValue = "") val frentes: String = "",
+    /** Início do ciclo Obras → Arquivo → Lixeira (criação ou última restauração). */
+    val cicloEm: String? = null,
 )
 
 @Entity(tableName = "fotos")

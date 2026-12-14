@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.telas
 
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -201,6 +202,9 @@ fun ConfiguracoesScreen(
             }
 
             if (aba == 1) {
+                Titulo(Icons.Rounded.Storage, stringResource(R.string.espaco_titulo))
+                EspacoEmDisco()
+                HorizontalDivider()
                 LinhaInterruptor("JPEG XL", config.usarJpegXl, { v -> scope.launch { prefs.atualizarJpegXl(v) } })
                 LinhaInterruptor(
                     stringResource(R.string.config_dados_moveis),

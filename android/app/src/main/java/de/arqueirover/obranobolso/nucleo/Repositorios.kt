@@ -8,6 +8,7 @@ import de.arqueirover.obranobolso.dados.ItemChecklistEntity
 import de.arqueirover.obranobolso.dados.ItensObra
 import de.arqueirover.obranobolso.dados.Resposta
 import de.arqueirover.obranobolso.dados.itensDeFabrica
+import de.arqueirover.obranobolso.dados.APOSENTADO_EM
 import de.arqueirover.obranobolso.dados.AppDatabase
 import de.arqueirover.obranobolso.dados.CategoriaEquipamentoEntity
 import de.arqueirover.obranobolso.dados.EquipamentoEntity
@@ -34,7 +35,17 @@ class ObraRepository(
             val iniciais = bridge.categoriasIniciais(RegrasLocal.agoraIsoUtc())
             db.categoriaDao().salvarTodas(iniciais)
         }
-        if (db.itemChecklistDao().contarTodos() == 0) db.itemChecklistDao().salvarTodos(itensDeFabrica())
+        if (db.itemChecklistDao().contarTodos() == 0) {
+            db.itemChecklistDao().salvarTodos(itensDeFabrica())
+        } else if (db.itemChecklistDao().buscar("dificuldade-escadas") == null) {
+            // Quem renomeou ou excluiu o item antigo das escadas fica como está.
+            val antigo = db.itemChecklistDao().buscar("escadas")
+            if (antigo == null || (antigo.excluidoEm == null && antigo.rotulo.isEmpty())) {
+                val novo = itensDeFabrica().first { it.id == "dificuldade-escadas" }
+                db.itemChecklistDao().salvar(novo.copy(ordem = antigo?.ordem ?: novo.ordem))
+                antigo?.let { db.itemChecklistDao().salvar(it.copy(excluidoEm = APOSENTADO_EM)) }
+            }
+        }
     }
 
     suspend fun criarObra(dados: DadosNovaObra): ObraEntity {
@@ -46,6 +57,7 @@ class ObraRepository(
         fun limpo(s: String) = s.trim().take(200)
 
         val obra = ObraEntity(
+            cicloEm = RegrasLocal.agoraIsoUtc(),
             id = id,
             nome = dados.nome.take(200),
             fo = RegrasObraNova.limparFo(dados.fo),
@@ -424,7 +436,7 @@ class ObraRepository(
     suspend fun restaurarItensPadrao() {
         for (padrao in itensDeFabrica()) {
             val atual = db.itemChecklistDao().buscar(padrao.id)
-            db.itemChecklistDao().salvar(atual?.copy(excluidoEm = null) ?: padrao)
+            db.itemChecklistDao().salvar(atual?.copy(excluidoEm = padrao.excluidoEm?.let { atual.excluidoEm }) ?: padrao)
         }
     }
 
@@ -540,7 +552,7 @@ class ObraRepository(
         val agora = RegrasLocal.agoraIsoUtc()
         if (item.tipo == "obra") {
             db.obraDao().buscarPorId(item.obraId)?.let {
-                db.obraDao().salvar(it.copy(excluidoEm = null, atualizadoEm = agora))
+                db.obraDao().salvar(it.copy(excluidoEm = null, atualizadoEm = agora, cicloEm = agora))
             }
         } else {
             db.obraDao().buscarFoto(item.itemId)?.let {
@@ -550,25 +562,68 @@ class ObraRepository(
         db.lixeiraDao().remover(item.itemId)
     }
 
-    suspend fun limparLixeiraDefinitivo(confirmacao: String): Boolean {
+    /** Passa para a Lixeira o que já cumpriu o prazo. Obras antigas começam a contar agora. */
+    suspend fun aplicarCiclo() {
+        db.obraDao().listarAtivas().forEach { obra ->
+            when {
+                obra.cicloEm == null -> db.obraDao().salvar(obra.copy(cicloEm = RegrasLocal.agoraIsoUtc()))
+                RegrasLocal.vencida(obra.cicloEm) -> moverObraParaLixeira(obra)
+            }
+        }
+    }
+
+    suspend fun desarquivar(obraId: String) {
+        val obra = db.obraDao().buscarPorId(obraId)?.takeIf { it.excluidoEm == null } ?: return
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.obraDao().salvar(obra.copy(cicloEm = agora, atualizadoEm = agora, versao = obra.versao + 1))
+    }
+
+    private fun bytesDe(arquivo: File): Long = arquivo.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+
+    /** Quanto espaço os itens escolhidos da Lixeira libertam. */
+    suspend fun tamanhoNaLixeira(itens: List<ItemLixeiraEntity>): Long = withContext(Dispatchers.IO) {
+        val obrasInteiras = itens.filter { it.tipo == "obra" }.map { it.obraId }.toSet()
+        obrasInteiras.sumOf { bytesDe(File(dirMidia, it)) } +
+            itens.filter { it.tipo != "obra" && it.obraId !in obrasInteiras }.sumOf { item ->
+                val foto = db.obraDao().buscarFoto(item.itemId)
+                listOfNotNull(foto?.caminhoLocal, foto?.caminhoMiniatura).sumOf { File(it).length() }
+            }
+    }
+
+    /** Apaga de vez: arquivos, registos da base de dados e entradas da Lixeira. */
+    suspend fun apagarDaLixeira(itens: List<ItemLixeiraEntity>, confirmacao: String): Boolean {
         if (!RegrasLocal.validarConfirmacaoLimpar(confirmacao)) return false
-        val itens = db.lixeiraDao().listarTodos()
         withContext(Dispatchers.IO) {
             for (item in itens) {
                 if (item.tipo == "obra") {
-                    File(dirMidia, item.obraId).deleteRecursively()
-                    db.obraDao().removerFotosDaObra(item.obraId)
-                    db.obraDao().removerDefinitivo(item.obraId)
+                    // Só apaga uma obra que continue na Lixeira.
+                    if (db.obraDao().buscarPorId(item.obraId)?.excluidoEm != null) {
+                        File(dirMidia, item.obraId).deleteRecursively()
+                        with(db.obraDao()) {
+                            removerFotosDaObra(item.obraId)
+                            removerNotasDaObra(item.obraId)
+                            removerEquipamentosDaObra(item.obraId)
+                            removerVideosDaObra(item.obraId)
+                            removerApartamentosDaObra(item.obraId)
+                            removerDocumentosDaObra(item.obraId)
+                            removerFilaDaObra(item.obraId)
+                            removerDefinitivo(item.obraId)
+                        }
+                    }
+                    db.lixeiraDao().removerDaObra(item.obraId)
                 } else {
-                    db.obraDao().buscarFoto(item.itemId)?.let { f ->
+                    db.obraDao().buscarFoto(item.itemId)?.takeIf { it.excluidoEm != null }?.let { f ->
                         File(f.caminhoLocal).delete()
                         f.caminhoMiniatura?.let { File(it).delete() }
+                        db.obraDao().removerFotoDefinitiva(item.itemId)
                     }
-                    db.obraDao().removerFotoDefinitiva(item.itemId)
+                    db.lixeiraDao().remover(item.itemId)
                 }
             }
         }
-        db.lixeiraDao().limparTudo()
         return true
     }
+
+    suspend fun limparLixeiraDefinitivo(confirmacao: String): Boolean =
+        apagarDaLixeira(db.lixeiraDao().listarTodos(), confirmacao)
 }

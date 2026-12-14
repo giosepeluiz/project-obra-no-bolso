@@ -1,6 +1,7 @@
 //! Biblioteca principal do aplicativo Desktop **Obra no Bolso** (Tauri 2).
 
 pub mod atualizacao;
+pub mod ciclo;
 pub mod comandos;
 pub mod estado;
 mod ocr;
@@ -33,6 +34,7 @@ pub fn run() {
             comandos::enviar_arquivos_obra_cmd,
             comandos::ler_foto_data_url_cmd,
             comandos::ler_miniatura_anexo_cmd,
+            pdf::exportar_pdf_cmd,
             comandos::exportar_fotos_selecionadas_cmd,
             comandos::interpretar_coordenadas_cmd,
             comandos::listar_lixeira_cmd,
@@ -40,6 +42,10 @@ pub fn run() {
             comandos::mover_obra_lixeira_cmd,
             comandos::restaurar_itens_lixeira_cmd,
             comandos::limpar_lixeira_definitivo_cmd,
+            ciclo::desarquivar_obra_cmd,
+            ciclo::tamanho_lixeira_cmd,
+            ciclo::apagar_lixeira_cmd,
+            ciclo::uso_disco_cmd,
             comandos::salvar_config_cmd,
             comandos::adicionar_planilha_config_cmd,
             comandos::remover_planilha_config_cmd,

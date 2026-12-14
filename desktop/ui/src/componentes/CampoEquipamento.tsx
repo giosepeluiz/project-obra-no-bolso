@@ -1,111 +1,101 @@
 import { useState } from "react";
-import { Camera, FileUp } from "lucide-react";
+import { Camera, FileText, ScanText } from "lucide-react";
 import type { IdiomaApp, ItemCatalogo, LeituraFoto } from "../tipos";
 import { traduzir } from "../i18n";
+import { BotaoIcone, Modal, botaoPrimario, campo } from "./ui";
 
 export interface ApiCatalogo {
-  sugerir: (consulta: string) => Promise<ItemCatalogo[]>;
   /** Devolve null se a pessoa desistir de escolher a foto. */
   lerFoto: () => Promise<LeituraFoto | null>;
-  /** Devolve null se a pessoa desistir de escolher o arquivo. */
-  importar: () => Promise<number | null>;
+  /** Devolve os caminhos escolhidos (vazio se desistir). */
+  escolherFotos: () => Promise<string[]>;
+  /** Anexa à obra os PDFs escolhidos e devolve quantos entraram. */
+  anexarPdf: () => Promise<number>;
 }
 
 interface Props {
   idioma: IdiomaApp;
   api: ApiCatalogo;
+  /** Nome mostrado: marca e modelo, ou o texto lido na foto. */
   nome: string;
-  onNome: (nome: string) => void;
-  onEscolhido: (item: ItemCatalogo | null) => void;
-  onFoto: (caminho: string) => void;
+  fotos: number;
+  onNomeLido: (nome: string) => void;
+  onReconhecido: (item: ItemCatalogo) => void;
+  onFotos: (caminhos: string[]) => void;
 }
 
-const nomeDe = (i: ItemCatalogo) => `${i.marca} ${i.modelo}`.trim();
-const botao = "inline-flex items-center gap-1.5 rounded border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-semibold";
-
-/** Nome do equipamento: texto livre, com sugestões do catálogo e leitura de uma foto. */
-export function CampoEquipamento({ idioma, api, nome, onNome, onEscolhido, onFoto }: Props) {
+/** Nome do equipamento (só leitura), com leitura de texto, fotos e PDF. */
+export function CampoEquipamento({ idioma, api, nome, fotos, onNomeLido, onReconhecido, onFotos }: Props) {
   const t = (k: string) => traduzir(idioma, k);
-  const [sugestoes, setSugestoes] = useState<ItemCatalogo[]>([]);
   const [aviso, setAviso] = useState("");
-  const [lido, setLido] = useState("");
-  const [lendo, setLendo] = useState(false);
+  const [linhas, setLinhas] = useState<string[]>([]);
+  const [marcadas, setMarcadas] = useState<number[]>([]);
+  const [pdfs, setPdfs] = useState(0);
+  const [ocupado, setOcupado] = useState(false);
 
-  async function digitar(valor: string) {
-    onNome(valor);
-    onEscolhido(sugestoes.find((s) => nomeDe(s) === valor) ?? null);
-    setSugestoes(await api.sugerir(valor).catch(() => []));
-  }
-
-  async function lerFoto() {
+  async function tentar(acao: () => Promise<void>) {
     setAviso("");
-    setLido("");
-    setLendo(true);
+    setOcupado(true);
     try {
-      const leitura = await api.lerFoto();
-      if (!leitura) return;
-      onFoto(leitura.caminho);
-      const achado = leitura.sugestao;
-      if (!achado) {
-        setAviso(t("catalogo.nao_reconhecido"));
-        setLido(leitura.texto.slice(0, 300));
-      } else if (!nome.trim()) {
-        onNome(nomeDe(achado));
-        onEscolhido(achado);
-      } else {
-        // Não apaga o que a pessoa já escreveu.
-        setLido(nomeDe(achado));
-      }
+      await acao();
     } catch (e) {
       setAviso(String(e));
     } finally {
-      setLendo(false);
+      setOcupado(false);
     }
   }
 
+  const lerNome = () =>
+    tentar(async () => {
+      const leitura = await api.lerFoto();
+      if (!leitura) return;
+      onFotos([leitura.caminho]);
+      if (leitura.sugestao) onReconhecido(leitura.sugestao);
+      const lidas = [...new Set(leitura.texto.split("\n").map((l) => l.trim().slice(0, 100)).filter((l) => l.length > 1))].slice(0, 30);
+      if (lidas.length === 0) setAviso(t("equipamentos.sem_texto"));
+      setMarcadas([]);
+      setLinhas(lidas);
+    });
+
   return (
     <div className="space-y-1.5">
-      <input
-        aria-label={t("catalogo.nome")}
-        placeholder={t("catalogo.nome")}
-        list="catalogo-equipamentos"
-        value={nome}
-        maxLength={200}
-        onChange={(e) => void digitar(e.target.value)}
-        className="w-full rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5"
-      />
-      <datalist id="catalogo-equipamentos">
-        {sugestoes.map((s) => (
-          <option key={nomeDe(s)} value={nomeDe(s)} />
-        ))}
-      </datalist>
-      <div className="flex flex-wrap gap-1.5">
-        <button type="button" disabled={lendo} onClick={() => void lerFoto()} className={botao}>
-          <Camera className="h-3.5 w-3.5" />
-          {t(lendo ? "catalogo.lendo" : "catalogo.ler_foto")}
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            void api.importar().then(
-              (n) => n !== null && setAviso(`${t("catalogo.importada")}: ${n}`),
-              (e) => setAviso(String(e)),
-            )
-          }
-          className={botao}
-        >
-          <FileUp className="h-3.5 w-3.5" />
-          {t("catalogo.importar")}
-        </button>
+      <div className="flex items-center gap-1">
+        <input aria-label={t("equipamentos.nome")} placeholder={t("equipamentos.nome")} value={nome} disabled className={`${campo} min-w-0 flex-1 disabled:opacity-70`} />
+        <BotaoIcone rotulo={t("equipamentos.ler_nome")} icone={ScanText} onClick={() => !ocupado && void lerNome()} />
+        <BotaoIcone rotulo={t("equipamentos.fotos")} icone={Camera} onClick={() => !ocupado && void tentar(async () => onFotos(await api.escolherFotos()))} />
+        <BotaoIcone rotulo={t("equipamentos.anexar_pdf")} icone={FileText} onClick={() => !ocupado && void tentar(async () => { const n = await api.anexarPdf(); setPdfs((v) => v + n); })} />
       </div>
-      {aviso && <p role="status" className="text-xs text-[var(--color-muted-foreground)]">{aviso}</p>}
-      {lido && (
-        <p className="text-xs">
-          {t("catalogo.lido")}: <span className="select-all whitespace-pre-line font-mono">{lido}</span>{" "}
-          <button type="button" onClick={() => void digitar(lido.split("\n")[0])} className="underline">
+      {(fotos > 0 || pdfs > 0) && (
+        <p className="text-xs text-[var(--color-muted-foreground)]">
+          {fotos > 0 && `${t("equipamentos.fotos_n")}: ${fotos} `}
+          {pdfs > 0 && `PDF: ${pdfs}`}
+        </p>
+      )}
+      {aviso && <p role="alert" className="text-xs text-[var(--status-err-fg)]">{aviso}</p>}
+      {linhas.length > 0 && (
+        <Modal titulo={t("equipamentos.escolher_texto")} fechar={t("comum.fechar")} onFechar={() => setLinhas([])}>
+          <ul className="max-h-72 overflow-auto">
+            {linhas.map((l, i) => (
+              <li key={l}>
+                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-[var(--color-surface-muted)]">
+                  <input type="checkbox" checked={marcadas.includes(i)} onChange={() => setMarcadas((m) => (m.includes(i) ? m.filter((x) => x !== i) : [...m, i]))} />
+                  {l}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            disabled={marcadas.length === 0}
+            onClick={() => {
+              onNomeLido([...marcadas].sort((a, b) => a - b).map((i) => linhas[i]).join(" ").slice(0, 200));
+              setLinhas([]);
+            }}
+            className={`w-full ${botaoPrimario} disabled:opacity-50`}
+          >
             {t("catalogo.usar")}
           </button>
-        </p>
+        </Modal>
       )}
     </div>
   );

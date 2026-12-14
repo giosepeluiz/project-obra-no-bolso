@@ -110,3 +110,23 @@ body {
   border-radius: 8px;
   padding: 4px;
 }
+
+/* Impressão e PDF: sai só o relatório. */
+.so-impressao {
+  display: none;
+}
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body > *:not(.so-impressao) {
+    display: none !important;
+  }
+  .so-impressao {
+    display: block;
+    print-color-adjust: exact;
+  }
+}

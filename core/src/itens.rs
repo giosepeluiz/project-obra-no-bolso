@@ -11,6 +11,10 @@ pub const TIPOS: [&str; 3] = ["simNao", "lado", "nivel"];
 /// Item que também cria um equipamento e aceita modelo e fotos.
 pub const ID_TOMADA: &str = "tomada-bancada";
 
+const ID_ESCADAS: &str = "dificuldade-escadas";
+const ID_ESCADAS_ANTIGO: &str = "escadas";
+const APOSENTADO_EM: &str = "2026-12-14T00:00:00Z";
+
 const MAX_OBS: usize = 500;
 const MAX_ROTULO: usize = 80;
 
@@ -27,7 +31,7 @@ pub struct ItemChecklist {
     pub excluido_em: Option<String>,
 }
 
-const FABRICA: [(&str, &str, &str, &str); 12] = [
+const FABRICA: [(&str, &str, &str, &str); 13] = [
     ("rodatampos", "Rodatampos", "bancada", "simNao"),
     ("rasgos", "Rasgos de escorrimento", "bancada", "lado"),
     ("rebaixo", "Rebaixo de escorrimento", "bancada", "lado"),
@@ -39,7 +43,9 @@ const FABRICA: [(&str, &str, &str, &str); 12] = [
     ("carro", "Precisa de carro de transporte", "logistica", "simNao"),
     ("grua", "Precisa de grua ou plataforma elevatória", "logistica", "simNao"),
     ("elevador", "Cabe no elevador", "logistica", "simNao"),
-    ("escadas", "Passa pelas escadas", "logistica", "simNao"),
+    (ID_ESCADAS, "Dificuldade com as escadas", "logistica", "nivel"),
+    // Aposentado: a pergunta era ao contrário, por isso as respostas antigas ficam nele.
+    (ID_ESCADAS_ANTIGO, "Passa pelas escadas", "logistica", "simNao"),
 ];
 
 pub fn itens_de_fabrica() -> Vec<ItemChecklist> {
@@ -51,9 +57,31 @@ pub fn itens_de_fabrica() -> Vec<ItemChecklist> {
             grupo: grupo.to_string(),
             tipo: tipo.to_string(),
             padrao_fabrica: true,
-            excluido_em: None,
+            excluido_em: (*id == ID_ESCADAS_ANTIGO).then(|| APOSENTADO_EM.to_string()),
         })
         .collect()
+}
+
+/// Acrescenta o item das escadas a uma lista já guardada. Quem renomeou ou excluiu o antigo
+/// fica como está.
+pub fn atualizar_lista(mut lista: Vec<ItemChecklist>) -> Vec<ItemChecklist> {
+    if lista.iter().any(|i| i.id == ID_ESCADAS) {
+        return lista;
+    }
+    let posicao = lista.iter().position(|i| i.id == ID_ESCADAS_ANTIGO);
+    if posicao.is_some_and(|p| lista[p].excluido_em.is_some() || !lista[p].rotulo.is_empty()) {
+        return lista;
+    }
+    if let Some(novo) = itens_de_fabrica().into_iter().find(|i| i.id == ID_ESCADAS) {
+        match posicao {
+            Some(p) => {
+                lista[p].excluido_em = Some(APOSENTADO_EM.into());
+                lista.insert(p, novo);
+            }
+            None => lista.push(novo),
+        }
+    }
+    lista
 }
 
 pub fn nome_do_item(item: &ItemChecklist) -> &str {
@@ -118,7 +146,8 @@ pub fn excluir_item(lista: &mut [ItemChecklist], id: &str, agora: &str) -> Resul
 pub fn restaurar_fabrica(lista: &mut Vec<ItemChecklist>) {
     for padrao in itens_de_fabrica() {
         match lista.iter_mut().find(|i| i.id == padrao.id) {
-            Some(existente) => existente.excluido_em = None,
+            Some(existente) if padrao.excluido_em.is_none() => existente.excluido_em = None,
+            Some(_) => {}
             None => lista.push(padrao),
         }
     }
@@ -207,6 +236,23 @@ mod testes {
 
     fn sim(lado: Option<&str>) -> Resposta {
         Resposta { tem: Some(true), lado: lado.map(Into::into), ..Default::default() }
+    }
+
+    #[test]
+    fn escadas_nova_entra_sem_inverter_respostas_antigas() {
+        let mut antiga = itens_de_fabrica();
+        antiga.retain(|i| i.id != ID_ESCADAS);
+        antiga.iter_mut().find(|i| i.id == ID_ESCADAS_ANTIGO).unwrap().excluido_em = None;
+        let nova = atualizar_lista(antiga.clone());
+        assert!(nova.iter().any(|i| i.id == ID_ESCADAS && i.excluido_em.is_none()));
+        assert!(nova.iter().any(|i| i.id == ID_ESCADAS_ANTIGO && i.excluido_em.is_some()));
+        assert_eq!(atualizar_lista(nova.clone()), nova);
+        let mut renomeada = antiga;
+        renomeada.iter_mut().find(|i| i.id == ID_ESCADAS_ANTIGO).unwrap().rotulo = "Escadas largas".into();
+        assert_eq!(atualizar_lista(renomeada.clone()), renomeada);
+        let mut restaurada = nova;
+        restaurar_fabrica(&mut restaurada);
+        assert!(restaurada.iter().any(|i| i.id == ID_ESCADAS_ANTIGO && i.excluido_em.is_some()));
     }
 
     #[test]

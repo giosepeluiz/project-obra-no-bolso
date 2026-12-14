@@ -1,3 +1,4 @@
+import { UsoDisco } from "./UsoDisco";
 import { DuplaConfirmacao, type Pedido } from "./ui";
 import { useState } from "react";
 import { Download, Info, Palette, RefreshCw, Shield, Sliders, Trash2, Upload, X, Monitor, Sun, Moon } from "lucide-react";
@@ -8,6 +9,7 @@ import { SobrePanel } from "./SobrePanel";
 type AbaConfig = "aparencia" | "opcoes" | "privacidade" | "atualizacoes" | "sobre";
 
 interface Props {
+  usoDisco: () => Promise<import("../api/tauri").UsoDisco>;
   aberto: boolean;
   abaInicial?: AbaConfig;
   bootstrap: BootstrapApp;
@@ -43,6 +45,7 @@ export function ConfiguracoesModal({
   onImportarDados,
   onApagarDadosLocais,
   onAbrirLink,
+  usoDisco,
 }: Props) {
   const [aba, setAba] = useState<AbaConfig>(abaInicial);
   const [pedidoLogo, setPedidoLogo] = useState<Pedido | null>(null);
@@ -359,6 +362,8 @@ export function ConfiguracoesModal({
                 <p className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4 text-sm leading-relaxed">
                   {t("privacidade.resumo")}
                 </p>
+                <UsoDisco idioma={idioma} medir={usoDisco} />
+
                 <div className="space-y-3 rounded-lg border border-[var(--color-border)] p-4">
                   <h3 className="text-sm font-bold">{t("config.backup_local")}</h3>
                   <div className="flex flex-wrap gap-2">

@@ -141,21 +141,23 @@ function Formulario({ idioma, tecnicos, onFechar, onInterpretarCoordenadas, onCr
 
         <div className="space-y-1.5">
           <Rotulo para="nova-coord">{t("localizacao.colar_link")}</Rotulo>
-          <input
-            id="nova-coord"
-            value={v.coordenadaOuLink}
-            onChange={(e) => mudar({ coordenadaOuLink: e.target.value })}
-            onBlur={() => void validarLink(v.coordenadaOuLink)}
-            placeholder="https://coordenadas.arqueirover.de/?c=38.768120,-9.165940"
-            className={campo}
-          />
-          <BotaoGps
-            t={t}
-            onPosicao={(c) => {
-              mudar({ coordenadaOuLink: c });
-              void validarLink(c);
-            }}
-          />
+          <div className="flex items-start gap-2">
+            <input
+              id="nova-coord"
+              value={v.coordenadaOuLink}
+              onChange={(e) => mudar({ coordenadaOuLink: e.target.value })}
+              onBlur={() => void validarLink(v.coordenadaOuLink)}
+              placeholder="https://coordenadas.arqueirover.de/?c=38.768120,-9.165940"
+              className={`${campo} min-w-0 flex-1`}
+            />
+            <BotaoGps
+              t={t}
+              onPosicao={(c) => {
+                mudar({ coordenadaOuLink: c });
+                void validarLink(c);
+              }}
+            />
+          </div>
           {coord?.linkCanonico && <p className="text-xs text-[var(--status-ok-fg)]">{coord.linkCanonico}</p>}
           {coord?.aviso && <p className="text-xs font-semibold text-[var(--status-warn-fg)]">{coord.aviso}</p>}
         </div>

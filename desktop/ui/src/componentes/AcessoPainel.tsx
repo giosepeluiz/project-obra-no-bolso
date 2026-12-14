@@ -88,17 +88,19 @@ export function AcessoPainel(props: Props) {
           {link ?? t("localizacao.nenhuma")}
         </p>
         {obra.localizacao.linkPendenteResolucao && <p className="text-xs text-[var(--status-warn-fg)]">{t("localizacao.link_curto_pendente")}</p>}
-        <input
-          aria-label={t("localizacao.colar_link")}
-          placeholder={t("localizacao.colar_link")}
-          value={entrada}
-          maxLength={2000}
-          onChange={(e) => setEntrada(e.target.value)}
-          onBlur={() => void gravarLocal()}
-          onKeyDown={(e) => e.key === "Enter" && void gravarLocal()}
-          className={campo}
-        />
-        <BotaoGps t={t} onPosicao={(c) => void gravarLocal(c)} />
+        <div className="flex items-start gap-2">
+          <input
+            aria-label={t("localizacao.colar_link")}
+            placeholder={t("localizacao.colar_link")}
+            value={entrada}
+            maxLength={2000}
+            onChange={(e) => setEntrada(e.target.value)}
+            onBlur={() => void gravarLocal()}
+            onKeyDown={(e) => e.key === "Enter" && void gravarLocal()}
+            className={`${campo} min-w-0 flex-1`}
+          />
+          <BotaoGps t={t} onPosicao={(c) => void gravarLocal(c)} />
+        </div>
         {aviso && (
           <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-[var(--status-warn-bg)] p-2 text-xs font-semibold text-[var(--status-warn-fg)]">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

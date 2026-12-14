@@ -2,6 +2,25 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.8.0] — 2026-12-14 (BETA)
+
+### Mudado
+- **PC:** "Capturar localização" fica ao lado do campo.
+- **PC, logística, bancada e conferência:** a linha inteira liga o interruptor e destaca-se ao passar o rato.
+- **PC:** os títulos dos grupos "Detalhes da bancada" e "Logística e entrega" ficaram em destaque.
+- "Passa pelas escadas" passou a **"Dificuldade com as escadas"**, com observação. As respostas antigas continuam nas obras onde foram dadas.
+- **PC, equipamentos:** separados em Cozinha, WC, Lavandaria e Outros; tipo em lista; nome preenchido pela marca e modelo ou lido numa foto, escolhendo o texto; fotos e anexar PDF. "Importar lista" saiu do ecrã.
+
+### Adicionado
+- **Arquivo automático (PC e Android):** a obra fica 2 dias na tela principal, passa para o Arquivo e, 15 dias depois, vai para a Lixeira. Desarquivar ou restaurar pede confirmação e recomeça a contagem. Nas obras que já existiam, a contagem começa nesta atualização.
+- **Lixeira:** selecionar vários para restaurar ou apagar, ações obra por obra e, ao apagar para sempre, aviso com o espaço que será libertado.
+- **Configurações:** espaço em disco ocupado pelo app.
+- **PC, aba Relatório** (substitui "Dados e Histórico"): todos os dados preenchidos da obra, só para leitura, com imprimir e exportar PDF com o logotipo da empresa ou do app. A edição dos dados e o histórico passaram para o botão "Editar dados", no topo.
+- **Desenho (PC e Android):** tipos de caneta (lápis, caneta, giz, pincel, canetão), borracha, texto com letra manuscrita, cores e espessuras em listas com exemplo. Limpar o desenho pede duas confirmações.
+
+### Corrigido
+- **PC:** o ecrã ficava em branco ao começar um desenho nas notas.
+
 ## [0.7.0] — 2026-12-14 (BETA)
 
 ### Mudado

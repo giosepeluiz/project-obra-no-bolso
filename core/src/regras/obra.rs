@@ -121,6 +121,7 @@ pub fn criar_obra(
         },
         anexos: Vec::new(),
         conclusao: ConclusaoObra::default(),
+        ciclo_em: Some(agora.to_string()),
         planilha: None,
         excluido_em: None,
     }

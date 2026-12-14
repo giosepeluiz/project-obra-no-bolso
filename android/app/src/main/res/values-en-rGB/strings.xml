@@ -170,7 +170,7 @@
     <string name="lixeira_col_tipo" formatted="false">Type</string>
     <string name="lixeira_confirmar_limpar" formatted="false">Type LIMPAR to confirm permanent deletion.</string>
     <string name="lixeira_limpar" formatted="false">Empty bin</string>
-    <string name="lixeira_restaurar_selecionados" formatted="false">Restore selected</string>
+    <string name="lixeira_restaurar_selecionados">Restore selected</string>
     <string name="lixeira_titulo" formatted="false">Bin</string>
     <string name="lixeira_vazia" formatted="false">The Bin is empty.</string>
     <string name="localizacao_abrir_mapa" formatted="false">Open in browser</string>
@@ -290,7 +290,7 @@
     <string name="catalogo_usar">Use</string>
     <string name="catalogo_invalida">The file has no valid list (brand;model).</string>
     <string name="arquivo_titulo" formatted="false">Archive</string>
-    <string name="arquivo_vazio" formatted="false">The Archive has no function yet.</string>
+    <string name="arquivo_vazio">No archived jobs.</string>
     <string name="config_titulo_curto" formatted="false">Settings</string>
     <string name="config_dados_moveis" formatted="false">Upload over mobile data</string>
     <string name="comum_mais" formatted="false">More options</string>
@@ -378,4 +378,39 @@
     <string name="equip_sem_digitalizador">Scanner unavailable. It needs Google Play services and, the first time, an internet connection.</string>
     <string name="equip_enviar">Send PDF</string>
     <string name="galeria_selecionar">Select</string>
+    <string name="itens_f_dificuldade_escadas">Trouble with the stairs</string>
+    <string name="desenho_ferramenta">Pen type</string>
+    <string name="desenho_cor">Colour</string>
+    <string name="desenho_espessura">Line width</string>
+    <string name="desenho_confirmar_limpar">Clear the whole drawing?</string>
+    <string name="desenho_f_lapis">Pencil</string>
+    <string name="desenho_f_caneta">Pen</string>
+    <string name="desenho_f_giz">Chalk</string>
+    <string name="desenho_f_pincel">Brush</string>
+    <string name="desenho_f_canetao">Marker</string>
+    <string name="desenho_f_borracha">Eraser</string>
+    <string name="desenho_f_texto">Text</string>
+    <string name="desenho_cor_preto">Black</string>
+    <string name="desenho_cor_marinho">Navy</string>
+    <string name="desenho_cor_azul">Blue</string>
+    <string name="desenho_cor_verde">Green</string>
+    <string name="desenho_cor_vermelho">Red</string>
+    <string name="desenho_cor_laranja">Orange</string>
+    <string name="desenho_cor_amarelo">Yellow</string>
+    <string name="desenho_cor_roxo">Purple</string>
+    <string name="desenho_cor_castanho">Brown</string>
+    <string name="desenho_cor_cinza">Grey</string>
+    <string name="arquivo_explicacao">Jobs arrive here 2 days after being created and go to the Bin after 15 days.</string>
+    <string name="arquivo_desarquivar">Unarchive</string>
+    <string name="arquivo_vai_para_lixeira">Moves to the Bin in %1$d day(s)</string>
+    <string name="arquivo_confirmar">Unarchive %1$s? The day count starts again.</string>
+    <string name="lixeira_apagar">Delete forever</string>
+    <string name="lixeira_apagar_selecionados">Delete selected</string>
+    <string name="lixeira_selecionar_todos">Select all</string>
+    <string name="lixeira_confirmar_restaurar">Restore %1$d item(s)?</string>
+    <string name="lixeira_confirmar_apagar">Delete %1$d item(s) forever, with data, photos and notes? This frees %2$s. It cannot be undone.</string>
+    <string name="lixeira_espaco">This frees %1$s.</string>
+    <string name="espaco_titulo">Disk space</string>
+    <string name="espaco_neste_aparelho">Obra no Bolso uses %1$s on this device.</string>
+    <string name="espaco_livre">%1$s free of %2$s</string>
 </resources>

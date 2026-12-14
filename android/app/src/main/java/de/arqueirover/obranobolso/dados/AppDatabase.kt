@@ -22,7 +22,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TecnicoEntity::class,
         DocumentoEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -74,6 +74,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRACAO_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE obras ADD COLUMN cicloEm TEXT")
+            }
+        }
+
         @Volatile
         private var instancia: AppDatabase? = null
 
@@ -85,7 +91,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "obra_no_bolso.db"
                 )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4)
+                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5)
                     .build()
                 instancia = nova
                 nova
