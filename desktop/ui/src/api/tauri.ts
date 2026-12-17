@@ -7,67 +7,76 @@ import type {
   ItemCatalogo,
   ItemChecklist,
   LeituraFoto,
+  PlanilhaDrive,
   Resposta,
   ConfigSincronizada,
   ContextoFoto,
+  CapturaScannerInput,
+  EstadoVerificacaoAtualizacao,
   IndiceLixeira,
   ModoEquipamentosPredio,
   Obra,
   RespostaCoordenada,
   RespostaExportacaoPasta,
+  ResultadoAplicacaoAtualizacao,
+  ResultadoCapturaScanner,
+  ResumoPlanilhaSync,
+  ResumoSincroniaDrive,
+  ScannerInfo,
+  StatusGoogleDrive,
   TipoNota,
-} from "../tipos";
+} from "../types";
 
 export interface NovaObraPayload {
-  nome: string;
-  ehPredio: boolean;
+  name: string;
+  isBuilding: boolean;
   fo: string;
-  orc: string;
-  cliente: string;
-  donoDaObra: string;
-  telefone: string;
-  telefoneDono: string;
-  contato: string;
+  quote: string;
+  client: string;
+  owner: string;
+  phone: string;
+  ownerPhone: string;
+  contact: string;
   material: string;
-  espessura: string;
-  frentes: string;
-  instalacao: string;
-  pormenores: string;
-  dataVisita: string;
-  tecnico: string;
-  morada: string;
-  coordenadaOuLink: string;
+  thickness: string;
+  edges: string;
+  installation: string;
+  details: string;
+  visitDate: string;
+  technician: string;
+  address: string;
+  coordinateOrLink: string;
 }
 
 export interface EquipamentoPayload {
-  obraId: string;
-  equipamentoId?: string | null;
-  categoria: string;
-  rotulo: string;
-  marca: string;
-  modelo: string;
-  referencia: string;
-  instalacao: string;
-  origemFornecido: boolean;
-  medidaCorte: string;
-  observacao: string;
+  jobId: string;
+  applianceId?: string | null;
+  category: string;
+  label: string;
+  brand: string;
+  model: string;
+  reference: string;
+  installation: string;
+  providedByCompany: boolean;
+  cutoutSize: string;
+  notes: string;
 }
 
 export interface NotaDesenhoPayload {
-  obraId: string;
-  notaId?: string | null;
-  titulo: string;
+  jobId: string;
+  noteId?: string | null;
+  title: string;
   pngBase64: string;
-  tracosJson: string;
-  fundoFotoId?: string | null;
-  quadriculado: boolean;
-  limparComHistorico: boolean;
+  strokesJson: string;
+  backgroundPhotoId?: string | null;
+  grid: boolean;
+  clearWithHistory: boolean;
 }
 
 export interface ApiDesktop {
   obterBootstrap: () => Promise<BootstrapApp>;
-  criarObra: (input: NovaObraPayload) => Promise<{ obra: Obra; avisoCoordenada?: string | null }>;
-  atualizarDadosObra: (input: Partial<NovaObraPayload> & { obraId: string }) => Promise<{ obra: Obra; avisoCoordenada?: string | null }>;
+  criarObra: (input: NovaObraPayload) => Promise<{ job: Obra; coordinateWarning?: string | null }>;
+  atualizarDadosObra: (input: Partial<NovaObraPayload> & { jobId: string }) => Promise<{ job: Obra; coordinateWarning?: string | null }>;
   concluirObra: (obraId: string, pendencias: string[]) => Promise<Obra>;
   adicionarNota: (obraId: string, tipo: TipoNota, texto: string, comoAcesso: boolean) => Promise<Obra>;
   editarNota: (obraId: string, notaId: string, novoTexto: string) => Promise<Obra>;
@@ -78,12 +87,13 @@ export interface ApiDesktop {
   editarCategoria: (id: string, novoRotulo: string, novoGrupo: string) => Promise<CategoriaEquipamento[]>;
   excluirCategoria: (id: string) => Promise<CategoriaEquipamento[]>;
   restaurarCategoriasPadrao: () => Promise<CategoriaEquipamento[]>;
+  salvarDigitalizacao: (obraId: string, base64: string) => Promise<import("../types").Obra>;
   enviarArquivosObra: (
     obraId: string,
     contexto: ContextoFoto,
     caminhos: string[],
     mutarAudioVideo: boolean
-  ) => Promise<{ obra: Obra; avisos: string[]; arquivosAdicionados: number }>;
+  ) => Promise<{ job: Obra; warnings: string[]; filesAdded: number }>;
   lerFotoDataUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
   lerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
   exportarFotosSelecionadas: (
@@ -115,13 +125,16 @@ export interface ApiDesktop {
   lerMidiaNota: (obraId: string, notaId: string) => Promise<string>;
   sugerirEquipamentos: (consulta: string) => Promise<ItemCatalogo[]>;
   importarCatalogo: (origem: string) => Promise<number>;
+  listarEquipamentos: () => Promise<ItemCatalogo[]>;
+  infoBase: () => Promise<import("../types").InfoBase>;
+  atualizarBase: (forcar: boolean) => Promise<import("../types").InfoBase>;
   lerFotoEquipamento: (caminho: string) => Promise<LeituraFoto>;
   responderItem: (obraId: string, itemId: string, resposta: Resposta) => Promise<Obra>;
   adicionarItemChecklist: (rotulo: string, grupo: string, tipo: string) => Promise<ItemChecklist[]>;
   editarItemChecklist: (id: string, rotulo: string, grupo: string) => Promise<ItemChecklist[]>;
   excluirItemChecklist: (id: string) => Promise<ItemChecklist[]>;
   restaurarItensChecklist: () => Promise<ItemChecklist[]>;
-  enviarFotosEquipamento: (obraId: string, equipamentoId: string, caminhos: string[]) => Promise<{ obra: Obra; avisos: string[] }>;
+  enviarFotosEquipamento: (obraId: string, equipamentoId: string, caminhos: string[]) => Promise<{ job: Obra; avisos?: string[]; warnings?: string[] }>;
   adicionarApartamento: (obraId: string, nome: string) => Promise<Obra>;
   atualizarModoEquipamentosPredio: (obraId: string, modo: ModoEquipamentosPredio) => Promise<Obra>;
   salvarNotaDesenho: (input: NotaDesenhoPayload) => Promise<Obra>;
@@ -132,6 +145,23 @@ export interface ApiDesktop {
   selecionarArquivosDialogo: (multiplo?: boolean, filtros?: { name: string; extensions: string[] }[]) => Promise<string[]>;
   selecionarPastaDialogo: () => Promise<string | null>;
   salvarArquivoDialogo: (padrao: string, ext: string[]) => Promise<string | null>;
+  statusGoogleDrive?: () => Promise<StatusGoogleDrive>;
+  conectarGoogleDrive?: () => Promise<StatusGoogleDrive>;
+  desconectarGoogleDrive?: () => Promise<StatusGoogleDrive>;
+  buscarPlanilhasDrive?: () => Promise<PlanilhaDrive[]>;
+  sincronizarGoogleDrive?: () => Promise<ResumoSincroniaDrive>;
+  escolherPlanilhaDrive?: () => Promise<PlanilhaDrive | null>;
+  validarEVincularPlanilha?: (spreadsheetIdOuUrl: string, nome: string) => Promise<ResumoPlanilhaSync>;
+  sincronizarPlanilhas?: () => Promise<ResumoPlanilhaSync>;
+  listarScanners?: () => Promise<ScannerInfo[]>;
+  capturarPaginaScanner?: (input: CapturaScannerInput) => Promise<ResultadoCapturaScanner>;
+  verificarAtualizacaoRemota?: () => Promise<EstadoVerificacaoAtualizacao>;
+  baixarEAplicarAtualizacao?: (
+    versaoCandidata: string,
+    urlAsset: string,
+    nomeAsset: string,
+    sha256Esperado: string
+  ) => Promise<ResultadoAplicacaoAtualizacao>;
 }
 
 export const apiTauri: ApiDesktop = {
@@ -151,6 +181,7 @@ export const apiTauri: ApiDesktop = {
     invoke("editar_categoria_cmd", { id, novoRotulo, novoGrupo }),
   excluirCategoria: (id) => invoke("excluir_categoria_cmd", { id }),
   restaurarCategoriasPadrao: () => invoke("restaurar_categorias_padrao_cmd"),
+  salvarDigitalizacao: async (obraId, base64) => (await invoke<{ job: import("../types").Obra }>("salvar_digitalizacao_cmd", { obraId, base64 })).job,
   enviarArquivosObra: (obraId, contexto, caminhos, mutarAudioVideo) =>
     invoke("enviar_arquivos_obra_cmd", { obraId, contexto, caminhos, mutarAudioVideo }),
   lerMiniaturaAnexo: (obraId, anexoId) => invoke("ler_miniatura_anexo_cmd", { obraId, anexoId }),
@@ -186,6 +217,9 @@ export const apiTauri: ApiDesktop = {
   lerMidiaNota: (obraId, notaId) => invoke("ler_midia_nota_cmd", { obraId, notaId }),
   sugerirEquipamentos: (consulta) => invoke("sugerir_equipamentos_cmd", { consulta }),
   importarCatalogo: (origem) => invoke("importar_catalogo_cmd", { origem }),
+  listarEquipamentos: () => invoke("listar_equipamentos_cmd"),
+  infoBase: () => invoke("info_base_cmd"),
+  atualizarBase: (forcar) => invoke("atualizar_base_cmd", { forcar }),
   lerFotoEquipamento: (caminho) => invoke("ler_foto_equipamento_cmd", { caminho }),
   responderItem: (obraId, itemId, resposta) => invoke("responder_item_obra_cmd", { obraId, itemId, resposta }),
   adicionarItemChecklist: (rotulo, grupo, tipo) => invoke("adicionar_item_checklist_cmd", { rotulo, grupo, tipo }),
@@ -220,11 +254,30 @@ export const apiTauri: ApiDesktop = {
     });
     return res ?? null;
   },
+  statusGoogleDrive: () => invoke("status_google_drive_cmd"),
+  conectarGoogleDrive: () => invoke("conectar_google_drive_cmd"),
+  desconectarGoogleDrive: () => invoke("desconectar_google_drive_cmd"),
+  buscarPlanilhasDrive: () => invoke("buscar_planilhas_drive_cmd"),
+  sincronizarGoogleDrive: () => invoke("sincronizar_google_drive_cmd"),
+  escolherPlanilhaDrive: () => invoke("escolher_planilha_drive_cmd"),
+  validarEVincularPlanilha: (spreadsheetIdOuUrl, nome) =>
+    invoke("validar_e_vincular_planilha_cmd", { spreadsheetIdOuUrl, nome }),
+  sincronizarPlanilhas: () => invoke("sincronizar_planilhas_cmd"),
+  listarScanners: () => invoke("listar_scanners_cmd"),
+  capturarPaginaScanner: (input) => invoke("capturar_pagina_scanner_cmd", { input }),
+  verificarAtualizacaoRemota: () => invoke("verificar_atualizacao_remota_cmd"),
+  baixarEAplicarAtualizacao: (versaoCandidata, urlAsset, nomeAsset, sha256Esperado) =>
+    invoke("baixar_e_aplicar_atualizacao_cmd", {
+      versaoCandidata,
+      urlAsset,
+      nomeAsset,
+      sha256Esperado,
+    }),
 };
 
 export interface UsoDisco {
-  midia: number;
+  media: number;
   total: number;
-  discoLivre: number;
-  discoTotal: number;
+  freeDisk: number;
+  totalDisk: number;
 }

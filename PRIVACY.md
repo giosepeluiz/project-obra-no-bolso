@@ -21,9 +21,10 @@ Esta política explica de forma direta como o **Obra no Bolso** trata os dados n
 2. **OpenStreetMap / Nominatim e mapas:** apenas quando você solicita a captura ou visualização de endereço/mapa na tela de Localização, enviando somente as coordenadas geográficas para obter o endereço aproximado ou blocos do mapa.
 3. **Resolução de links curtos de mapa:** apenas quando você cola um link curto (ex.: `maps.app.goo.gl`), seguindo redirecionamentos HTTPS sem cookies para ler as coordenadas finais.
 4. **Verificação de atualizações (builds publicadas):** consulta as releases oficiais no GitHub. O GitHub pode registrar o endereço IP da requisição conforme a política própria do serviço.
+5. **Base de encastres:** uma vez por dia, ou quando você toca em "Atualizar bases de dados", o aplicativo descarrega do Google Drive da marmoraria uma lista pública de medidas de equipamentos. Nada seu é enviado; como em qualquer descarga, o Google recebe o endereço IP do pedido. A cópia fica no aparelho e funciona sem internet.
 
 ## 5. Permissões no Android e no Windows
-- **Câmera e armazenamento local:** usadas somente quando você abre a câmera para registrar fotos ou vídeos.
+- **Câmera e armazenamento local:** usadas somente quando você abre a câmera para registrar fotos ou vídeos ou digitalizar um desenho técnico (no PC e no Android).
 - **Microfone:** usado somente quando você grava uma nota de áudio ou de vídeo (ou um vídeo com áudio ativo). A gravação fica no aparelho.
 - **Localização (GPS):** usada somente quando você toca em capturar localização na obra; nunca em segundo plano.
 - **Localização no PC:** só quando você toca em capturar. Usa o serviço de localização do Windows, que pode consultar a Microsoft (por exemplo, com as redes Wi-Fi próximas) conforme as configurações do seu Windows.

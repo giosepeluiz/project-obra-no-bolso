@@ -1,0 +1,349 @@
+package de.arqueirover.obranobolso.ui.screens
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.os.Build
+import de.arqueirover.obranobolso.ui.common.ToastBus
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.ViewList
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import de.arqueirover.obranobolso.R
+import de.arqueirover.obranobolso.data.FotoEntity
+import de.arqueirover.obranobolso.core.Compartilhar
+import de.arqueirover.obranobolso.core.Legenda
+import de.arqueirover.obranobolso.core.Midia
+import de.arqueirover.obranobolso.ui.common.BotaoWhatsApp
+import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
+import de.arqueirover.obranobolso.ui.common.SeloDrive
+import de.arqueirover.obranobolso.ui.common.dataLegivel
+import de.arqueirover.obranobolso.ui.common.estadoDrivePorStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** O que a galeria precisa saber e fazer, igual em todas as seções. */
+class AcoesGaleria(
+    val visao: String, // "miniaturas" | "detalhes" | "lista"
+    val onVisao: (String) -> Unit,
+    val onExcluir: (List<FotoEntity>) -> Unit,
+    val onLegenda: (FotoEntity, Legenda) -> Unit,
+    val driveLigado: Boolean = false,
+)
+
+@Composable
+private fun Miniatura(foto: FotoEntity, modifier: Modifier) {
+    val context = LocalContext.current
+    var imagem by remember(foto.id) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(foto.id) {
+        imagem = withContext(Dispatchers.IO) { runCatching { Midia.miniatura(context, foto) }.getOrNull() }
+    }
+    Box(modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        imagem?.let {
+            Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
+/**
+ * Galeria de fotos com três modos de ver, seleção de várias, download e Lixeira.
+ * Não rola sozinha: quem a usa decide a rolagem.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGaleria) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var marcadas by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var aberta by rememberSaveable { mutableStateOf<String?>(null) }
+    var excluir by remember { mutableStateOf<List<FotoEntity>>(emptyList()) }
+    var aBaixar by remember { mutableStateOf<List<FotoEntity>>(emptyList()) }
+    val selecao = fotos.filter { it.id in marcadas }
+    var escolhendo by rememberSaveable { mutableStateOf(false) }
+    val selecionando = escolhendo || selecao.isNotEmpty()
+    fun sair() {
+        marcadas = emptyList()
+        escolhendo = false
+    }
+
+    val salvas = stringResource(R.string.galeria_salvas)
+    val semPermissao = stringResource(R.string.galeria_erro_salvar)
+    fun gravar(lista: List<FotoEntity>) = scope.launch {
+        val n = withContext(Dispatchers.IO) { Midia.baixar(context, lista, nomes) }
+        val tudoCerto = n == lista.size
+        val texto = if (tudoCerto) salvas.replace("{n}", "$n") else "$semPermissao (${lista.size - n})"
+        if (tudoCerto) ToastBus.sucesso(texto) else ToastBus.aviso(texto)
+        marcadas = emptyList()
+    }
+    val pedirEscrita = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) gravar(aBaixar) else ToastBus.aviso(semPermissao)
+    }
+    fun baixar(lista: List<FotoEntity>) {
+        // Até o Android 9 é preciso permissão para escrever na pasta de Imagens.
+        val precisa = Build.VERSION.SDK_INT < 29 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        if (precisa) {
+            aBaixar = lista
+            pedirEscrita.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            gravar(lista)
+        }
+    }
+    fun alternar(id: String) {
+        marcadas = if (id in marcadas) marcadas - id else marcadas + id
+    }
+    fun tocar(f: FotoEntity) = if (selecionando) alternar(f.id) else aberta = f.id
+    BackHandler(enabled = selecionando) { sair() }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (selecionando) {
+                IconButton(onClick = { sair() }) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.fotos_limpar_selecao))
+                }
+                Text(stringResource(R.string.fotos_selecionadas_n).replace("{n}", "${selecao.size}"), Modifier.weight(1f))
+                IconButton(onClick = { marcadas = fotos.map { it.id } }) {
+                    Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.fotos_selecionar_todas))
+                }
+                if (selecao.isNotEmpty()) BotaoWhatsApp { Compartilhar.copiasDeFotos(it, selecao, nomes) }
+                IconButton(enabled = selecao.isNotEmpty(), onClick = { baixar(selecao) }) {
+                    Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.comum_baixar))
+                }
+                IconButton(enabled = selecao.isNotEmpty(), onClick = { excluir = selecao }) {
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.fotos_mover_lixeira))
+                }
+            } else {
+                TextButton(onClick = { escolhendo = true }, enabled = fotos.isNotEmpty()) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                    Text(" ${stringResource(R.string.galeria_selecionar)}")
+                }
+                Box(Modifier.weight(1f))
+                listOf(
+                    Triple("miniaturas", Icons.Rounded.GridView, R.string.galeria_miniaturas),
+                    Triple("detalhes", Icons.Rounded.ViewAgenda, R.string.galeria_detalhes),
+                    Triple("lista", Icons.Rounded.ViewList, R.string.galeria_lista),
+                ).forEach { (v, icone, nome) ->
+                    IconButton(onClick = { acoes.onVisao(v) }) {
+                        Icon(
+                            icone,
+                            contentDescription = stringResource(nome),
+                            tint = if (acoes.visao == v) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (acoes.visao == "miniaturas") {
+            fotos.chunked(3).forEach { linha ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    linha.forEach { f ->
+                        Box(
+                            Modifier.weight(1f).aspectRatio(1f)
+                                .combinedClickable(onClick = { tocar(f) }, onLongClick = { alternar(f.id) }),
+                        ) {
+                            Miniatura(f, Modifier.fillMaxSize())
+                            if (selecionando) Marca(f.id in marcadas, Modifier.align(Alignment.TopEnd))
+                            if (acoes.driveLigado) {
+                                SeloDrive(
+                                    estado = estadoDrivePorStatus(f.estadoEnvio),
+                                    emMiniatura = true,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
+                                )
+                            }
+                        }
+                    }
+                    repeat(3 - linha.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+        } else {
+            val detalhes = acoes.visao == "detalhes"
+            fotos.forEach { f ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .combinedClickable(onClick = { tocar(f) }, onLongClick = { alternar(f.id) })
+                        .padding(vertical = if (detalhes) 6.dp else 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (selecionando) Marca(f.id in marcadas, Modifier)
+                    Miniatura(f, Modifier.size(if (detalhes) 88.dp else 40.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            nomes[f.id].orEmpty(),
+                            maxLines = if (detalhes) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (detalhes) {
+                            Text(
+                                "${dataLegivel(f.capturadaEm)} · ${f.bytes / 1024} KB · ${f.formato.uppercase()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val texto = Legenda.ler(f.legendaJson).texto
+                            if (texto.isNotEmpty()) {
+                                Text(texto, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    if (acoes.driveLigado) {
+                        SeloDrive(estado = estadoDrivePorStatus(f.estadoEnvio))
+                    }
+                    if (!selecionando) BotaoWhatsApp { Compartilhar.copiasDeFotos(it, listOf(f), nomes) }
+                }
+            }
+        }
+    }
+
+    fotos.firstOrNull { it.id == aberta }?.let { foto ->
+        Visor(
+            foto = foto,
+            nome = nomes[foto.id].orEmpty(),
+            onFechar = { aberta = null },
+            onBaixar = { baixar(listOf(foto)) },
+            onExcluir = { excluir = listOf(foto) },
+            onLegenda = { acoes.onLegenda(foto, it) },
+        )
+    }
+
+    if (excluir.isNotEmpty()) {
+        val alvo = excluir
+        DuplaConfirmacao(
+            pergunta = stringResource(R.string.galeria_excluir).replace("{n}", "${alvo.size}"),
+            onConfirmar = {
+                acoes.onExcluir(alvo)
+                marcadas = emptyList()
+                aberta = null
+            },
+            onFechar = { excluir = emptyList() },
+        )
+    }
+}
+
+@Composable
+private fun Marca(marcada: Boolean, modifier: Modifier) {
+    Icon(
+        if (marcada) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+        contentDescription = null,
+        tint = if (marcada) MaterialTheme.colorScheme.primary else Color.White,
+        modifier = modifier.padding(4.dp).size(24.dp),
+    )
+}
+
+/** Foto em tela cheia, já com a legenda como ela sairá no download. */
+@Composable
+private fun Visor(
+    foto: FotoEntity,
+    nome: String,
+    onFechar: () -> Unit,
+    onBaixar: () -> Unit,
+    onExcluir: () -> Unit,
+    onLegenda: (Legenda) -> Unit,
+) {
+    val context = LocalContext.current
+    var editar by remember { mutableStateOf(false) }
+    var mudanca by remember { mutableStateOf<Legenda?>(null) }
+    val legenda = Legenda.ler(foto.legendaJson)
+    var imagem by remember(foto.id) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(foto.id, foto.legendaJson) {
+        imagem = withContext(Dispatchers.IO) {
+            runCatching {
+                val bmp = Midia.jpegDaFoto(context, foto)?.let { Midia.decodificar(it, 1600) }
+                if (bmp != null && legenda.texto.isNotBlank()) Midia.desenharLegenda(bmp, legenda) else bmp
+            }.getOrNull()
+        }
+    }
+    Dialog(onDismissRequest = onFechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onFechar) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.comum_fechar), tint = Color.White)
+                }
+                Text(nome, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                IconButton(onClick = { editar = true }) {
+                    Icon(Icons.Rounded.TextFields, contentDescription = stringResource(R.string.legenda_titulo), tint = Color.White)
+                }
+                BotaoWhatsApp(cor = Color.White) { Compartilhar.copiasDeFotos(it, listOf(foto), mapOf(foto.id to nome)) }
+                IconButton(onClick = onBaixar) {
+                    Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.comum_baixar), tint = Color.White)
+                }
+                IconButton(onClick = onExcluir) {
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.comum_excluir), tint = Color.White)
+                }
+            }
+            imagem?.let {
+                Image(it.asImageBitmap(), contentDescription = nome, modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
+            } ?: Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.comum_carregando), color = Color.White)
+            }
+        }
+    }
+    if (editar) {
+        LegendaEditor(
+            inicial = legenda,
+            onAplicar = { nova -> if (legenda.texto.isEmpty()) onLegenda(nova) else if (nova != legenda) mudanca = nova },
+            onFechar = { editar = false },
+        )
+    }
+    // Alterar um texto já guardado pede confirmação.
+    mudanca?.let { nova ->
+        DuplaConfirmacao(
+            pergunta = stringResource(R.string.legenda_confirmar),
+            onConfirmar = { onLegenda(nova) },
+            onFechar = { mudanca = null },
+        )
+    }
+}

@@ -7,7 +7,42 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Fonte única da versão: lê a versão do workspace em ../Cargo.toml (PADROES §1.5)
+// Lê config/google.local.toml (opcional e fora do Git) para injetar Client ID Android no BuildConfig.
+fun lerTomlSimples(arquivo: java.io.File, secaoAlvo: String, chaveAlvo: String): String {
+    if (!arquivo.exists()) return ""
+    var secao = ""
+    for (bruta in arquivo.readLines()) {
+        val linha = bruta.substringBefore("#").trim()
+        if (linha.isEmpty()) continue
+        if (linha.startsWith("[") && linha.endsWith("]")) {
+            secao = linha.substring(1, linha.length - 1)
+            continue
+        }
+        if (secao != secaoAlvo) continue
+        val idx = linha.indexOf('=')
+        if (idx <= 0) continue
+        if (linha.substring(0, idx).trim() == chaveAlvo) {
+            return linha.substring(idx + 1).trim().trim('"', '\'').trim()
+        }
+    }
+    return ""
+}
+
+fun resolverAppIdNumerico(numeroConfig: String, clientId: String): String {
+    val limpo = numeroConfig.trim()
+    if (limpo.isNotEmpty() && limpo.all { it in '0'..'9' }) return limpo
+    val prefixo = clientId.trim().substringBefore('-').trim()
+    if (prefixo.isNotEmpty() && prefixo.all { it in '0'..'9' }) return prefixo
+    return ""
+}
+
+val googleLocalToml = rootProject.file("../config/google.local.toml")
+val googleClientDebug = lerTomlSimples(googleLocalToml, "android", "client_id_debug").replace("\"", "\\\"")
+val googleClientRelease = lerTomlSimples(googleLocalToml, "android", "client_id_release").replace("\"", "\\\"")
+val googlePickerApiKey = lerTomlSimples(googleLocalToml, "picker", "api_key").replace("\"", "\\\"")
+val googleAppIdRaw = lerTomlSimples(googleLocalToml, "projeto", "numero_do_projeto").replace("\"", "\\\"")
+
+// Fonte única da versão: lê a versão do workspace em ../Cargo.toml
 val versaoRaiz: String = run {
     val cargoToml = rootProject.file("../Cargo.toml").readText()
     val match = Regex("""(?m)^version\s*=\s*"([^"]+)"""").find(cargoToml)
@@ -49,7 +84,20 @@ android {
     }
 
     buildTypes {
+        debug {
+            val cid = googleClientDebug.ifEmpty { googleClientRelease }
+            val appIdDebug = resolverAppIdNumerico(googleAppIdRaw, cid)
+            buildConfigField("boolean", "GOOGLE_CONFIGURADO", cid.isNotEmpty().toString())
+            buildConfigField("String", "GOOGLE_ANDROID_CLIENT_ID", "\"$cid\"")
+            buildConfigField("String", "GOOGLE_PICKER_API_KEY", "\"$googlePickerApiKey\"")
+            buildConfigField("String", "GOOGLE_APP_ID", "\"$appIdDebug\"")
+        }
         release {
+            val appIdRelease = resolverAppIdNumerico(googleAppIdRaw, googleClientRelease.ifEmpty { googleClientDebug })
+            buildConfigField("boolean", "GOOGLE_CONFIGURADO", googleClientRelease.isNotEmpty().toString())
+            buildConfigField("String", "GOOGLE_ANDROID_CLIENT_ID", "\"$googleClientRelease\"")
+            buildConfigField("String", "GOOGLE_PICKER_API_KEY", "\"$googlePickerApiKey\"")
+            buildConfigField("String", "GOOGLE_APP_ID", "\"$appIdRelease\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -107,6 +155,7 @@ dependencies {
     // OCR no próprio aparelho (modelo latino incluído no APK)
     implementation(libs.mlkit.text.recognition)
     implementation(libs.mlkit.document.scanner)
+    implementation(libs.play.services.auth)
 
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
@@ -117,4 +166,5 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation("org.json:json:20240303")
 }

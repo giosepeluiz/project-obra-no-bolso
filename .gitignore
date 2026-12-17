@@ -45,3 +45,6 @@ installer/payload/
 android/.kotlin/
 desktop/src-tauri/gen/
 installer/gen/
+
+# Código-fonte do libjxl baixado para compilar (veja o README)
+third_party/

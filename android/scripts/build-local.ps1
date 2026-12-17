@@ -4,8 +4,11 @@ $wsTemp = "C:\Users\giosepeluiz\AppData\Local\Temp\obra-android-ws"
 $andTemp = "$wsTemp\android"
 $apkOut = "C:\Users\giosepeluiz\AppData\Local\Temp\obra-no-bolso-android-build\app\outputs\apk"
 
-New-Item -ItemType Directory -Force -Path "$wsTemp\provas\keys", $andTemp | Out-Null
+New-Item -ItemType Directory -Force -Path "$wsTemp\provas\keys", "$wsTemp\config", $andTemp | Out-Null
 Copy-Item "$root\Cargo.toml" "$wsTemp\Cargo.toml" -Force
+if (Test-Path "$root\config\google.local.toml") {
+    Copy-Item "$root\config\google.local.toml" "$wsTemp\config\google.local.toml" -Force
+}
 if (Test-Path "$root\provas\keys\debug.keystore") {
     Copy-Item "$root\provas\keys\debug.keystore" "$wsTemp\provas\keys\debug.keystore" -Force
 }

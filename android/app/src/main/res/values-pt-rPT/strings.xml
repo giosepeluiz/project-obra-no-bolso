@@ -144,7 +144,7 @@
     <string name="fotos_baixar_zip" formatted="false">Descarregar ZIP</string>
     <string name="fotos_enviar_ou_arrastar" formatted="false">Arraste fotos, vídeos ou PDFs para aqui ou clique em Enviar ficheiros</string>
     <string name="fotos_limpar_selecao" formatted="false">Limpar seleção</string>
-    <string name="fotos_mover_lixeira" formatted="false">Mover selecionadas para a Reciclagem</string>
+    <string name="fotos_mover_lixeira" formatted="false">Eliminar selecionadas</string>
     <string name="fotos_original_jxl" formatted="false">Lossless JXL (JPEG original preservado)</string>
     <string name="fotos_proxima" formatted="false">Seguinte</string>
     <string name="fotos_selecionadas_n" formatted="false">{n} selecionada(s)</string>
@@ -413,4 +413,208 @@
     <string name="espaco_titulo">Espaço em disco</string>
     <string name="espaco_neste_aparelho">O Obra no Bolso ocupa %1$s neste telemóvel.</string>
     <string name="espaco_livre">%1$s livres de %2$s</string>
+    <string name="nav_obras">Obras</string>
+    <string name="nav_arquivo">Arquivo</string>
+    <string name="arquivo_em_breve">Espaço reservado para uma próxima função.</string>
+    <string name="lista_sem_retificacoes">Ainda não há retificações adicionadas.</string>
+    <string name="fotos_vista_miniaturas">Miniaturas</string>
+    <string name="fotos_vista_detalhes">Detalhes</string>
+    <string name="fotos_vista_lista">Lista</string>
+    <string name="fotos_selecionar">Selecionar</string>
+    <string name="fotos_confirmar_lixeira">Eliminar %1$d fotografia(s) permanentemente?</string>
+    <string name="notas_adicionar_botao">Adicionar nota</string>
+    <string name="notas_menu_texto">Texto</string>
+    <string name="notas_menu_foto">Fotografia</string>
+    <string name="notas_confirmar_excluir">Eliminar esta nota?</string>
+    <string name="notas_confirmar_editar">Alterar esta nota? A versão anterior fica no histórico.</string>
+    <string name="acesso_menu_nota">Nota de acesso</string>
+    <string name="acesso_menu_video">Vídeo</string>
+    <string name="equipamentos_confirmar_excluir">Eliminar este equipamento?</string>
+    <string name="dados_confirmar_editar">Alterar este campo? O valor anterior fica no histórico.</string>
+    <string name="lista_filtrar">Filtrar obras</string>
+    <string name="lista_redimensionar">Arraste para mudar a largura (duplo clique repõe)</string>
+    <string name="material_dica">Escreva a marca ou a cor</string>
+    <string name="localizacao_precisao">Precisão aproximada</string>
+    <string name="instalacao_opcao1">Inferior</string>
+    <string name="instalacao_opcao2">Superior</string>
+    <string name="instalacao_opcao3">À face</string>
+    <string name="instalacao_opcao3_flush">Flush (à face)</string>
+    <string name="instalacao_opcao4">Pousado</string>
+    <string name="instalacao_opcao5">Em pedra</string>
+    <string name="equipamentos_nome">Equipamento</string>
+    <string name="equipamentos_tipo">Tipo</string>
+    <string name="equipamentos_ler_nome">Ler o nome numa fotografia</string>
+    <string name="equipamentos_fotos">Adicionar fotografias</string>
+    <string name="equipamentos_anexar_pdf">Anexar PDF</string>
+    <string name="equipamentos_fotos_n">Fotografias</string>
+    <string name="equipamentos_escolher_texto">Que texto manter?</string>
+    <string name="equipamentos_sem_texto">Nenhum texto foi reconhecido.</string>
+    <string name="equipamentos_secao_cozinha">Cozinha</string>
+    <string name="equipamentos_secao_wc">WC</string>
+    <string name="equipamentos_secao_lavandaria">Lavandaria</string>
+    <string name="equipamentos_secao_outros">Outros</string>
+    <string name="aba_relatorio">Relatório</string>
+    <string name="dados_editar">Editar dados</string>
+    <string name="relatorio_imprimir">Imprimir</string>
+    <string name="relatorio_exportar_pdf">Exportar PDF</string>
+    <string name="relatorio_emitido">Emitido em</string>
+    <string name="relatorio_identificacao">Identificação</string>
+    <string name="relatorio_cliente">Cliente e local</string>
+    <string name="relatorio_anexos">Anexos</string>
+    <string name="relatorio_nao_se_aplica">Não se aplica</string>
+    <string name="espaco_neste_pc">O Obra no Bolso ocupa {espaco} neste computador.</string>
+    <string name="espaco_midia">Fotos, vídeos e anexos: {espaco}</string>
+    <string name="base_titulo">Base de encastres</string>
+    <string name="base_nunca">Ainda não foi descarregada.</string>
+    <string name="base_estado">%1$d modelos · atualizada em %2$s</string>
+    <string name="base_explicacao">Descarregada do Google Drive da marmoraria, uma vez por dia. Nenhum dado seu é enviado.</string>
+    <string name="base_atualizar">Atualizar bases de dados</string>
+    <string name="base_atualizada">Base atualizada.</string>
+    <string name="equipamentos_quem_fornece">Quem fornece o equipamento?</string>
+    <string name="equipamentos_fornece_cliente">Cliente</string>
+    <string name="equipamentos_fornece_nos">Nossa empresa</string>
+    <string name="equipamentos_fornecido_cliente">Fornecido pelo cliente</string>
+    <string name="equipamentos_fornecido_nos">Fornecido pela nossa empresa</string>
+    <string name="comum_descartar_pergunta">Há alterações não guardadas. Fechar sem guardar?</string>
+    <string name="comum_continuar_editando">Continuar a editar</string>
+    <string name="comum_fechar_sem_salvar">Fechar sem guardar</string>
+    <string name="config_acessibilidade">Acessibilidade</string>
+    <string name="config_animacoes">Animações</string>
+    <string name="desenho_tecnico_titulo">Desenho técnico</string>
+    <string name="desenho_tecnico_enviar">Enviar foto</string>
+    <string name="desenho_tecnico_digitalizar">Digitalizar</string>
+    <string name="desenho_tecnico_cor">Cor</string>
+    <string name="desenho_tecnico_pb">Preto e branco</string>
+    <string name="desenho_tecnico_capturar">Capturar</string>
+    <string name="desenho_tecnico_sem_camera">Não foi possível abrir a câmara. Use Enviar foto.</string>
+    <string name="desenho_tecnico_falha">Não foi possível guardar a imagem.</string>
+    <string name="catalogo_titulo">Equipamentos disponíveis</string>
+    <string name="catalogo_procurar">Procurar equipamento</string>
+    <string name="catalogo_pesquisar">Marca, modelo ou referência</string>
+    <string name="catalogo_todas_categorias">Todas as categorias</string>
+    <string name="catalogo_todas_marcas">Todas as marcas</string>
+    <string name="catalogo_nada">Nenhum equipamento encontrado.</string>
+    <string name="catalogo_total">%1$d equipamentos</string>
+    <string name="anexo_anexar">Anexar</string>
+    <string name="anexo_tirar_fotos">Tirar fotografias</string>
+    <string name="anexo_fotos">Fotografias</string>
+    <string name="anexo_digitalizar">Digitalizar</string>
+    <string name="anexo_pdf">Anexar PDF</string>
+    <string name="desenho_tecnico_enviar_fotos">Enviar fotografias</string>
+    <string name="desenho_tecnico_digitalizar_pb">Digitalizar a preto e branco</string>
+    <string name="desenho_tecnico_digitalizar_cor">Digitalizar a cores</string>
+    <string name="desenho_tecnico_digitalizar_camera">Digitalizar com câmara</string>
+    <string name="base_falha">Não foi possível atualizar a base. Verifique a internet.</string>
+    <string name="itens_f_filtro_agua">Filtro de água</string>
+    <string name="itens_adicionar_tomada">Adicionar tomada de bancada</string>
+    <string name="itens_tomada_adicionada">Tomada de bancada adicionada</string>
+    <string name="conferencia_aviso_checklist">Os itens assinalados indicam apenas o que foi conferido na visita — não significam que a obra terá ou não cada item.</string>
+    <string name="conferencia_grupo_bancada">Bancada e medidas</string>
+    <string name="conferencia_grupo_acabamentos">Acabamentos e equipamentos</string>
+    <string name="conferencia_grupo_logistica">Logística e acesso</string>
+    <string name="conferencia_grupo_cliente">Cliente</string>
+    <string name="conferencia_medidas">Medidas</string>
+    <string name="conferencia_modulos_moveis">Módulos dos móveis</string>
+    <string name="conferencia_centro_padrao">Centro do lava-loiça e placa</string>
+    <string name="conferencia_centro_prefixo">Centro de %1$s</string>
+    <string name="conferencia_centro_conector">" e "</string>
+    <string name="conferencia_centro_lava_loica">lava-loiça</string>
+    <string name="conferencia_centro_tanque">tanque</string>
+    <string name="conferencia_centro_lavatorio">lavatório</string>
+    <string name="conferencia_centro_placa">placa</string>
+    <string name="conferencia_rodatampos_forras">Rodatampos e forras</string>
+    <string name="conferencia_rasgos_rebaixo">Rasgos e rebaixo de escorrimento</string>
+    <string name="conferencia_acessorios_bancada">Doseador, triturador e filtro de água</string>
+    <string name="conferencia_tomadas">Tomadas</string>
+    <string name="conferencia_acesso_obra">Acesso à obra</string>
+    <string name="conferencia_elevadores_escadas">Elevadores e escadas</string>
+    <string name="conferencia_estacionamento">Estacionamento</string>
+    <string name="conferencia_cliente_acompanhou">Cliente acompanhou a retificação</string>
+    <string name="conferencia_cliente_aprovou_medidas">Cliente aprovou todas as medidas</string>
+    <string name="conferencia_cliente_forneceu_projeto">Cliente forneceu projeto de obra</string>
+    <string name="conferencia_assinatura_titulo">Assinatura do cliente</string>
+    <string name="conferencia_assinar_cliente">Assinatura do cliente</string>
+    <string name="conferencia_assinatura_instrucao">Assine sobre a linha</string>
+    <string name="conferencia_assinatura_limpar">Limpar</string>
+    <string name="conferencia_assinatura_confirmada">Assinado</string>
+    <string name="conferencia_assinatura_refazer">Refazer assinatura</string>
+    <string name="config_google_nao_configurado">O início de sessão Google ainda não foi configurado neste build. Copie config/google.example.toml para config/google.local.toml, preencha e compile de novo.</string>
+    <string name="config_google_conectando">Aguardando autorização no navegador…</string>
+    <string name="config_google_desconectar">Desligar conta</string>
+    <string name="config_google_confirmar_desconectar">Desligar a conta Google? As suas obras locais continuam guardadas no dispositivo.</string>
+    <string name="config_google_pasta_associada">Pasta associada no Drive: %1$s</string>
+    <string name="config_google_buscar_planilhas">Procurar na conta Google</string>
+    <string name="config_google_nenhuma_planilha">Ainda não foi encontrada nenhuma folha autorizada nesta conta.</string>
+    <string name="drive_status_enviado">Enviado para o Google Drive</string>
+    <string name="drive_status_enviando">A enviar para o Google Drive…</string>
+    <string name="drive_status_pendente">A aguardar envio para o Drive</string>
+    <string name="drive_sincronizar_agora">Sincronizar agora</string>
+    <string name="drive_sincronizando">A sincronizar…</string>
+    <string name="drive_picker_sem_chave">Configure a chave do Google Picker (picker.api_key em config/google.local.toml) para navegar nos ficheiros do Drive.</string>
+    <string name="drive_picker_cancelado">Nenhuma folha selecionada.</string>
+    <string name="aba_anexos" formatted="false">Anexos</string>
+    <string name="aba_informacoes" formatted="false">Informações</string>
+    <string name="aba_detalhes" formatted="false">Detalhes</string>
+    <string name="conferencia_fotos_obra" formatted="false">Fotos da obra</string>
+    <string name="notas_salva_notificacao" formatted="false">Nota criada e guardada em Notas</string>
+    <string name="desenho_tecnico_vazio" formatted="false">Nenhum desenho técnico ainda. Anexe até 3 fotos ou digitalizações.</string>
+    <string name="obra_origem_pc" formatted="false">Criada no PC</string>
+    <string name="obra_origem_android" formatted="false">Criada no telemóvel</string>
+    <string name="config_tecnico_agenda" formatted="false">Técnico da agenda</string>
+    <string name="config_tecnico_agenda_hint" formatted="false">Ex.: GIOSEPE (filtra obras futuras da folha)</string>
+    <string name="planilha_validando" formatted="false">A validar e ler folha…</string>
+    <string name="planilha_ler_agora" formatted="false">Ler agenda da folha</string>
+    <string name="planilha_picker_titulo" formatted="false">Selecionar folha</string>
+    <string name="planilha_abrir_navegador" formatted="false">Abrir no navegador</string>
+    <string name="planilha_escolha_tecnico" formatted="false">Indique o Técnico da agenda acima para filtrar e importar apenas as suas obras futuras.</string>
+    <string name="drive_status_planilha" formatted="false">Apenas da folha (não guardada no aparelho nem no Drive)</string>
+    <string name="lista_agrupar" formatted="false">Agrupar por</string>
+    <string name="lista_ordenar" formatted="false">Ordenar por</string>
+    <string name="lista_agrupar_data" formatted="false">Data da visita</string>
+    <string name="lista_agrupar_estado" formatted="false">Estado</string>
+    <string name="lista_agrupar_nenhum" formatted="false">Sem agrupamento</string>
+    <string name="lista_ordenar_data_asc" formatted="false">Data (próximas primeiro)</string>
+    <string name="lista_ordenar_data_desc" formatted="false">Data (distantes primeiro)</string>
+    <string name="lista_ordenar_nome_asc" formatted="false">Nome (A–Z)</string>
+    <string name="lista_ordenar_nome_desc" formatted="false">Nome (Z–A)</string>
+    <string name="lista_ordenar_recente" formatted="false">Atualização mais recente</string>
+    <string name="lista_filtro_futuras" formatted="false">Hoje e futuras</string>
+    <string name="lista_filtro_planilha" formatted="false">Apenas da folha</string>
+    <string name="lista_grupo_hoje" formatted="false">Hoje</string>
+    <string name="lista_grupo_sem_data" formatted="false">Sem data</string>
+    <string name="lista_grupo_anteriores" formatted="false">Datas anteriores</string>
+    <string name="lista_editar_obra" formatted="false">Editar obra</string>
+    <string name="drive_bloqueado_dados_moveis" formatted="false">Ative \"Enviar com dados móveis\" nas Definições para sincronizar fora do Wi-Fi.</string>
+    <string name="atualizacao_automatica" formatted="false">Atualização automática</string>
+    <string name="atualizacao_verificar" formatted="false">Verificar atualizações</string>
+    <string name="atualizacao_verificando" formatted="false">A verificar…</string>
+    <string name="atualizacao_atualizada" formatted="false">Está na versão mais recente.</string>
+    <string name="atualizacao_sem_release" formatted="false">Ainda não há nenhuma versão publicada.</string>
+    <string name="atualizacao_disponivel" formatted="false">Nova versão disponível</string>
+    <string name="atualizacao_ultima_verificacao" formatted="false">Última verificação</string>
+    <string name="atualizacao_baixar_instalar" formatted="false">Transferir e atualizar</string>
+    <string name="atualizacao_baixando" formatted="false">A transferir e verificar…</string>
+    <string name="atualizacao_erro_checksum" formatted="false">A verificação de integridade (SHA-256) falhou. A versão atual foi mantida.</string>
+    <string name="atualizacao_instalador_aberto" formatted="false">Instalador pronto. Confirme a instalação se o sistema pedir.</string>
+    <string name="atualizacao_notas" formatted="false">Novidades desta versão</string>
+    <string name="toast_obra_criada" formatted="false">Obra criada com sucesso!</string>
+    <string name="toast_obra_atualizada" formatted="false">Alterações guardadas com sucesso.</string>
+    <string name="toast_obra_concluida" formatted="false">Retificação concluída com sucesso!</string>
+    <string name="toast_obra_lixeira" formatted="false">Obra movida para a Lixeira.</string>
+    <string name="toast_obra_desarquivada" formatted="false">Obra devolvida à lista principal.</string>
+    <string name="toast_lixeira_restaurada" formatted="false">Item(ns) restaurado(s) da Lixeira.</string>
+    <string name="toast_lixeira_limpa" formatted="false">Itens apagados definitivamente.</string>
+    <string name="toast_sync_concluida" formatted="false">Sincronização com o Google Drive concluída!</string>
+    <string name="toast_nota_salva" formatted="false">Nota guardada com sucesso.</string>
+    <string name="toast_nota_excluida" formatted="false">Nota apagada.</string>
+    <string name="toast_equipamento_salvo" formatted="false">Equipamento guardado com sucesso.</string>
+    <string name="toast_equipamento_excluido" formatted="false">Equipamento apagado.</string>
+    <string name="toast_foto_excluida" formatted="false">Foto apagada.</string>
+    <string name="toast_localizacao_salva" formatted="false">Localização guardada com sucesso.</string>
+    <string name="toast_planilha_importada" formatted="false">Agenda da folha atualizada.</string>
+    <string name="camera_exposicao" formatted="false">Exposição</string>
+    <string name="camera_grade" formatted="false">Grelha de enquadramento</string>
+    <string name="camera_lanterna" formatted="false">Lanterna ligada</string>
+    <string name="camera_trocar" formatted="false">Mudar de câmara</string>
+    <string name="camera_zoom" formatted="false">Zoom</string>
 </resources>

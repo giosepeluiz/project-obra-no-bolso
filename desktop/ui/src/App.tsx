@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, ClipboardList, HardDrive, Plus, Search, Settings, Trash2 } from "lucide-react";
-import { Vazio, botaoPrimario } from "./componentes/ui";
-import { Divisor, useLarguraLateral } from "./componentes/Divisor";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Archive, ArrowUpDown, Check, CheckCheck, CheckSquare, ClipboardList, Filter, HardDrive, Layers, ListChecks, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
+import { BotaoIcone, DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio, botaoPrimario } from "./components/ui";
+import { notificarAviso, notificarErro, notificarSucesso, ToastContainer } from "./components/Toast";
+import { Divisor, useLarguraLateral } from "./components/Divider";
 import type { ApiDesktop, EquipamentoPayload, NotaDesenhoPayload, NovaObraPayload } from "./api/tauri";
 import type {
   ItemChecklist,
@@ -9,6 +10,7 @@ import type {
   Conferencia,
   ConfigSincronizada,
   ContextoFoto,
+  EstadoObra,
   FonteApp,
   IndiceLixeira,
   ModoEquipamentosPredio,
@@ -16,18 +18,17 @@ import type {
   TemaApp,
   TipoNota,
   Tecnico
-} from "./tipos";
+} from "./types";
 import { resolverIdioma, traduzir } from "./i18n";
-import { ObraDetalhe } from "./componentes/ObraDetalhe";
-import { NovaObraModal } from "./componentes/NovaObraModal";
-import { LixeiraView } from "./componentes/LixeiraView";
-import { ArquivoView } from "./componentes/ArquivoView";
-import { arquivada } from "./ciclo";
-import { ConfiguracoesModal } from "./componentes/ConfiguracoesModal";
-import { GerenciarCategoriasModal } from "./componentes/GerenciarCategoriasModal";
+import { ObraDetalhe } from "./components/JobDetail";
+import { NovaObraModal } from "./components/NewJobModal";
+import { LixeiraView } from "./components/TrashView";
+import { ArquivoView } from "./components/ArchiveView";
+import { arquivada } from "./lifecycle";
+import { ConfiguracoesModal } from "./components/SettingsModal";
+import { GerenciarCategoriasModal } from "./components/ManageCategoriesModal";
 import { ITENS_FABRICA, atualizarItens, nomeDoItem } from "./checklist";
-
-type FiltroLista = "todas" | "preparada" | "em_obra" | "concluida" | "predio" | "hoje";
+import { organizarObras, type AgrupamentoLista, type FiltroLista, type OrdemLista } from "./data/jobList";
 
 const ESCALAS_FONTE: Record<FonteApp, string> = {
   pequeno: "0.875",
@@ -36,26 +37,41 @@ const ESCALAS_FONTE: Record<FonteApp, string> = {
   muito_grande: "1.3",
 };
 
+const ESTADO_OBRA_I18N: Record<EstadoObra, string> = {
+  prepared: "retificacao.estado_preparada",
+  in_progress: "retificacao.estado_em_obra",
+  completed: "retificacao.estado_concluida",
+};
+
 interface AppProps {
   api: ApiDesktop;
 }
 
 export function App({ api }: AppProps) {
   const [bootstrap, setBootstrap] = useState<BootstrapApp | null>(null);
-  const [lixeira, setLixeira] = useState<IndiceLixeira>({ esquema: 1, itens: [], atualizadoEm: "" });
+  const [lixeira, setLixeira] = useState<IndiceLixeira>({ schema: 1, items: [], updatedAt: "" });
   const [obraSelecionadaId, setObraSelecionadaId] = useState<string | null>(null);
   const [visao, setVisao] = useState<"obras" | "arquivo" | "lixeira">("obras");
   const [busca, setBusca] = useState("");
   const lateral = useLarguraLateral();
   const [filtro, setFiltro] = useState<FiltroLista>("todas");
-  const [avisoGlobal, setAvisoGlobal] = useState<string | null>(null);
+  const [agrupamento, setAgrupamento] = useState<AgrupamentoLista>("data");
+  const [ordem, setOrdem] = useState<OrdemLista>("data_asc");
+  const [menuListaAberto, setMenuListaAberto] = useState<"filtro" | "agrupar" | "ordenar" | null>(null);
+  const [modoSelecaoObras, setModoSelecaoObras] = useState(false);
+  const [obrasSelecionadasIds, setObrasSelecionadasIds] = useState<string[]>([]);
+  const [pedidoExcluirLote, setPedidoExcluirLote] = useState<Pedido | null>(null);
+  const menuListaRef = useRef<HTMLDivElement>(null);
 
   const [modalNovaObra, setModalNovaObra] = useState(false);
   const [modalConfig, setModalConfig] = useState(false);
   const [modalCategorias, setModalCategorias] = useState(false);
   const [modalItens, setModalItens] = useState(false);
-  const guardarItens = (valor: ItemChecklist[]) =>
-    setBootstrap((prev) => (prev ? { ...prev, config: { ...prev.config, itensChecklist: { valor } } } : prev));
+  const [sincronizandoDrive, setSincronizandoDrive] = useState(false);
+  const [erroDrive, setErroDrive] = useState<string | null>(null);
+  const syncEmCursoRef = useRef(false);
+  const guardarItens = (value: ItemChecklist[]) =>
+    setBootstrap((prev) => (prev ? { ...prev, config: { ...prev.config, checklistItems: { value } } } : prev));
   const [logotipoEmpresaUrl, setLogotipoEmpresaUrl] = useState<string | null>(null);
 
   const carregarTudo = useCallback(async () => {
@@ -64,7 +80,7 @@ export function App({ api }: AppProps) {
     const lix = await api.listarLixeira();
     setLixeira(lix);
     setObraSelecionadaId((atual) =>
-      atual && boot.obras.some((o) => o.id === atual) ? atual : boot.obras[0]?.id ?? null
+      atual && boot.jobs.some((o) => o.id === atual) ? atual : boot.jobs[0]?.id ?? null
     );
     try {
       const logo = await api.lerLogotipoEmpresaDataUrl();
@@ -78,7 +94,59 @@ export function App({ api }: AppProps) {
     void carregarTudo();
   }, [carregarTudo]);
 
-  const idioma = resolverIdioma(bootstrap?.config.idioma.valor ?? "pt-BR");
+  const sincronizarDrive = useCallback(async (manual = false) => {
+    if (!api.sincronizarGoogleDrive || syncEmCursoRef.current) return;
+    syncEmCursoRef.current = true;
+    setSincronizandoDrive(true);
+    setErroDrive(null);
+    try {
+      const res = await api.sincronizarGoogleDrive();
+      if (res.error) {
+        setErroDrive(res.error);
+        if (manual) notificarErro(res.error);
+      } else if (manual) {
+        notificarSucesso(traduzir(resolverIdioma(bootstrap?.config.language.value ?? "pt-BR"), "toast.sync_concluida"));
+      }
+      const bootAtualizado = await api.obterBootstrap();
+      setBootstrap(bootAtualizado);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setErroDrive(msg);
+      if (manual) notificarErro(msg);
+    } finally {
+      syncEmCursoRef.current = false;
+      setSincronizandoDrive(false);
+    }
+  }, [api, bootstrap?.config.language.value]);
+
+  const chaveAlteracoesObras = useMemo(() => {
+    if (!bootstrap) return "";
+    return bootstrap.jobs
+      .filter((o) => !o.deletedAt)
+      .map((o) => `${o.id}:${o.version}:${o.photos.length}:${o.accessVideos.length}:${o.notes.length}:${o.appliances.length}:${o.attachments.length}`)
+      .join("|");
+  }, [bootstrap]);
+
+  useEffect(() => {
+    if (!bootstrap?.googleConnectedEmail) return;
+    const idTimer = window.setTimeout(() => {
+      void sincronizarDrive();
+    }, 2500);
+    return () => window.clearTimeout(idTimer);
+  }, [bootstrap?.googleConnectedEmail, chaveAlteracoesObras, sincronizarDrive]);
+
+  useEffect(() => {
+    if (!bootstrap?.googleConnectedEmail) return;
+    const aoFocar = () => void sincronizarDrive();
+    window.addEventListener("focus", aoFocar);
+    const idIntervalo = window.setInterval(() => void sincronizarDrive(), 45_000);
+    return () => {
+      window.removeEventListener("focus", aoFocar);
+      window.clearInterval(idIntervalo);
+    };
+  }, [bootstrap?.googleConnectedEmail, sincronizarDrive]);
+
+  const idioma = resolverIdioma(bootstrap?.config.language.value ?? "pt-BR");
   const t = useCallback(
     (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v),
     [idioma]
@@ -88,11 +156,12 @@ export function App({ api }: AppProps) {
   useEffect(() => {
     if (!bootstrap) return;
     const cfg = bootstrap.config;
-    const fonte = (cfg.fonte.valor as FonteApp) || "medio";
+    const fonte = (cfg.font.value as FonteApp) || "medio";
     document.documentElement.style.setProperty("--app-font-scale", ESCALAS_FONTE[fonte] ?? "1");
     document.documentElement.lang = idioma;
+    document.documentElement.setAttribute("data-animacoes", cfg.animations?.value === false ? "nao" : "sim");
 
-    const temaCfg = (cfg.tema.valor as TemaApp) || "sistema";
+    const temaCfg = (cfg.theme.value as TemaApp) || "sistema";
     const prefereEscuro =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -105,34 +174,70 @@ export function App({ api }: AppProps) {
     return () => window.clearInterval(relogio);
   }, []);
 
-  const obrasFiltradas = useMemo(() => {
+  // Base de encastres: ao abrir e de hora a hora; o próprio comando só descarrega uma vez por dia.
+  useEffect(() => {
+    const atualizar = () => void api.atualizarBase(false).catch(() => {});
+    atualizar();
+    const relogio = window.setInterval(atualizar, 3_600_000);
+    return () => window.clearInterval(relogio);
+  }, []);
+
+  const gruposObras = useMemo(() => {
     if (!bootstrap) return [];
-    const q = busca.trim().toLowerCase();
-    const hojeIso = new Date().toISOString().slice(0, 10);
+    const hojeIso = new Date().toLocaleDateString("sv-SE");
+    return organizarObras(
+      bootstrap.jobs.filter((o) => !arquivada(o.cycleAt)),
+      {
+        busca,
+        filtro,
+        agrupamento,
+        ordem,
+        hojeIso,
+        idioma,
+        rotulos: {
+          hoje: t("lista.grupo_hoje"),
+          semData: t("lista.grupo_sem_data"),
+          anteriores: t("lista.grupo_anteriores"),
+          planilha: t("lista.filtro_planilha"),
+          preparada: t("retificacao.estado_preparada"),
+          emObra: t("retificacao.estado_em_obra"),
+          concluida: t("retificacao.estado_concluida"),
+        },
+      },
+    );
+  }, [bootstrap, busca, filtro, agrupamento, ordem, idioma]);
 
-    return bootstrap.obras.filter((o) => !arquivada(o.cicloEm)).filter((o) => {
-      if (filtro === "preparada" && o.estado !== "preparada") return false;
-      if (filtro === "em_obra" && o.estado !== "em_obra") return false;
-      if (filtro === "concluida" && o.estado !== "concluida") return false;
-      if (filtro === "predio" && o.tipo !== "predio") return false;
-      if (filtro === "hoje" && !o.dados.dataVisita.valor.includes(hojeIso)) return false;
+  const totalObrasVisiveis = useMemo(
+    () => gruposObras.reduce((soma, g) => soma + g.itens.length, 0),
+    [gruposObras],
+  );
 
-      if (!q) return true;
-      const texto = [
-        o.dados.nome.valor,
-        o.dados.fo.valor,
-        o.dados.cliente.valor,
-        o.dados.morada.valor,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return texto.includes(q);
-    });
-  }, [bootstrap, busca, filtro]);
+  const obrasVisiveisIds = useMemo(
+    () => gruposObras.flatMap((g) => g.itens.map((o) => o.id)),
+    [gruposObras],
+  );
+
+  useEffect(() => {
+    if (!menuListaAberto) return;
+    const aoClicarFora = (e: MouseEvent) => {
+      if (menuListaRef.current && !menuListaRef.current.contains(e.target as Node)) {
+        setMenuListaAberto(null);
+      }
+    };
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuListaAberto(null);
+    };
+    document.addEventListener("mousedown", aoClicarFora);
+    window.addEventListener("keydown", aoTeclar);
+    return () => {
+      document.removeEventListener("mousedown", aoClicarFora);
+      window.removeEventListener("keydown", aoTeclar);
+    };
+  }, [menuListaAberto]);
 
   const obraAtual: Obra | null = useMemo(() => {
     if (!bootstrap || !obraSelecionadaId) return null;
-    return bootstrap.obras.find((o) => o.id === obraSelecionadaId && !arquivada(o.cicloEm)) ?? null;
+    return bootstrap.jobs.find((o) => o.id === obraSelecionadaId && !arquivada(o.cycleAt)) ?? null;
   }, [bootstrap, obraSelecionadaId]);
 
   const substituirObraLocal = useCallback((atualizada: Obra) => {
@@ -140,7 +245,7 @@ export function App({ api }: AppProps) {
       prev
         ? {
             ...prev,
-            obras: prev.obras.map((o) => (o.id === atualizada.id ? atualizada : o)),
+            jobs: prev.jobs.map((o) => (o.id === atualizada.id ? atualizada : o)),
           }
         : prev
     );
@@ -156,20 +261,36 @@ export function App({ api }: AppProps) {
 
   const filtrosLista: [FiltroLista, string][] = [
     ["todas", t("lista.filtro_todas")],
-    ["preparada", t("lista.filtro_preparada")],
-    ["em_obra", t("lista.filtro_em_obra")],
-    ["concluida", t("lista.filtro_concluida")],
-    ["predio", t("lista.filtro_predio")],
     ["hoje", t("lista.agenda_hoje")],
+    ["futuras", t("lista.filtro_futuras")],
+    ["planilha", t("lista.filtro_planilha")],
+    ["prepared", t("lista.filtro_preparada")],
+    ["in_progress", t("lista.filtro_em_obra")],
+    ["completed", t("lista.filtro_concluida")],
+    ["building", t("lista.filtro_predio")],
   ];
 
-  const listaAtual = bootstrap.config.tecnicos;
+  const opcoesAgrupamento: [AgrupamentoLista, string][] = [
+    ["data", t("lista.agrupar_data")],
+    ["estado", t("lista.agrupar_estado")],
+    ["nenhum", t("lista.agrupar_nenhum")],
+  ];
+
+  const opcoesOrdem: [OrdemLista, string][] = [
+    ["data_asc", t("lista.ordenar_data_asc")],
+    ["data_desc", t("lista.ordenar_data_desc")],
+    ["nome_asc", t("lista.ordenar_nome_asc")],
+    ["nome_desc", t("lista.ordenar_nome_desc")],
+    ["recente", t("lista.ordenar_recente")],
+  ];
+
+  const listaAtual = bootstrap.config.technicians;
   const tecnicos = {
-    lista: listaAtual?.valor ?? [],
-    onMudar: async (valor: Tecnico[]) => {
+    lista: listaAtual?.value ?? [],
+    onMudar: async (value: Tecnico[]) => {
       const config = await api.salvarConfig({
         ...bootstrap.config,
-        tecnicos: { valor, atualizadoEm: new Date().toISOString(), atualizadoPor: "pc", versao: (listaAtual?.versao ?? 0) + 1 },
+        technicians: { value, updatedAt: new Date().toISOString(), updatedBy: "pc", version: (listaAtual?.version ?? 0) + 1 },
       });
       setBootstrap((prev) => (prev ? { ...prev, config } : prev));
     },
@@ -184,7 +305,7 @@ export function App({ api }: AppProps) {
             {logotipoEmpresaUrl ? (
               <img src={logotipoEmpresaUrl} alt={t("logo.empresa")} className="logo-empresa h-9 max-w-[96px]" />
             ) : (
-              <img src="/brand/simbolo-128.png" alt={t("app.nome")} className="h-9 w-9 object-contain" />
+              <img src="/brand/symbol-128.png" alt={t("app.nome")} className="h-9 w-9 object-contain" />
             )}
             <div className="min-w-0 flex-1">
               <p className="font-marca truncate text-base text-[var(--color-foreground)]">
@@ -195,7 +316,7 @@ export function App({ api }: AppProps) {
               <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[var(--color-muted-foreground)]">
                 <HardDrive className="h-3 w-3 shrink-0" />
                 <span className="truncate">
-                  {bootstrap.contaGoogleConectada
+                  {bootstrap.googleConnectedEmail
                     ? t("armazenamento.drive_ligado")
                     : t("armazenamento.modo_local")}
                 </span>
@@ -224,54 +345,226 @@ export function App({ api }: AppProps) {
             />
           </div>
 
-          <select
-            aria-label={t("lista.filtrar")}
-            value={filtro}
-            onChange={(e) => {
-              setFiltro(e.target.value as FiltroLista);
-              setVisao("obras");
-            }}
-            className="mt-2 w-full cursor-pointer rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-xs font-semibold"
-          >
-            {filtrosLista.map(([id, rot]) => (
-              <option key={id} value={id}>
-                {rot}
-              </option>
-            ))}
-          </select>
+          <div ref={menuListaRef} className="relative mt-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    ["filtro", t("lista.filtrar"), Filter, filtro !== "todas"],
+                    ["agrupar", t("lista.agrupar"), Layers, agrupamento !== "data"],
+                    ["ordenar", t("lista.ordenar"), ArrowUpDown, ordem !== "data_asc"],
+                  ] as const
+                ).map(([id, rotulo, Icone, alterado]) => (
+                  <BotaoIcone
+                    key={id}
+                    rotulo={rotulo}
+                    icone={Icone}
+                    contorno
+                    ativo={menuListaAberto === id || alterado}
+                    onClick={() => setMenuListaAberto((atual) => (atual === id ? null : id))}
+                  />
+                ))}
+                {bootstrap.googleConnectedEmail && api.sincronizarGoogleDrive && (
+                  <button
+                    type="button"
+                    aria-label={sincronizandoDrive ? t("drive.sincronizando") : t("drive.sincronizar_agora")}
+                    title={sincronizandoDrive ? t("drive.sincronizando") : t("drive.sincronizar_agora")}
+                    disabled={sincronizandoDrive}
+                    onClick={() => void sincronizarDrive(true)}
+                    className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-muted)] disabled:cursor-default disabled:opacity-40 ${
+                      erroDrive ? "border-[var(--status-err-fg)] text-[var(--status-err-fg)]" : ""
+                    }`}
+                  >
+                    <RefreshCw
+                      className={`h-[18px] w-[18px] ${sincronizandoDrive ? "animate-spin text-[var(--color-primary)]" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
+              </div>
+              <BotaoIcone
+                rotulo={t("galeria.selecionar")}
+                icone={ListChecks}
+                contorno
+                ativo={modoSelecaoObras}
+                onClick={() => {
+                  setModoSelecaoObras((v) => !v);
+                  setObrasSelecionadasIds([]);
+                  setMenuListaAberto(null);
+                }}
+              />
+            </div>
+
+            {menuListaAberto && (
+              <div
+                role="menu"
+                aria-label={
+                  menuListaAberto === "filtro"
+                    ? t("lista.filtrar")
+                    : menuListaAberto === "agrupar"
+                      ? t("lista.agrupar")
+                      : t("lista.ordenar")
+                }
+                className="absolute right-0 left-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-xl"
+              >
+                {(menuListaAberto === "filtro"
+                  ? filtrosLista.map(([id, rot]) => ({
+                      id,
+                      rot,
+                      selecionado: filtro === id,
+                      escolher: () => {
+                        setFiltro(id);
+                        setVisao("obras");
+                      },
+                    }))
+                  : menuListaAberto === "agrupar"
+                    ? opcoesAgrupamento.map(([id, rot]) => ({
+                        id,
+                        rot,
+                        selecionado: agrupamento === id,
+                        escolher: () => setAgrupamento(id),
+                      }))
+                    : opcoesOrdem.map(([id, rot]) => ({
+                        id,
+                        rot,
+                        selecionado: ordem === id,
+                        escolher: () => setOrdem(id),
+                      }))
+                ).map((op) => (
+                  <button
+                    key={op.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={op.selecionado}
+                    onClick={() => {
+                      op.escolher();
+                      setMenuListaAberto(null);
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      op.selecionado
+                        ? "bg-[var(--status-info-bg)] font-semibold text-[var(--color-primary)]"
+                        : "text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)]"
+                    }`}
+                  >
+                    <span className="truncate">{op.rot}</span>
+                    {op.selecionado && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {modoSelecaoObras && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-2 py-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const todasMarcadas =
+                      obrasVisiveisIds.length > 0 &&
+                      obrasVisiveisIds.every((id) => obrasSelecionadasIds.includes(id));
+                    setObrasSelecionadasIds(todasMarcadas ? [] : obrasVisiveisIds);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-[var(--color-foreground)] hover:bg-[var(--color-surface)]"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {obrasVisiveisIds.length > 0 &&
+                    obrasVisiveisIds.every((id) => obrasSelecionadasIds.includes(id))
+                      ? t("fotos.limpar_selecao")
+                      : t("fotos.selecionar_todas")}
+                  </span>
+                </button>
+                {obrasSelecionadasIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const selecionadas = [...obrasSelecionadasIds];
+                      setPedidoExcluirLote({
+                        pergunta: `${t("comum.excluir")} (${selecionadas.length})?`,
+                        agir: async () => {
+                          for (const id of selecionadas) {
+                            await api.moverObraLixeira(id);
+                          }
+                          setObrasSelecionadasIds([]);
+                          setModoSelecaoObras(false);
+                          await carregarTudo();
+                          notificarSucesso(t("toast.obras_lixeira", { n: selecionadas.length }));
+                        },
+                      });
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[var(--status-err-fg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-surface)] hover:opacity-90"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {t("comum.excluir")} ({obrasSelecionadasIds.length})
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <nav aria-label={t("lista.titulo")} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
-          {obrasFiltradas.length === 0 ? (
-            <Vazio icone={ClipboardList} texto={bootstrap.obras.length === 0 ? t("lista.sem_retificacoes") : t("lista.vazio")} />
+          {totalObrasVisiveis === 0 ? (
+            <Vazio icone={ClipboardList} texto={bootstrap.jobs.length === 0 ? t("lista.sem_retificacoes") : t("lista.vazio")} />
           ) : (
-            <ul className="space-y-1">
-              {obrasFiltradas.map((o) => {
-                const ativa = visao === "obras" && o.id === obraSelecionadaId;
-                return (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVisao("obras");
-                        setObraSelecionadaId(o.id);
-                      }}
-                      className={`w-full cursor-pointer rounded-lg border px-3 py-2.5 text-left transition-colors ${
-                        ativa
-                          ? "border-[var(--color-primary)] bg-[var(--status-info-bg)]"
-                          : "border-transparent hover:bg-[var(--color-surface-muted)]"
-                      }`}
-                    >
-                      <p className="truncate text-sm font-semibold">{o.dados.nome.valor}</p>
-                      <p className="mt-0.5 truncate text-[11px] text-[var(--color-muted-foreground)]">
-                        {o.dados.fo.valor ? `FO ${o.dados.fo.valor.replace(/^FO\s*/i, "")} · ` : ""}
-                        {o.dados.cliente.valor || o.dados.morada.valor || t(`retificacao.estado_${o.estado}`)}
-                      </p>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="space-y-3">
+              {gruposObras.map((grupo) => (
+                <div key={grupo.chave} className="space-y-1">
+                  {grupo.titulo && (
+                    <div className="flex items-center justify-between px-2 pt-1 text-[11px] font-bold tracking-wide text-[var(--color-muted-foreground)] uppercase">
+                      <span className="truncate">{grupo.titulo}</span>
+                      <span>{grupo.itens.length}</span>
+                    </div>
+                  )}
+                  <ul className="space-y-1">
+                    {grupo.itens.map((o) => {
+                      const marcada = obrasSelecionadasIds.includes(o.id);
+                      const ativa = modoSelecaoObras ? marcada : visao === "obras" && o.id === obraSelecionadaId;
+                      return (
+                        <li key={o.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (modoSelecaoObras) {
+                                setObrasSelecionadasIds((prev) =>
+                                  prev.includes(o.id) ? prev.filter((x) => x !== o.id) : [...prev, o.id],
+                                );
+                              } else {
+                                setVisao("obras");
+                                setObraSelecionadaId(o.id);
+                              }
+                            }}
+                            className={`w-full cursor-pointer rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                              ativa
+                                ? "border-[var(--color-primary)] bg-[var(--status-info-bg)]"
+                                : "border-transparent hover:bg-[var(--color-surface-muted)]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              {modoSelecaoObras &&
+                                (marcada ? (
+                                  <CheckSquare className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+                                ) : (
+                                  <Square className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" aria-hidden="true" />
+                                ))}
+                              <p className="min-w-0 flex-1 truncate text-sm font-semibold">{o.details.name.value}</p>
+                              {(Boolean(bootstrap.googleConnectedEmail) || Boolean(o.spreadsheetOnly)) && (
+                                <SeloDrive estado={estadoDriveObra(o, sincronizandoDrive)} t={t} />
+                              )}
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-[var(--color-muted-foreground)]">
+                              {o.details.fo.value ? `FO ${o.details.fo.value.replace(/^FO\s*/i, "")} · ` : ""}
+                              {o.details.client.value || o.details.address.value || t(ESTADO_OBRA_I18N[o.status])}
+                            </p>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )}
         </nav>
 
@@ -279,8 +572,8 @@ export function App({ api }: AppProps) {
           {(
             [
               ["obras", t("nav.obras"), ClipboardList, 0],
-              ["arquivo", t("nav.arquivo"), Archive, bootstrap.obras.filter((o) => arquivada(o.cicloEm)).length],
-              ["lixeira", t("lixeira.titulo"), Trash2, lixeira.itens.length],
+              ["arquivo", t("nav.arquivo"), Archive, bootstrap.jobs.filter((o) => arquivada(o.cycleAt)).length],
+              ["lixeira", t("lixeira.titulo"), Trash2, lixeira.items.length],
               ["config", t("config.titulo"), Settings, 0],
             ] as const
           ).map(([id, rotulo, Icone, quantos]) => {
@@ -312,18 +605,6 @@ export function App({ api }: AppProps) {
 
       {/* Área principal */}
       <main className="flex min-w-0 flex-1 flex-col">
-        {avisoGlobal && (
-          <div
-            role="status"
-            className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--status-info-bg)] px-5 py-2 text-xs font-medium text-[var(--status-info-fg)]"
-          >
-            <span>{avisoGlobal}</span>
-            <button type="button" onClick={() => setAvisoGlobal(null)} className="underline">
-              {t("comum.fechar")}
-            </button>
-          </div>
-        )}
-
         {visao === "lixeira" ? (
           <LixeiraView
             lixeira={lixeira}
@@ -332,45 +613,71 @@ export function App({ api }: AppProps) {
               const novaLix = await api.restaurarItensLixeira(ids);
               setLixeira(novaLix);
               await carregarTudo();
+              notificarSucesso(t("toast.lixeira_restaurada"));
             }}
             onTamanho={(ids) => api.tamanhoLixeira(ids)}
             onApagar={async (ids) => {
               await api.apagarLixeira(ids, "LIMPAR");
               await carregarTudo();
+              notificarSucesso(t("toast.lixeira_limpa"));
             }}
             onLimparDefinitivo={async (texto) => {
               await api.limparLixeiraDefinitivo(texto);
               await carregarTudo();
+              notificarSucesso(t("toast.lixeira_limpa"));
             }}
           />
         ) : visao === "arquivo" ? (
           <ArquivoView
-            obras={bootstrap.obras.filter((o) => arquivada(o.cicloEm))}
+            obras={bootstrap.jobs.filter((o) => arquivada(o.cycleAt))}
             idioma={idioma}
             onDesarquivar={async (id) => {
               await api.desarquivarObra(id);
               await carregarTudo();
               setObraSelecionadaId(id);
               setVisao("obras");
+              notificarSucesso(t("toast.obra_desarquivada"));
             }}
           />
         ) : obraAtual ? (
           <ObraDetalhe
             obra={obraAtual}
             idioma={idioma}
-            categorias={bootstrap.config.categoriasEquipamento.valor}
-            usoCategorias={bootstrap.usoCategorias}
+            driveConectado={Boolean(bootstrap.googleConnectedEmail)}
+            sincronizandoDrive={sincronizandoDrive}
+            categorias={bootstrap.config.applianceCategories.value}
+            scanner={
+              api.listarScanners && api.capturarPaginaScanner
+                ? {
+                    onListarScanners: () => api.listarScanners!(),
+                    onCapturarScanner: (inp) => api.capturarPaginaScanner!(inp),
+                    onSalvarPaginas: async (base64s) => {
+                      let ultima = obraAtual;
+                      for (const b64 of base64s) {
+                        ultima = await api.salvarDigitalizacao(obraAtual.id, b64);
+                      }
+                      substituirObraLocal(ultima);
+                    },
+                  }
+                : undefined
+            }
+            usoCategorias={bootstrap.jobs
+              .flatMap((o) => o.appliances)
+              .filter((e) => !e.deletedAt)
+              .reduce<Record<string, number>>((soma, e) => ({ ...soma, [e.category]: (soma[e.category] ?? 0) + 1 }), {})}
             onEnviarArquivos={async (ctx: ContextoFoto, caminhos: string[], mutar: boolean) => {
               const res = await api.enviarArquivosObra(obraAtual.id, ctx, caminhos, mutar);
-              substituirObraLocal(res.obra);
-              if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
+              substituirObraLocal(res.job);
+              if (res.filesAdded > 0) notificarSucesso(t("toast.arquivos_enviados", { n: res.filesAdded }));
+              if (res.warnings.length > 0) notificarAviso(res.warnings.join(" · "));
             }}
             onEscolherArquivos={async (ctx: ContextoFoto, mutar: boolean) => {
               const paths = await api.selecionarArquivosDialogo(true);
               if (paths.length === 0) return;
               const res = await api.enviarArquivosObra(obraAtual.id, ctx, paths, mutar);
-              substituirObraLocal(res.obra);
-              if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
+              substituirObraLocal(res.job);
+              if (res.filesAdded > 0) notificarSucesso(t("toast.arquivos_enviados", { n: res.filesAdded }));
+              if (res.warnings.length > 0) notificarAviso(res.warnings.join(" · "));
             }}
             onLerFotoUrl={(oId, fId, min) => api.lerFotoDataUrl(oId, fId, min)}
             onLerMiniaturaAnexo={(oId, aId) => api.lerMiniaturaAnexo(oId, aId)}
@@ -380,64 +687,77 @@ export function App({ api }: AppProps) {
               const destino = await api.salvarArquivoDialogo(`${nome.replace(/[\\/:*?"<>|]/g, "-")}.pdf`, ["pdf"]);
               if (!destino) return;
               await api.exportarPdf(destino);
-              setAvisoGlobal(`PDF -> ${destino}`);
+              notificarSucesso(t("toast.pdf_salvo", { destino }));
             }}
             onExportarFotos={async (fotoIds, emZip) => {
               if (emZip) {
-                const dest = await api.salvarArquivoDialogo(`${obraAtual.dados.nome.valor}.zip`, ["zip"]);
+                const dest = await api.salvarArquivoDialogo(`${obraAtual.details.name.value}.zip`, ["zip"]);
                 if (!dest) return;
                 const n = await api.exportarFotosSelecionadas(obraAtual.id, fotoIds, dest, true);
-                setAvisoGlobal(`${n} -> ${dest}`);
+                notificarSucesso(t("toast.zip_baixado", { n, destino: dest }));
               } else {
                 const pasta = await api.selecionarPastaDialogo();
                 if (!pasta) return;
                 const n = await api.exportarFotosSelecionadas(obraAtual.id, fotoIds, pasta, false);
-                setAvisoGlobal(`${n} -> ${pasta}`);
+                notificarSucesso(t("toast.fotos_baixadas", { n, destino: pasta }));
               }
             }}
             onExportarPastaObra={async () => {
               const pasta = await api.selecionarPastaDialogo();
               if (!pasta) return;
               const res = await api.exportarPastaObraPc(obraAtual.id, pasta);
-              setAvisoGlobal(`${res.arquivosTotais} -> ${res.pastaFinal}`);
+              notificarSucesso(t("toast.pasta_obra_exportada", { n: res.totalFiles, destino: res.finalFolder }));
             }}
             onMoverFotoLixeira={async (fotoId) => {
               const [atualizada, novaLix] = await api.moverFotoLixeira(obraAtual.id, fotoId);
               substituirObraLocal(atualizada);
               setLixeira(novaLix);
+              notificarSucesso(t("toast.foto_excluida"));
             }}
             onMoverObraLixeira={async () => {
               await api.moverObraLixeira(obraAtual.id);
               await carregarTudo();
+              notificarSucesso(t("toast.obra_lixeira"));
             }}
             onConcluirObra={async () => {
               const atualizada = await api.concluirObra(obraAtual.id, []);
               substituirObraLocal(atualizada);
+              notificarSucesso(t("toast.obra_concluida"));
             }}
             onAtualizarDados={async (patch) => {
-              const res = await api.atualizarDadosObra({ obraId: obraAtual.id, ...patch });
-              substituirObraLocal(res.obra);
-              if (res.avisoCoordenada) setAvisoGlobal(res.avisoCoordenada);
+              const res = await api.atualizarDadosObra({ jobId: obraAtual.id, ...patch });
+              substituirObraLocal(res.job);
+              if (res.coordinateWarning) notificarAviso(res.coordinateWarning);
             }}
             onInterpretarCoordenadas={(entrada) => api.interpretarCoordenadas(obraAtual.id, entrada)}
             onAdicionarNota={async (tipo: TipoNota, texto: string, comoAcesso: boolean) => {
               const atualizada = await api.adicionarNota(obraAtual.id, tipo, texto, comoAcesso);
               substituirObraLocal(atualizada);
+              notificarSucesso(t("toast.nota_salva"));
             }}
             onGravacao={async (tipo, titulo, base64, ms) => {
               substituirObraLocal(await api.salvarNotaMidia(obraAtual.id, tipo, titulo, base64, ms));
+              notificarSucesso(t("toast.nota_salva"));
             }}
             onLerGravacao={(notaId) => api.lerMidiaNota(obraAtual.id, notaId)}
             onEditarNota={async (notaId, texto) => {
               const atualizada = await api.editarNota(obraAtual.id, notaId, texto);
               substituirObraLocal(atualizada);
+              notificarSucesso(t("toast.nota_salva"));
             }}
             onExcluirNota={async (notaId) => {
               const atualizada = await api.excluirNota(obraAtual.id, notaId);
               substituirObraLocal(atualizada);
+              notificarSucesso(t("toast.nota_excluida"));
             }}
             tecnicos={tecnicos}
             catalogo={{
+              listar: async () => {
+                const lista = await api.listarEquipamentos();
+                if (lista.length > 0) return lista;
+                await api.atualizarBase(false).catch(() => {});
+                return api.listarEquipamentos();
+              },
               lerFoto: async () => {
                 const [caminho] = await api.selecionarArquivosDialogo(false, [{ name: "JPG, PNG", extensions: ["jpg", "jpeg", "png"] }]);
                 return caminho ? api.lerFotoEquipamento(caminho) : null;
@@ -446,31 +766,35 @@ export function App({ api }: AppProps) {
               anexarPdf: async () => {
                 const caminhos = await api.selecionarArquivosDialogo(true, [{ name: "PDF", extensions: ["pdf"] }]);
                 if (caminhos.length === 0) return 0;
-                const res = await api.enviarArquivosObra(obraAtual.id, "equipamento", caminhos, false);
-                substituirObraLocal(res.obra);
-                if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
-                return res.arquivosAdicionados;
+                const res = await api.enviarArquivosObra(obraAtual.id, "appliance", caminhos, false);
+                substituirObraLocal(res.job);
+                if (res.filesAdded > 0) notificarSucesso(t("toast.arquivos_enviados", { n: res.filesAdded }));
+                if (res.warnings.length > 0) notificarAviso(res.warnings.join(" · "));
+                return res.filesAdded;
               },
             }}
             onSalvarEquipamento={async (payload: EquipamentoPayload, fotos?: string[]) => {
               let atualizada = await api.salvarEquipamento(payload);
               if (fotos) {
-                const antes = obraAtual.equipamentos.map((e) => e.id);
-                const criado = atualizada.equipamentos.find((e) => !antes.includes(e.id));
+                const antes = obraAtual.appliances.map((e) => e.id);
+                const criado = atualizada.appliances.find((e) => !antes.includes(e.id));
                 if (criado) {
                   const res = await api.enviarFotosEquipamento(atualizada.id, criado.id, fotos);
-                  atualizada = res.obra;
-                  if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
+                  atualizada = res.job;
+                  const avisos = res.warnings ?? res.avisos ?? [];
+                  if (avisos.length > 0) notificarAviso(avisos.join(" · "));
                 }
               }
               substituirObraLocal(atualizada);
+              notificarSucesso(t("toast.equipamento_salvo"));
             }}
             onExcluirEquipamento={async (eqId) => {
               const atualizada = await api.excluirEquipamento(obraAtual.id, eqId);
               substituirObraLocal(atualizada);
+              notificarSucesso(t("toast.equipamento_excluido"));
             }}
             onAbrirGerenciarCategorias={() => setModalCategorias(true)}
-            itensChecklist={atualizarItens(bootstrap.config.itensChecklist?.valor ?? ITENS_FABRICA)}
+            itensChecklist={atualizarItens(bootstrap.config.checklistItems?.value ?? ITENS_FABRICA)}
             onGerenciarItens={() => setModalItens(true)}
             onResponderItem={async (itemId, resposta) => {
               const atualizada = await api.responderItem(obraAtual.id, itemId, resposta);
@@ -482,8 +806,10 @@ export function App({ api }: AppProps) {
               ]);
               if (caminhos.length === 0) return;
               const res = await api.enviarFotosEquipamento(obraAtual.id, equipamentoId, caminhos);
-              substituirObraLocal(res.obra);
-              if (res.avisos.length > 0) setAvisoGlobal(res.avisos.join(" · "));
+              substituirObraLocal(res.job);
+              notificarSucesso(t("toast.arquivos_enviados", { n: caminhos.length }));
+              const avisos = res.warnings ?? res.avisos ?? [];
+              if (avisos.length > 0) notificarAviso(avisos.join(" · "));
             }}
             onAtualizarConferencia={async (conf: Conferencia) => {
               const atualizada = await api.atualizarConferencia(obraAtual.id, conf);
@@ -500,6 +826,7 @@ export function App({ api }: AppProps) {
             onSalvarDesenho={async (payload: NotaDesenhoPayload) => {
               const atualizada = await api.salvarNotaDesenho(payload);
               substituirObraLocal(atualizada);
+              notificarSucesso(t("toast.nota_salva"));
             }}
             onAbrirLink={(url) => void api.abrirLinkExterno(url)}
           />
@@ -509,8 +836,8 @@ export function App({ api }: AppProps) {
               <img src={logotipoEmpresaUrl} alt={t("logo.empresa")} className="logo-empresa max-h-64 w-full max-w-lg" />
             ) : (
               <>
-                <img src="/brand/logo-escrito-transparente.png" alt={t("app.nome")} className="logo-tema-claro w-full max-w-2xl object-contain" />
-                <img src="/brand/logo-escrito-transparente-claro.png" alt={t("app.nome")} className="logo-tema-escuro w-full max-w-2xl object-contain" />
+                <img src="/brand/wordmark-transparent.png" alt={t("app.nome")} className="logo-tema-claro w-full max-w-2xl object-contain" />
+                <img src="/brand/wordmark-transparent-light.png" alt={t("app.nome")} className="logo-tema-escuro w-full max-w-2xl object-contain" />
               </>
             )}
             <p className="max-w-md text-sm text-[var(--color-muted-foreground)]">
@@ -528,16 +855,20 @@ export function App({ api }: AppProps) {
         onInterpretarCoordenadas={(ent) => api.interpretarCoordenadas(null, ent)}
         onCriar={async (payload: NovaObraPayload) => {
           const res = await api.criarObra(payload);
-          if (res.avisoCoordenada) setAvisoGlobal(res.avisoCoordenada);
           await carregarTudo();
-          setObraSelecionadaId(res.obra.id);
+          setObraSelecionadaId(res.job.id);
           setVisao("obras");
+          notificarSucesso(t("toast.obra_criada"));
+          if (res.coordinateWarning) notificarAviso(res.coordinateWarning);
         }}
       />
 
       <ConfiguracoesModal
         aberto={modalConfig}
+        tecnicos={tecnicos}
         usoDisco={() => api.usoDisco()}
+        lerBase={() => api.infoBase()}
+        atualizarBase={() => api.atualizarBase(true)}
         bootstrap={bootstrap}
         idioma={idioma}
         logotipoEmpresaUrl={logotipoEmpresaUrl}
@@ -555,10 +886,10 @@ export function App({ api }: AppProps) {
           setBootstrap((prev) => (prev ? { ...prev, config: salva } : prev));
         }}
         onRemoverLogotipoEmpresa={async () => {
-          const atual = bootstrap.config.logotipo;
+          const atual = bootstrap.config.logo;
           const salva = await api.salvarConfig({
             ...bootstrap.config,
-            logotipo: { valor: null, atualizadoEm: new Date().toISOString(), atualizadoPor: "pc", versao: atual.versao + 1 },
+            logo: { value: null, updatedAt: new Date().toISOString(), updatedBy: "pc", version: atual.version + 1 },
           });
           setBootstrap((prev) => (prev ? { ...prev, config: salva } : prev));
           setLogotipoEmpresaUrl(null);
@@ -581,21 +912,65 @@ export function App({ api }: AppProps) {
           const dest = await api.salvarArquivoDialogo("obra-no-bolso-backup.json", ["json"]);
           if (!dest) return;
           const n = await api.exportarDadosLocais(dest);
-          setAvisoGlobal(`${n} -> ${dest}`);
+          notificarSucesso(t("toast.backup_exportado", { n, destino: dest }));
         }}
         onImportarDados={async () => {
           const files = await api.selecionarArquivosDialogo(false, [
             { name: "JSON", extensions: ["json"] },
           ]);
           if (files.length === 0) return;
-          await api.importarDadosLocais(files[0]);
+          const n = await api.importarDadosLocais(files[0]);
           await carregarTudo();
+          notificarSucesso(t("toast.backup_importado", { n }));
         }}
         onApagarDadosLocais={async () => {
           await api.apagarDadosLocaisSeguro();
           await carregarTudo();
         }}
         onAbrirLink={(url) => void api.abrirLinkExterno(url)}
+        onConectarGoogle={async () => {
+          const st = await api.conectarGoogleDrive?.();
+          if (st) {
+            setBootstrap((prev) =>
+              prev
+                ? { ...prev, googleConnectedEmail: st.email ?? null, googleRootFolderId: st.rootFolderId ?? null, googleConfigured: st.configured }
+                : prev
+            );
+            void sincronizarDrive();
+          }
+        }}
+        onDesconectarGoogle={async () => {
+          const st = await api.desconectarGoogleDrive?.();
+          if (st) {
+            setBootstrap((prev) =>
+              prev
+                ? { ...prev, googleConnectedEmail: null, googleRootFolderId: null, googleConfigured: st.configured }
+                : prev
+            );
+          }
+        }}
+        onEscolherPlanilhaDrive={api.escolherPlanilhaDrive ? () => api.escolherPlanilhaDrive!() : undefined}
+        onValidarEVincularPlanilha={
+          api.validarEVincularPlanilha
+            ? async (idOuUrl, nome) => {
+                const res = await api.validarEVincularPlanilha!(idOuUrl, nome);
+                setBootstrap((prev) => (prev ? { ...prev, config: res.config, jobs: res.jobs } : prev));
+                return res;
+              }
+            : undefined
+        }
+        onSincronizarPlanilhas={
+          api.sincronizarPlanilhas
+            ? async () => {
+                const res = await api.sincronizarPlanilhas!();
+                setBootstrap((prev) => (prev ? { ...prev, config: res.config, jobs: res.jobs } : prev));
+                return res;
+              }
+            : undefined
+        }
+        onSincronizarDrive={api.sincronizarGoogleDrive ? sincronizarDrive : undefined}
+        sincronizandoDrive={sincronizandoDrive}
+        erroDrive={erroDrive}
       />
 
       <GerenciarCategoriasModal
@@ -604,9 +979,9 @@ export function App({ api }: AppProps) {
         titulo={traduzir(idioma, "itens.gerenciar")}
         rotuloNovo={traduzir(idioma, "itens.novo")}
         rotuloRestaurar={traduzir(idioma, "itens.restaurar")}
-        categorias={(atualizarItens(bootstrap.config.itensChecklist?.valor ?? ITENS_FABRICA)).map((i) => ({
+        categorias={(atualizarItens(bootstrap.config.checklistItems?.value ?? ITENS_FABRICA)).map((i) => ({
           ...i,
-          rotulo: nomeDoItem(i, (k) => traduzir(idioma, k)),
+          label: nomeDoItem(i, (k) => traduzir(idioma, k)),
         }))}
         grupos={["bancada", "logistica"].map((g) => [g, traduzir(idioma, `itens.${g}`)] as [string, string])}
         tipos={["simNao", "lado", "nivel"].map((v) => [v, traduzir(idioma, `itens.tipo.${v}`)] as [string, string])}
@@ -620,7 +995,7 @@ export function App({ api }: AppProps) {
       <GerenciarCategoriasModal
         aberto={modalCategorias}
         idioma={idioma}
-        categorias={bootstrap.config.categoriasEquipamento.valor}
+        categorias={bootstrap.config.applianceCategories.value}
         onFechar={() => setModalCategorias(false)}
         onAdicionar={async (rot, grp) => {
           const cats = await api.adicionarCategoria(rot, grp);
@@ -630,7 +1005,7 @@ export function App({ api }: AppProps) {
                   ...prev,
                   config: {
                     ...prev.config,
-                    categoriasEquipamento: { ...prev.config.categoriasEquipamento, valor: cats },
+                    applianceCategories: { ...prev.config.applianceCategories, value: cats },
                   },
                 }
               : prev
@@ -644,7 +1019,7 @@ export function App({ api }: AppProps) {
                   ...prev,
                   config: {
                     ...prev.config,
-                    categoriasEquipamento: { ...prev.config.categoriasEquipamento, valor: cats },
+                    applianceCategories: { ...prev.config.applianceCategories, value: cats },
                   },
                 }
               : prev
@@ -658,7 +1033,7 @@ export function App({ api }: AppProps) {
                   ...prev,
                   config: {
                     ...prev.config,
-                    categoriasEquipamento: { ...prev.config.categoriasEquipamento, valor: cats },
+                    applianceCategories: { ...prev.config.applianceCategories, value: cats },
                   },
                 }
               : prev
@@ -672,13 +1047,15 @@ export function App({ api }: AppProps) {
                   ...prev,
                   config: {
                     ...prev.config,
-                    categoriasEquipamento: { ...prev.config.categoriasEquipamento, valor: cats },
+                    applianceCategories: { ...prev.config.applianceCategories, value: cats },
                   },
                 }
               : prev
           );
         }}
       />
+      <DuplaConfirmacao pedido={pedidoExcluirLote} t={t} onFechar={() => setPedidoExcluirLote(null)} />
+      <ToastContainer fecharLabel={t("comum.fechar")} />
     </div>
   );
 }

@@ -1,0 +1,171 @@
+package de.arqueirover.obranobolso.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class ItemCatalogo(
+    val marca: String,
+    val modelo: String,
+    val referencia: String = "",
+    /** Categoria da base: hobs, sinks… */
+    val categoria: String = "",
+    /** Medida de corte em cm; nos inferiores sem cota oficial, a interna. */
+    val medida: String = "",
+    val tipo: String = "",
+    val info: String = "",
+) {
+    val nome: String get() = "$marca $modelo".trim()
+}
+
+/**
+ * Catálogo de equipamentos: leitura da lista fornecida, sugestões e reconhecimento do modelo
+ * num texto lido de foto. Espelha `core/src/catalog.rs`.
+ */
+object Catalogo {
+    const val MAX_BYTES = 5 * 1024 * 1024
+    private const val MAX_ITENS = 50_000
+    private const val MAX_CAMPO = 120
+    private val MARCAS = listOf(
+        "Bosch", "Siemens", "Neff", "Balay", "Teka", "Franke", "Blanco", "Smeg", "AEG", "Electrolux",
+        "Whirlpool", "Miele", "Samsung", "Elica", "Faber", "Grohe",
+    )
+    private val UNIDADES = Regex("\\d+(V|HZ|W|KW|A|MM|CM|KG)")
+    private val ROTULOS = setOf("ENR", "MOD", "MODEL", "MODELO", "REF", "TYPE")
+
+    /** Aceita JSON (`[{"marca","modelo"}]`) ou CSV `marca;modelo`. Lista vazia = arquivo inválido. */
+    fun ler(texto: String): List<ItemCatalogo> {
+        val limpo = texto.removePrefix("\uFEFF").trim()
+        if (limpo.startsWith("{")) return lerBase(limpo)
+        val itens = if (limpo.startsWith("[")) {
+            runCatching {
+                val json = JSONArray(limpo)
+                (0 until json.length()).map {
+                    val o = json.getJSONObject(it)
+                    ItemCatalogo(
+                        marca = o.optString("brand").ifBlank { o.optString("marca") },
+                        modelo = o.optString("model").ifBlank { o.optString("modelo") },
+                    )
+                }
+            }.getOrDefault(emptyList())
+        } else {
+            limpo.lineSequence().mapNotNull(::linhaCsv).toList()
+        }
+        return itens
+            .map { ItemCatalogo(it.marca.trim().take(MAX_CAMPO), it.modelo.trim().take(MAX_CAMPO)) }
+            .filter { it.modelo.isNotEmpty() }
+            .take(MAX_ITENS)
+    }
+
+    /** JSON `categories → categoria → marca → [modelos]`. Lista vazia = base inválida. */
+    fun lerBase(texto: String): List<ItemCatalogo> = runCatching {
+        if (texto.length > MAX_BYTES) return emptyList()
+        val categorias = JSONObject(texto.removePrefix("\uFEFF")).getJSONObject("categories")
+        val itens = mutableListOf<ItemCatalogo>()
+        fun JSONObject.texto(chave: String, max: Int = MAX_CAMPO) =
+            if (isNull(chave)) "" else optString(chave).filterNot { it.isISOControl() }.trim().take(max)
+        for (categoria in categorias.keys()) {
+            val marcas = categorias.getJSONObject(categoria)
+            for (marca in marcas.keys()) {
+                val modelos = marcas.getJSONArray(marca)
+                for (i in 0 until modelos.length()) {
+                    val o = modelos.getJSONObject(i)
+                    val tipo = o.texto("type")
+                    val interna = if (tipo == "inferior") o.texto("internal_dimensions") else ""
+                    itens += ItemCatalogo(
+                        marca.trim().take(MAX_CAMPO), o.texto("model"), o.texto("reference"), categoria.take(MAX_CAMPO),
+                        o.texto("cutout").ifEmpty { interna }, tipo, o.texto("info", 1000),
+                    )
+                }
+            }
+        }
+        itens.filter { it.modelo.isNotEmpty() }.take(MAX_ITENS)
+    }.getOrDefault(emptyList())
+
+    /** Categoria da base → categoria de fábrica da app. */
+    val CATEGORIA_APP = mapOf(
+        "hobs" to "placa", "sinks" to "lava-loica", "laundry_sinks" to "tanque",
+        "washbasins" to "lavatorio-wc", "fireplaces" to "lareira", "sockets" to "tomada-bancada",
+    )
+    private val CUBAS = setOf("lava-loica", "tanque", "lavatorio-wc")
+    private val INSTALACAO = mapOf("superior" to "SUPERIOR", "inferior" to "INFERIOR", "pousado" to "POUSADO", "à face" to "À FACE")
+
+    fun instalacaoDe(tipo: String) = INSTALACAO[tipo].orEmpty()
+
+    /** Opções de instalação válidas para cada categoria de equipamento. */
+    fun instalacoesDaCategoria(categoriaId: String): List<String> = when (categoriaId) {
+        "lava-loica", "tanque" -> listOf("SUPERIOR", "INFERIOR", "À FACE", "POUSADO", "EM PEDRA")
+        "lavatorio-wc" -> listOf("INFERIOR", "SUPERIOR", "POUSADO", "EM PEDRA")
+        "placa", "tomada-bancada" -> listOf("SUPERIOR", "À FACE")
+        else -> listOf("INFERIOR", "SUPERIOR", "À FACE", "POUSADO", "EM PEDRA")
+    }
+
+    /** Indica se "À FACE" deve ser exibido como "Flush (à face)" para a categoria. */
+    fun usaRotuloFlush(categoriaId: String): Boolean =
+        categoriaId == "lava-loica" || categoriaId == "tanque" || categoriaId == "placa"
+
+    /** Marca MODELO (encastre) – Ref. REFERÊNCIA; nas cubas a medida vai sozinha. */
+    fun nomeCompleto(marca: String, modelo: String, medida: String, referencia: String, categoriaId: String): String {
+        val base = "$marca $modelo".trim()
+        if (base.isEmpty()) return ""
+        val corte = if (medida.isBlank()) "" else " (${if (categoriaId in CUBAS) "" else "encastre "}${medida.trim()})"
+        return base + corte + if (referencia.isBlank()) "" else " – Ref. ${referencia.trim()}"
+    }
+
+    private fun linhaCsv(linha: String): ItemCatalogo? {
+        val partes = linha.split(if (';' in linha) ';' else ',').map { it.trim().trim('"') }
+        val (marca, modelo) = if (partes.size > 1) partes[0] to partes[1] else "" to partes[0]
+        if (modelo.isEmpty() || modelo.equals("modelo", ignoreCase = true)) return null
+        return ItemCatalogo(marca, modelo)
+    }
+
+    private fun letrasENumeros(s: String) = s.filter { it.isLetterOrDigit() }.uppercase()
+
+    /** O OCR troca O por 0 e I ou L por 1; na comparação com o catálogo contam como iguais. */
+    private fun semConfusoes(s: String) = letrasENumeros(s).replace('O', '0').replace('I', '1').replace('L', '1')
+
+    fun sugerir(lista: List<ItemCatalogo>, consulta: String, limite: Int = 6): List<ItemCatalogo> {
+        val palavras = consulta.split(Regex("\\s+")).map(::letrasENumeros).filter { it.isNotEmpty() }
+        if (palavras.isEmpty()) return emptyList()
+        return lista.asSequence()
+            .filter { item -> letrasENumeros("${item.nome} ${item.referencia}").let { nome -> palavras.all { it in nome } } }
+            .take(limite)
+            .toList()
+    }
+
+    fun marcas(lista: List<ItemCatalogo>): List<String> = lista.map { it.marca }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
+
+    fun comecaPor(texto: String, inicio: String) = letrasENumeros(texto).startsWith(letrasENumeros(inicio))
+
+    /** Palavras na marca, no modelo ou na referência; marca desconhecida não esconde os modelos. */
+    fun filtrar(lista: List<ItemCatalogo>, consulta: String, marca: String = ""): List<ItemCatalogo> {
+        val daMarca = if (marca.isBlank()) lista else lista.filter { comecaPor(it.marca, marca) }.ifEmpty { lista }
+        val palavras = consulta.split(Regex("\\s+")).map(::letrasENumeros).filter { it.isNotEmpty() }
+        return daMarca.filter { item -> letrasENumeros("${item.nome} ${item.referencia}").let { alvo -> palavras.all { it in alvo } } }
+    }
+
+    private fun pareceModelo(palavra: String): Boolean {
+        val limpo = letrasENumeros(palavra)
+        return limpo.length in 5..20 && limpo.any { it.isDigit() } && limpo.any { it.isLetter() } &&
+            !UNIDADES.matches(limpo)
+    }
+
+    /** Primeiro pelo catálogo; depois pela marca e por um código. Sem código, não adivinha. */
+    fun reconhecer(lista: List<ItemCatalogo>, texto: String): ItemCatalogo? {
+        val tudo = semConfusoes(texto)
+        lista.filter { val m = semConfusoes(it.modelo); m.length >= 4 && m in tudo }
+            .maxByOrNull { semConfusoes(it.modelo).length }
+            ?.let { return it }
+
+        val palavras = texto.split(Regex("\\s+"))
+            .map { p -> p.trim { !it.isLetterOrDigit() } }
+            .filter { it.isNotEmpty() }
+        val rotulado = palavras.zipWithNext()
+            .firstOrNull { (rotulo, valor) -> letrasENumeros(rotulo) in ROTULOS && pareceModelo(valor) }
+            ?.second
+        val modelo = rotulado ?: palavras.firstOrNull(::pareceModelo) ?: return null
+        val marca = (lista.asSequence().map { it.marca }.filter { it.isNotEmpty() } + MARCAS.asSequence())
+            .firstOrNull { m -> palavras.any { it.equals(m, ignoreCase = true) } }
+            .orEmpty()
+        return ItemCatalogo(marca, modelo)
+    }
+}

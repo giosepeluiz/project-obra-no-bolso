@@ -12,136 +12,138 @@ import type {
   ModoEquipamentosPredio,
   Obra,
   TipoNota,
-} from "../tipos";
+} from "../types";
 
 function criarMockApi(): ApiDesktop {
   const agora = "2026-12-12T12:00:00.000Z";
   let categorias: CategoriaEquipamento[] = [
     {
       id: "placa",
-      rotulo: "Placa",
-      grupo: "Cozinha",
-      padraoFabrica: true,
-      ordem: 1,
-      criadoEm: agora,
-      atualizadoEm: agora,
-      atualizadoPor: "pc-1",
-      versao: 1,
+      label: "Placa",
+      group: "Cozinha",
+      factoryDefault: true,
+      order: 1,
+      createdAt: agora,
+      updatedAt: agora,
+      updatedBy: "pc-1",
+      version: 1,
     },
     {
       id: "lava-loica",
-      rotulo: "Lava-loiça",
-      grupo: "Cozinha",
-      padraoFabrica: true,
-      ordem: 2,
-      criadoEm: agora,
-      atualizadoEm: agora,
-      atualizadoPor: "pc-1",
-      versao: 1,
+      label: "Lava-loiça",
+      group: "Cozinha",
+      factoryDefault: true,
+      order: 2,
+      createdAt: agora,
+      updatedAt: agora,
+      updatedBy: "pc-1",
+      version: 1,
     },
   ];
 
   const campo = (v: string) => ({
-    valor: v,
-    criadoEm: agora,
-    atualizadoEm: agora,
-    atualizadoPor: "pc-1",
-    versao: 1,
-    historico: [],
+    value: v,
+    createdAt: agora,
+    updatedAt: agora,
+    updatedBy: "pc-1",
+    version: 1,
+    history: [],
   });
 
   let obras: Obra[] = [
     {
-      esquema: 1,
+      schema: 1,
       id: "obra-1",
-      tipo: "obra",
-      estado: "preparada",
-      origem: "pc",
-      criadoEm: agora,
-      atualizadoEm: agora,
-      atualizadoPor: "pc-1",
-      versao: 1,
-      dados: {
-        nome: campo("COZINHA SILVA"),
+      type: "job",
+      status: "prepared",
+      origin: "pc",
+      createdAt: agora,
+      updatedAt: agora,
+      updatedBy: "pc-1",
+      version: 1,
+      details: {
+        name: campo("COZINHA SILVA"),
         fo: campo("FO 101"),
-        orc: campo("ORC 55"),
-        cliente: campo("MARIA SILVA"),
-        donoDaObra: campo(""),
-        telefone: campo("910000111"),
-        contato: campo("Maria"),
+        quote: campo("ORC 55"),
+        client: campo("MARIA SILVA"),
+        owner: campo(""),
+        phone: campo("910000111"),
+        contact: campo("Maria"),
         material: campo("Dekton"),
-        espessura: campo("2 cm"),
-        frentes: campo(""),
-        instalacao: campo("À face"),
-        pormenores: campo(""),
-        dataVisita: campo("2026-12-12"),
-        tecnico: campo("Giosepe"),
-        morada: campo("Rua Lisboa 10"),
+        thickness: campo("2 cm"),
+        edges: campo(""),
+        installation: campo("À face"),
+        details: campo(""),
+        visitDate: campo("2026-12-12"),
+        technician: campo("Giosepe"),
+        address: campo("Rua Lisboa 10"),
       },
-      localizacao: {},
-      fotos: [],
-      videosAcesso: [],
-      equipamentos: [],
-      notas: [],
-      acessoNotaIds: [],
-      conferencia: {},
-      predio: null,
-      anexos: [],
-      conclusao: { pendenciasNaConclusao: [] },
+      location: {},
+      photos: [],
+      accessVideos: [],
+      appliances: [],
+      notes: [],
+      accessNoteIds: [],
+      review: {},
+      building: null,
+      attachments: [],
+      completion: { pendingItemsAtCompletion: [] },
     },
   ];
 
   let lixeira: IndiceLixeira = {
-    esquema: 1,
-    itens: [
+    schema: 1,
+    items: [
       {
-        itemId: "foto-velha",
-        tipo: "foto",
-        obraId: "obra-1",
-        obraNome: "COZINHA SILVA",
-        descricao: "COZINHA_001.jpg",
-        caminhoOriginal: "COZINHA_001.jpg",
-        nomeOriginal: "COZINHA_001.jpg",
-        movidoEm: agora,
-        movidoPor: "pc-1",
+        itemId: "obra-velha",
+        type: "job",
+        jobId: "obra-velha",
+        jobName: "COZINHA ANTIGA",
+        description: "COZINHA ANTIGA",
+        originalPath: "",
+        originalName: "",
+        movedAt: agora,
+        movedBy: "pc-1",
       },
     ],
-    atualizadoEm: agora,
+    updatedAt: agora,
   };
 
   let config: ConfigSincronizada = {
-    esquema: 1,
-    tema: { valor: "claro", atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    fonte: { valor: "medio", atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    idioma: { valor: "pt-BR", atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    idiomaPastas: { valor: "pt-PT", atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    logotipo: { valor: null, atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    logotipoCanto: { valor: "superior_direito", atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    jpegXl: { valor: true, atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    dadosMoveis: { valor: true, atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    tecnicoAgenda: { valor: "", atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    planilhas: { valor: [], atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    nomeRaiz: { valor: "OBRA NO BOLSO", atualizadoEm: agora, atualizadoPor: "pc-1", versao: 1 },
-    categoriasEquipamento: {
-      valor: categorias,
-      atualizadoEm: agora,
-      atualizadoPor: "pc-1",
-      versao: 1,
+    schema: 1,
+    theme: { value: "claro", updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    font: { value: "medio", updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    language: { value: "pt-BR", updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    folderLanguage: { value: "pt-PT", updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    logo: { value: null, updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    logoCorner: { value: "superior_direito", updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    jpegXl: { value: true, updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    mobileData: { value: true, updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    scheduleTechnician: { value: "", updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    spreadsheets: { value: [], updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    rootName: { value: "OBRA NO BOLSO", updatedAt: agora, updatedBy: "pc-1", version: 1 },
+    applianceCategories: {
+      value: categorias,
+      updatedAt: agora,
+      updatedBy: "pc-1",
+      version: 1,
     },
   };
 
   const boot = (): BootstrapApp => ({
-    versao: "0.3.0",
+    version: "0.3.0",
     beta: true,
-    sistemaOperacional: "windows",
-    arquitetura: "x86_64",
-    ehPortatil: false,
-    dirDados: "C:\\Dados",
-    contaGoogleConectada: null,
+    os: "windows",
+    arch: "x86_64",
+    isPortable: false,
+    dataDir: "C:\\Dados",
+    googleConnectedEmail: null,
+    googleConfigured: false,
+    googleRootFolderId: null,
     config,
-    obras,
-    totalLixeira: lixeira.itens.length,
-    usoCategorias: {},
+    jobs: obras,
+    trashCount: lixeira.items.length,
+    categoryUsage: {},
   });
 
   return {
@@ -150,6 +152,10 @@ function criarMockApi(): ApiDesktop {
     lerMidiaNota: async () => { throw new Error("sem mock"); },
     sugerirEquipamentos: async () => [],
     importarCatalogo: async () => 0,
+    listarEquipamentos: async () => [],
+    salvarDigitalizacao: async () => { throw new Error("sem câmara"); },
+    infoBase: async () => ({ total: 0, updatedAt: null }),
+    atualizarBase: async () => ({ total: 0, updatedAt: null }),
     lerFotoEquipamento: async () => { throw new Error("sem mock"); },
     responderItem: async () => { throw new Error("sem mock: responderItem"); },
     adicionarItemChecklist: async () => { throw new Error("sem mock: adicionarItemChecklist"); },
@@ -157,52 +163,52 @@ function criarMockApi(): ApiDesktop {
     excluirItemChecklist: async () => { throw new Error("sem mock: excluirItemChecklist"); },
     restaurarItensChecklist: async () => { throw new Error("sem mock: restaurarItensChecklist"); },
     enviarFotosEquipamento: async () => { throw new Error("sem mock: enviarFotosEquipamento"); },
-    criarObra: async (inp) => ({ obra: { ...obras[0], id: "obra-2", dados: { ...obras[0].dados, nome: campo(inp.nome) } } }),
+    criarObra: async (inp) => ({ job: { ...obras[0], id: "obra-2", details: { ...obras[0].details, name: campo(inp.name) } } }),
     atualizarDadosObra: async (patch) => {
-      if (patch.coordenadaOuLink?.includes("38.693292,9.2983144")) {
+      if (patch.coordinateOrLink?.includes("38.693292,9.2983144")) {
         obras = obras.map((o) =>
-          o.id === patch.obraId
+          o.id === patch.jobId
             ? {
                 ...o,
-                localizacao: {
-                  prevista: {
+                location: {
+                  expected: {
                     lat: 38.693292,
                     lon: 9.2983144,
-                    fonte: "pc",
+                    source: "pc",
                     link: "https://coordenadas.arqueirover.de/?c=38.693292,9.298314",
-                    criadoEm: agora,
-                    atualizadoEm: agora,
+                    createdAt: agora,
+                    updatedAt: agora,
                   },
                 },
               }
             : o
         );
         return {
-          obra: obras[0],
-          avisoCoordenada: "Estas coordenadas parecem erradas (falta o sinal de menos?)",
+          job: obras[0],
+          coordinateWarning: "Estas coordenadas parecem erradas (falta o sinal de menos?)",
         };
       }
-      return { obra: obras[0] };
+      return { job: obras[0] };
     },
-    concluirObra: async (id) => ({ ...obras.find((o) => o.id === id)!, estado: "concluida" }),
-    adicionarNota: async (_id, tipo: TipoNota, texto: string, comoAcesso: boolean) => {
-      const notaId = `nota-${obras[0].notas.length + 1}`;
+    concluirObra: async (id) => ({ ...obras.find((o) => o.id === id)!, status: "completed" }),
+    adicionarNota: async (_id, type: TipoNota, text: string, comoAcesso: boolean) => {
+      const notaId = `nota-${obras[0].notes.length + 1}`;
       const nova = {
         id: notaId,
-        tipo,
-        origem: comoAcesso ? ("acesso_obra" as const) : ("obra" as const),
-        texto,
-        criadaEm: agora,
-        atualizadoEm: agora,
-        atualizadoPor: "pc-1",
-        versao: 1,
-        historico: [],
+        type,
+        origin: comoAcesso ? ("access" as const) : ("job" as const),
+        text,
+        createdAt: agora,
+        updatedAt: agora,
+        updatedBy: "pc-1",
+        version: 1,
+        history: [],
       };
       obras = [
         {
           ...obras[0],
-          notas: [...obras[0].notas, nova],
-          acessoNotaIds: comoAcesso ? [...obras[0].acessoNotaIds, notaId] : obras[0].acessoNotaIds,
+          notes: [...obras[0].notes, nova],
+          accessNoteIds: comoAcesso ? [...obras[0].accessNoteIds, notaId] : obras[0].accessNoteIds,
         },
       ];
       return obras[0];
@@ -212,82 +218,82 @@ function criarMockApi(): ApiDesktop {
     salvarEquipamento: async (inp: EquipamentoPayload) => {
       const novo = {
         id: "eq-1",
-        categoria: inp.categoria,
-        rotulo: inp.rotulo,
-        marca: inp.marca,
-        modelo: inp.modelo,
-        referencia: inp.referencia,
-        instalacao: inp.instalacao,
-        origem: inp.origemFornecido ? ("fornecido" as const) : ("cliente" as const),
-        medidaCorte: inp.medidaCorte.replace(",", "."),
-        observacao: inp.observacao,
-        fotos: [],
-        criadoEm: agora,
-        atualizadoEm: agora,
-        atualizadoPor: "pc-1",
-        versao: 1,
-        historico: [],
+        category: inp.category,
+        label: inp.label,
+        brand: inp.brand,
+        model: inp.model,
+        reference: inp.reference,
+        installation: inp.installation,
+        origin: inp.providedByCompany ? ("company" as const) : ("client" as const),
+        cutoutSize: inp.cutoutSize.replace(",", "."),
+        notes: inp.notes,
+        photos: [],
+        createdAt: agora,
+        updatedAt: agora,
+        updatedBy: "pc-1",
+        version: 1,
+        history: [],
       };
-      obras = [{ ...obras[0], equipamentos: [...obras[0].equipamentos, novo] }];
+      obras = [{ ...obras[0], appliances: [...obras[0].appliances, novo] }];
       return obras[0];
     },
     excluirEquipamento: async () => obras[0],
-    adicionarCategoria: async (rotulo, grupo) => {
+    adicionarCategoria: async (label, group) => {
       categorias = [
         ...categorias,
         {
           id: `cat-${categorias.length + 1}`,
-          rotulo,
-          grupo,
-          padraoFabrica: false,
-          ordem: categorias.length + 1,
-          criadoEm: agora,
-          atualizadoEm: agora,
-          atualizadoPor: "pc-1",
-          versao: 1,
+          label,
+          group,
+          factoryDefault: false,
+          order: categorias.length + 1,
+          createdAt: agora,
+          updatedAt: agora,
+          updatedBy: "pc-1",
+          version: 1,
         },
       ];
-      config = { ...config, categoriasEquipamento: { ...config.categoriasEquipamento, valor: categorias } };
+      config = { ...config, applianceCategories: { ...config.applianceCategories, value: categorias } };
       return categorias;
     },
-    editarCategoria: async (id, rotulo, grupo) => {
-      categorias = categorias.map((c) => (c.id === id ? { ...c, rotulo, grupo } : c));
-      config = { ...config, categoriasEquipamento: { ...config.categoriasEquipamento, valor: categorias } };
+    editarCategoria: async (id, label, group) => {
+      categorias = categorias.map((c) => (c.id === id ? { ...c, label, group } : c));
+      config = { ...config, applianceCategories: { ...config.applianceCategories, value: categorias } };
       return categorias;
     },
     excluirCategoria: async (id) => {
-      categorias = categorias.map((c) => (c.id === id ? { ...c, excluidoEm: agora } : c));
-      config = { ...config, categoriasEquipamento: { ...config.categoriasEquipamento, valor: categorias } };
+      categorias = categorias.map((c) => (c.id === id ? { ...c, deletedAt: agora } : c));
+      config = { ...config, applianceCategories: { ...config.applianceCategories, value: categorias } };
       return categorias;
     },
     restaurarCategoriasPadrao: async () => {
-      categorias = categorias.map((c) => ({ ...c, excluidoEm: null }));
+      categorias = categorias.map((c) => ({ ...c, deletedAt: null }));
       return categorias;
     },
-    enviarArquivosObra: async () => ({ obra: obras[0], avisos: [], arquivosAdicionados: 0 }),
+    enviarArquivosObra: async () => ({ job: obras[0], warnings: [], filesAdded: 0 }),
     lerFotoDataUrl: async () => "",
     lerMiniaturaAnexo: async () => "",
     exportarPdf: async () => {},
     exportarFotosSelecionadas: async () => 0,
-    exportarPastaObraPc: async () => ({ pastaFinal: "C:\\Obra", fotosExportadas: 0, arquivosTotais: 1 }),
+    exportarPastaObraPc: async () => ({ finalFolder: "C:\\Obra", exportedPhotos: 0, totalFiles: 1 }),
     interpretarCoordenadas: async (_id, entrada) => {
       if (entrada.includes("38.693292,9.2983144")) {
         return {
-          valida: true,
-          encontrada: true,
+          valid: true,
+          found: true,
           lat: 38.693292,
           lng: 9.2983144,
-          linkCanonico: "https://coordenadas.arqueirover.de/?c=38.693292,9.298314",
-          aviso: "Estas coordenadas parecem erradas (falta o sinal de menos?)",
+          canonicalLink: "https://coordenadas.arqueirover.de/?c=38.693292,9.298314",
+          warning: "Estas coordenadas parecem erradas (falta o sinal de menos?)",
         };
       }
       return {
-        valida: true,
-        encontrada: true,
+        valid: true,
+        found: true,
         lat: 38.76812,
         lng: -9.16594,
-        linkCanonico: "https://coordenadas.arqueirover.de/?c=38.768120,-9.165940",
-        aviso: null,
+        canonicalLink: "https://coordenadas.arqueirover.de/?c=38.768120,-9.165940",
+        warning: null,
       };
     },
     listarLixeira: async () => lixeira,
@@ -297,13 +303,13 @@ function criarMockApi(): ApiDesktop {
     desarquivarObra: async () => {},
     tamanhoLixeira: async () => 2048,
     apagarLixeira: async () => 1,
-    usoDisco: async () => ({ midia: 0, total: 1024, discoLivre: 1024, discoTotal: 4096 }),
+    usoDisco: async () => ({ media: 0, total: 1024, freeDisk: 1024, totalDisk: 4096 }),
     limparLixeiraDefinitivo: async (texto) => {
       if (texto.trim() !== "LIMPAR") {
         throw new Error("Confirmação recusada");
       }
-      const n = lixeira.itens.length;
-      lixeira = { ...lixeira, itens: [] };
+      const n = lixeira.items.length;
+      lixeira = { ...lixeira, items: [] };
       return n;
     },
     salvarConfig: async (nova) => {
@@ -317,7 +323,7 @@ function criarMockApi(): ApiDesktop {
     apagarDadosLocaisSeguro: async () => {},
     abrirLinkExterno: async () => {},
     atualizarConferencia: async (_id, conf: Conferencia) => {
-      obras = [{ ...obras[0], conferencia: conf }];
+      obras = [{ ...obras[0], review: conf }];
       return obras[0];
     },
     adicionarApartamento: async () => obras[0],
@@ -326,18 +332,18 @@ function criarMockApi(): ApiDesktop {
       obras = [
         {
           ...obras[0],
-          notas: [
-            ...obras[0].notas,
+          notes: [
+            ...obras[0].notes,
             {
               id: "des-1",
-              tipo: "desenho",
-              origem: "obra",
-              texto: inp.titulo,
-              criadaEm: agora,
-              atualizadoEm: agora,
-              atualizadoPor: "pc-1",
-              versao: 1,
-              historico: [],
+              type: "drawing",
+              origin: "job",
+              text: inp.title,
+              createdAt: agora,
+              updatedAt: agora,
+              updatedBy: "pc-1",
+              version: 1,
+              history: [],
             },
           ],
         },
@@ -452,9 +458,8 @@ describe("Obra no Bolso Desktop UI", () => {
       /Estas coordenadas parecem erradas \(falta o sinal de menos\?\)/i
     );
     expect(avisos.length).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getByText("https://coordenadas.arqueirover.de/?c=38.693292,9.298314")
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Abrir no navegador/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Salvar Novamente/i })).toBeInTheDocument();
 
     // Desenho + dupla confirmação limpar
     await user.click(screen.getByRole("tab", { name: /Notas/i }));
@@ -470,7 +475,8 @@ describe("Obra no Bolso Desktop UI", () => {
     render(<App api={criarMockApi()} />);
 
     await screen.findByRole("heading", { name: "COZINHA SILVA" });
-    await user.selectOptions(screen.getByLabelText("Filtrar obras"), "predio");
+    await user.click(screen.getByRole("button", { name: "Filtrar obras" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Prédios" }));
     expect(screen.queryByText(/FO 1234|COZINHA SILVA/, { selector: "nav p" })).not.toBeInTheDocument();
 
     const divisor = screen.getByRole("separator");
@@ -547,7 +553,7 @@ describe("Obra no Bolso Desktop UI", () => {
 
     await user.click(confirmar);
     await waitFor(() => expect(criadas).toHaveLength(1));
-    expect(criadas[0]).toMatchObject({ nome: "FO 12345 – ANA SÁ / RUI", orc: "", frentes: "2.5", espessura: "1.2", tecnico: "Giosepe", material: "Ēclos Ivora" });
+    expect(criadas[0]).toMatchObject({ name: "FO 12345 – ANA SÁ / RUI", quote: "", edges: "2.5", thickness: "1.2", technician: "Giosepe", material: "Ēclos Ivora" });
   });
 
   it("só exclui nota depois de duas confirmações e deixa cancelar", async () => {
@@ -579,7 +585,7 @@ describe("Obra no Bolso Desktop UI", () => {
     expect(excluir).toHaveBeenCalledTimes(1);
   });
 
-  it("mostra o Arquivo vazio, pede duas confirmações para a obra e usa interruptores", async () => {
+  it("mostra o Arquivo vazio, pede duas confirmações para a obra e usa a nova conferência", async () => {
     const user = userEvent.setup();
     const api = criarMockApi();
     const lixo = vi.spyOn(api, "moverObraLixeira");
@@ -591,11 +597,41 @@ describe("Obra no Bolso Desktop UI", () => {
     expect(lixo).not.toHaveBeenCalled();
     await user.keyboard("{Escape}");
 
+    await user.click(screen.getByRole("tab", { name: "Bancada e logística" }));
+    expect(screen.getByRole("switch", { name: "Filtro de água" })).toBeInTheDocument();
+
     await user.click(screen.getByRole("tab", { name: "Conferência" }));
-    await user.click(screen.getAllByRole("switch")[0]);
-    expect(conferir).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ regua: "sim" }));
+    expect(screen.getByText(/itens assinalados indicam apenas o que foi conferido/i)).toBeInTheDocument();
+    const cbAprovou = screen.getByRole("checkbox", { name: "Cliente aprovou todas as medidas" });
+    expect(cbAprovou).toBeDisabled();
+
+    await user.click(screen.getByRole("checkbox", { name: "Medidas" }));
+    expect(conferir).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ ruler: "yes", items: expect.objectContaining({ medidas: "yes" }) }));
+
+    await user.click(screen.getByRole("checkbox", { name: "Cliente acompanhou a retificação" }));
+    expect(cbAprovou).not.toBeDisabled();
+    await user.click(cbAprovou);
+    expect(screen.getByRole("button", { name: "Assinatura do cliente" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Arquivo" }));
     expect(screen.getByText("Nenhuma obra arquivada.")).toBeInTheDocument();
+  });
+
+  it("ativa seleção múltipla, seleciona todas e exclui obras com dupla confirmação", async () => {
+    const user = userEvent.setup();
+    const api = criarMockApi();
+    const lixo = vi.spyOn(api, "moverObraLixeira");
+    render(<App api={api} />);
+
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+    await user.click(screen.getByRole("button", { name: "Selecionar" }));
+    await user.click(screen.getByRole("button", { name: "Selecionar todas" }));
+
+    const btnExcluir = screen.getByRole("button", { name: /Excluir \(1\)/ });
+    await user.click(btnExcluir);
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() => expect(lixo).toHaveBeenCalledTimes(1));
   });
 });

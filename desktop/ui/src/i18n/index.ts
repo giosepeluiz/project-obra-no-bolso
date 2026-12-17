@@ -2,7 +2,7 @@ import ptBR from "@i18n/pt-BR.json";
 import ptPT from "@i18n/pt-PT.json";
 import enGB from "@i18n/en-GB.json";
 import esES from "@i18n/es-ES.json";
-import type { IdiomaApp } from "../tipos";
+import type { IdiomaApp } from "../types";
 
 type Dicionario = Record<string, string>;
 

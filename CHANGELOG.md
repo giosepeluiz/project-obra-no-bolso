@@ -2,6 +2,87 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.13.1] - 2026-12-17
+
+### Segurança
+- **Atualização no PC e no Android:** só baixa arquivos de release do próprio repositório no GitHub (HTTPS, sem credenciais na URL, redirecionamentos só para hosts do GitHub) e recusa pacotes acima de 400 MB.
+- **Dependências:** `zip` 2 → 9 (corrige 6 avisos, entre eles links simbólicos e bits SUID na extração) e `rusqlite` 0.32 → 0.41 (SQLite embutido corrigido, CVE-2026-119375). Ferramenta de testes `vitest` 5 (zera os avisos do `npm audit`).
+
+### Corrigido
+- Teste de atualização dependia do armazenamento local do ambiente de teste; agora define o valor explicitamente.
+
+## [0.13.0] - 2026-12-17
+
+### Alterado
+- **Padronização integral de código e JSON em inglês (com compatibilidade retroativa):** todos os arquivos, pastas, módulos Rust (`core/src/*`, `desktop/src-tauri/src/*`), componentes e utilitários TypeScript (`desktop/ui/src/*`), pacotes e classes Android (`data`, `core`, `ui.common`, `ui.screens`, `ui.theme`), recursos (`materials.json`, `assets/brand/*`), instalador, i18n, configurações de exemplo e documentação interna passaram a adotar nomes e chaves JSON canônicas em inglês (`job.json`, `index.json`, `config.json`, `trash.json`).
+- **Migração transparente de dados legados:** leitura e sincronização aceitam chaves e valores antigos em português via `serde(alias = ...)` no Rust e fallback duplo no Android (`ItensObra`, `Legenda`, `Catalogo`, `SincronizadorDrive`), incluindo normalização completa do histórico ao gravar.
+
+## [0.12.0] - 2026-12-16
+
+### Adicionado
+- **Android — Câmera em sequência com recursos completos do aparelho:** seletor rápido de lentes/zoom conforme o hardware (`0.6x` ultra-angular lógica ou física, `1x`, `2x`, `3x`, `5x`), barra de zoom contínuo, gestos no visor (pinça com 2 dedos para zoom, toque simples para foco e exposição com anel visual e duplo toque para alternar câmera traseira/frontal), ajuste de exposição EV, modo **Lanterna ligada** no botão de flash e **Grade 3×3** em todos os pontos de captura no app (Fotos da obra, Acesso à obra, Notas e Equipamentos).
+
+## [0.11.1] - 2026-12-16
+
+### Adicionado
+- **Android — Organização e seleção em lote na lista principal:** barra compacta por ícones para **Filtrar**, **Agrupar** e **Ordenar**, além do modo **Selecionar** com "Selecionar todas / Limpar seleção" e exclusão em lote para a Lixeira com dupla confirmação.
+
+### Corrigido
+- **Android — Botão Confirmar em Criar/Editar obra:** formulário (`FormularioObraDialog`) renderizado diretamente na janela da `Activity` com `BackHandler` e `systemBarsPadding().imePadding()`, evitando que o botão fique parcialmente oculto sob a barra de navegação do sistema.
+
+## [0.11.0] - 2026-12-16
+
+### Adicionado
+- **Sincronização bidirecional com o Google Drive (`drive.file`):** login OAuth no PC e Android, criação e sincronia automática de obras, fotos, vídeos, notas, desenhos, equipamentos, anexos e configurações entre PC e celular.
+- **Exclusão definitiva sincronizada:** fila persistente (`exclusoes_drive`) que remove pastas e arquivos definitivos também no Google Drive ao esvaziar a Lixeira ou excluir mídias, impedindo ressurreição após sincronizar.
+- **Planilhas Google integradas:** seletor integrado no próprio app (sem abrir navegador externo), listagem apenas de planilhas do Drive, vínculo com o dropdown de técnicos da obra (com gerenciador de nomes), limpeza de observações em vermelho/parênteses (como `(TARDE)` e `(9H/9H30)`) e status visual de nuvem tracejada para obras ainda não editadas (`so_planilha`).
+- **Digitalização no PC (WIA):** janela dedicada inspirada no `project-scanner` com seleção de dispositivo, resolução (DPI), modos de cor, rotação, recorte, ajuste de brilho/contraste/limiar e salvamento direto no Desenho Técnico.
+- **Organização e ações em lote na tela principal:** agrupamento por data de visita (com **Hoje** sempre primeiro), estado ou sem agrupamento; ordenação e filtros por estado/planilha/prédio; edição direta nos cartões no Android; barra lateral compacta por ícones no PC com seleção múltipla ("Selecionar todas") e exclusão em lote com dupla confirmação.
+- **Sistema unificado de Toasts:** notificações amigáveis nos 4 idiomas (`pt-BR`, `pt-PT`, `en-GB`, `es-ES`) no PC e no Android, com contador em segundos, barra regressiva no rodapé e botão fechar (`X`).
+- **Atualização segura dentro do app:** verificação de releases oficiais com proteção anti-downgrade, transporte HTTPS e conferência obrigatória de SHA-256 no PC e no Android.
+
+### Alterado
+- Tela dedicada de **Desenho Técnico** no PC e na navegação inferior do Android, e acesso rápido à **Conferência** com checklist visual em grupo e assinatura do cliente na tela de detalhe.
+- Logotipo escrito junto ao ícone principal na tela inicial e botão **Sincronizar** compacto em ícone nos dois apps.
+
+### Corrigido
+- Funcionamento completo em internet móvel (4G/5G) no Android quando "Enviar com dados móveis" está ativado, eliminando o bloqueio silencioso e ampliando timeouts de rede.
+- Seleção do local de instalação com padrão automático e servidor embutido na versão portátil do Windows.
+
+## [0.10.0] - 2026-12-14
+
+### Adicionado
+- Janela com **todos os equipamentos da base** (lupa), com pesquisa e filtros por categoria e marca.
+- Sugestão de **marcas** ao escrever a marca.
+
+### Alterado
+- Sugestões filtradas em memória, sem reler o arquivo a cada letra.
+- Equipamento: fotos e PDF passam para um **clipe** ao lado de Adicionar; "Fornecido por" passa a ser Cliente ou Nossa empresa.
+- PC: o botão de adicionar de cada aba fica sempre no cabeçalho.
+- Android: desenho técnico com título em destaque e um botão **Anexar**.
+- Localização: **Salvar Localização** / **Salvar Novamente**, com o link no próprio campo.
+
+### Corrigido
+- Android: o fundo branco do desenho tapava o menu de ferramentas.
+
+## [0.9.0] - 2026-12-14
+
+### Adicionado
+- **Base de encastres (PC e Android):** cópia local, atualizada uma vez por dia ou em "Atualizar bases de dados" nas opções.
+- **Preenchimento automático:** ao escrever o modelo ou a referência, a sugestão preenche marca, modelo, referência, medida de encastre, tipo de instalação, categoria e observações.
+- **Nome do equipamento** no formato `Marca MODELO (encastre) – Ref. REFERÊNCIA`.
+- Campo **Referência** no equipamento.
+- **Desenho técnico** em cada obra: até 3 fotos enviadas ou digitalizadas pela câmara, a cores ou a preto e branco.
+- **Quem fornece** o equipamento (cliente ou marmoraria), no formulário, no cartão e no relatório.
+- Confirmação ao fechar uma nota ou desenho com alterações não salvas.
+- **Animações** nas trocas de abas, janelas, menus, botões e switches, com opção em Configurações → Aparência → Acessibilidade para desligar.
+
+### Alterado
+- Equipamentos: no lugar das linhas de categorias, só os 5 tipos mais adicionados; o campo Tipo começa vazio.
+
+### Corrigido
+- Bolinha dos switches descentrada no PC quando o tamanho da letra não era o médio.
+
 ## [0.8.0] — 2026-12-14 (BETA)
 
 ### Mudado

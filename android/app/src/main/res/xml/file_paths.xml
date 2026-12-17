@@ -2,4 +2,5 @@
 <paths>
     <files-path name="midia" path="midia/" />
     <cache-path name="export" path="export/" />
+    <cache-path name="updates" path="updates/" />
 </paths>

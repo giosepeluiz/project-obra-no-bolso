@@ -15,13 +15,18 @@ fn main() {
 
     garantir_cmake_no_env();
 
-    let src_dir = env::var("LIBJXL_SRC_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(r"C:\Users\giosepeluiz\AppData\Local\Temp\libjxl-v0.11.1"));
+    // Código-fonte do libjxl v0.11.1: variável LIBJXL_SRC_DIR ou a pasta third_party/libjxl do repositório.
+    let src_dir = env::var("LIBJXL_SRC_DIR").map(PathBuf::from).unwrap_or_else(|_| {
+        Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap_or_default())
+            .join("..")
+            .join("third_party")
+            .join("libjxl")
+    });
 
     assert!(
         src_dir.join("CMakeLists.txt").exists(),
-        "Diretório fonte do libjxl não encontrado em {}",
+        "Código-fonte do libjxl não encontrado em {}. Baixe com: git clone --depth 1 --branch v0.11.1 --recursive \
+         https://github.com/libjxl/libjxl third_party/libjxl (ou aponte LIBJXL_SRC_DIR para outra pasta).",
         src_dir.display()
     );
 

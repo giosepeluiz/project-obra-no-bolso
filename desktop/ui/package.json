@@ -1,7 +1,7 @@
 {
   "name": "obra-no-bolso-ui",
   "private": true,
-  "version": "0.8.0",
+  "version": "0.13.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,6 +28,6 @@
     "tailwindcss": "^4.1.0",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
-    "vitest": "^3.0.7"
+    "vitest": "^5.1.2"
   }
 }

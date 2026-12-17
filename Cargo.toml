@@ -11,8 +11,8 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.8.0"
+version = "0.13.1"
 edition = "2021"
 license = "MIT"
 authors = ["Giosepe Luiz dos Santos <contato@arqueirover.de>"]
-repository = "https://github.com/giosepeluiz/obra-no-bolso"
+repository = "https://github.com/giosepeluiz/project-obra-no-bolso"

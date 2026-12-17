@@ -5,7 +5,7 @@ Obrigado pelo interesse em melhorar o **Obra no Bolso**!
 ## Estrutura do repositório
 - `core/`: núcleo comum em Rust (`obra_core`), regras de negócio, JPEG XL, SQLite, envio e sincronização.
 - `core-ffi/`: camada UniFFI que expõe o núcleo ao Kotlin/Android.
-- `i18n/`: arquivos de tradução (`pt-BR.json`, `pt-PT.json`, `en-GB.json`, `es-ES.json`) e gerador `gerador/gerar.py`.
+- `i18n/`: arquivos de tradução (`pt-BR.json`, `pt-PT.json`, `en-GB.json`, `es-ES.json`) e gerador `generator/generate.py`.
 - `desktop/`: aplicativo de computador em Tauri 2 + React + TypeScript + Tailwind (Etapa 1B).
 - `android/`: aplicativo Android em Kotlin + Jetpack Compose (Etapa 1B).
 - `docs/`: decisões técnicas e modelo de ameaças.
@@ -16,7 +16,7 @@ Obrigado pelo interesse em melhorar o **Obra no Bolso**!
 3. Execute:
    - `cargo clippy --workspace --all-targets -- -D warnings`
    - `cargo test --workspace --release`
-   - `python i18n/gerador/gerar.py`
+   - `python i18n/generator/generate.py`
 
 ## Padrões para Pull Requests
 - Toda mudança de lógica deve incluir testes automatizados.

@@ -130,7 +130,7 @@ async function iniciar() {
     const info = await tauri().core.invoke("obter_info_instalador");
     $("versao").textContent = info.versao;
     $("destino").value = info.pastaPadrao;
-    $("textoLicenca").textContent = await (await fetch("/licenca.txt")).text();
+    $("textoLicenca").textContent = await (await fetch("/license.txt")).text();
     await tauri().event.listen("progresso", ({ payload }) => {
       $("cheio").style.width = payload.porcentagem + "%";
       $("barra").setAttribute("aria-valuenow", payload.porcentagem);

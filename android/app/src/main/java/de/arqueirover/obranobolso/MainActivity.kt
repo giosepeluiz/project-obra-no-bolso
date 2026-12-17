@@ -1,19 +1,32 @@
 package de.arqueirover.obranobolso
 
+import de.arqueirover.obranobolso.ui.common.entrada
+import de.arqueirover.obranobolso.ui.common.EscalaMovimento
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import androidx.compose.ui.platform.WindowRecomposerPolicy
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.InternalComposeUiApi
+import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.DisposableEffect
+import de.arqueirover.obranobolso.core.BaseEncastres
+import de.arqueirover.obranobolso.core.SincronizadorDrive
 import kotlinx.coroutines.delay
-import de.arqueirover.obranobolso.ui.telas.ArquivoScreen
-import de.arqueirover.obranobolso.nucleo.RegrasLocal
+import de.arqueirover.obranobolso.ui.screens.ArquivoScreen
+import de.arqueirover.obranobolso.core.RegrasLocal
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
-import de.arqueirover.obranobolso.ui.comum.AcaoCentral
-import de.arqueirover.obranobolso.ui.comum.BarraInferior
-import de.arqueirover.obranobolso.ui.comum.ItemBarra
-import de.arqueirover.obranobolso.ui.telas.GerenciarCategoriasSheet
-import de.arqueirover.obranobolso.ui.telas.LinhaGerenciador
+import de.arqueirover.obranobolso.ui.common.AcaoCentral
+import de.arqueirover.obranobolso.ui.common.BarraInferior
+import de.arqueirover.obranobolso.ui.common.ItemBarra
+import de.arqueirover.obranobolso.ui.screens.GerenciarCategoriasSheet
+import de.arqueirover.obranobolso.ui.screens.LinhaGerenciador
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -22,7 +35,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.HomeWork
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,24 +47,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import de.arqueirover.obranobolso.ui.common.ToastBus
+import de.arqueirover.obranobolso.ui.common.ToastOverlay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import de.arqueirover.obranobolso.dados.AppDatabase
-import de.arqueirover.obranobolso.dados.ConfigUsuario
-import de.arqueirover.obranobolso.dados.PreferenciasStore
-import de.arqueirover.obranobolso.nucleo.ObraRepository
-import de.arqueirover.obranobolso.nucleo.RegistroFalhas
-import de.arqueirover.obranobolso.ui.telas.TelaFalha
-import de.arqueirover.obranobolso.ui.telas.CameraSequenciaScreen
-import de.arqueirover.obranobolso.ui.telas.ConfiguracoesScreen
-import de.arqueirover.obranobolso.ui.telas.DetalheObraScreen
-import de.arqueirover.obranobolso.ui.telas.ListaObrasScreen
-import de.arqueirover.obranobolso.ui.telas.LixeiraScreen
-import de.arqueirover.obranobolso.ui.telas.NovaObraDialog
-import de.arqueirover.obranobolso.ui.comum.AvisoDadosMoveis
-import de.arqueirover.obranobolso.ui.tema.ObraNoBolsoTheme
-import de.arqueirover.obranobolso.ui.tema.contextoComIdioma
+import de.arqueirover.obranobolso.data.AppDatabase
+import de.arqueirover.obranobolso.data.ConfigUsuario
+import de.arqueirover.obranobolso.data.PreferenciasStore
+import de.arqueirover.obranobolso.core.ObraRepository
+import de.arqueirover.obranobolso.core.RegistroFalhas
+import de.arqueirover.obranobolso.ui.screens.TelaFalha
+import de.arqueirover.obranobolso.ui.screens.CameraSequenciaScreen
+import de.arqueirover.obranobolso.ui.screens.ConfiguracoesScreen
+import de.arqueirover.obranobolso.ui.screens.DetalheObraScreen
+import de.arqueirover.obranobolso.ui.screens.EditarObraDialog
+import de.arqueirover.obranobolso.ui.screens.ListaObrasScreen
+import de.arqueirover.obranobolso.ui.screens.LixeiraScreen
+import de.arqueirover.obranobolso.ui.screens.NovaObraDialog
+import de.arqueirover.obranobolso.ui.common.AvisoDadosMoveis
+import de.arqueirover.obranobolso.ui.theme.ObraNoBolsoTheme
+import de.arqueirover.obranobolso.ui.theme.contextoComIdioma
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -62,6 +81,7 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(contextoComIdioma(newBase, idioma))
     }
 
+    @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -81,12 +101,22 @@ class MainActivity : ComponentActivity() {
         }
 
         val db = AppDatabase.obter(applicationContext)
+        // Todas as animações do Compose passam a respeitar a opção de acessibilidade.
+        WindowRecomposerPolicy.setFactory { it.createLifecycleAwareWindowRecomposer(EscalaMovimento) }
         val prefs = PreferenciasStore(applicationContext)
         val repository = ObraRepository(applicationContext, db)
 
         setContent {
             val config by prefs.configFlow.collectAsState(initial = ConfigUsuario())
+            LaunchedEffect(config.animacoes) {
+                EscalaMovimento.fator =
+                    if (config.animacoes) Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) else 0f
+            }
             val obras by db.obraDao().observarAtivas().collectAsState(initial = emptyList())
+            val obrasComPendenciaLista by db.obraDao().observarObrasComPendenciaMidia().collectAsState(initial = emptyList())
+            val obrasComPendencia = remember(obrasComPendenciaLista) { obrasComPendenciaLista.toSet() }
+            val estadoSyncDrive by SincronizadorDrive.estado.collectAsState()
+            val driveLigado = !config.contaGoogleEmail.isNullOrBlank()
             val lixeira by db.lixeiraDao().observarTodos().collectAsState(initial = emptyList())
             val scope = rememberCoroutineScope()
 
@@ -94,11 +124,32 @@ class MainActivity : ComponentActivity() {
                 runCatching { repository.garantirCategoriasIniciais() }
             }
 
+            LaunchedEffect(config.contaGoogleEmail) {
+                if (!config.contaGoogleEmail.isNullOrBlank()) {
+                    while (true) {
+                        SincronizadorDrive.agendarAgora(applicationContext)
+                        delay(60_000)
+                    }
+                }
+            }
+
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner, config.contaGoogleEmail) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME && !config.contaGoogleEmail.isNullOrBlank()) {
+                        SincronizadorDrive.agendarAgora(applicationContext)
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
             // Prazos do Arquivo e da Lixeira: ao abrir e de hora a hora.
             var relogio by remember { mutableIntStateOf(0) }
             LaunchedEffect(Unit) {
                 while (true) {
                     runCatching { repository.aplicarCiclo() }
+                    runCatching { BaseEncastres.atualizar(applicationContext, false) }
                     delay(3_600_000)
                     relogio++
                 }
@@ -115,10 +166,13 @@ class MainActivity : ComponentActivity() {
             var obraAbertaId by remember { mutableStateOf<String?>(null) }
             var cameraContexto by remember { mutableStateOf<String?>(null) }
             var mostrarNovaObra by remember { mutableStateOf(false) }
+            var obraEditando by remember { mutableStateOf<de.arqueirover.obranobolso.data.ObraEntity?>(null) }
             var gerirCategorias by remember { mutableStateOf(false) }
 
             run {
                 ObraNoBolsoTheme(tema = config.tema, fonte = config.fonte) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                     val estadoTelas = rememberSaveableStateHolder()
                     val camCtx = cameraContexto
                     val obraIdAtual = obraAbertaId
@@ -142,6 +196,9 @@ class MainActivity : ComponentActivity() {
                                 usarJxl = config.usarJpegXl,
                                 visaoGaleria = config.visaoGaleria,
                                 onVisaoGaleria = { scope.launch { prefs.atualizarVisaoGaleria(it) } },
+                                driveLigado = driveLigado,
+                                obrasEnviando = estadoSyncDrive.obrasEnviando,
+                                obrasComPendencia = obrasComPendencia,
                             )
                         }
                     } else {
@@ -164,21 +221,72 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         ) { padding ->
-                            Box(modifier = Modifier.padding(padding)) {
+                            Box(modifier = Modifier.padding(padding).entrada(abaPrincipal)) {
                                 when (abaPrincipal) {
-                                    0 -> ListaObrasScreen(obras = naLista, config = config, onAbrirObra = { obraAbertaId = it })
-                                    1 -> ArquivoScreen(arquivadas) { obra -> scope.launch { repository.desarquivar(obra.id) } }
+                                    0 -> ListaObrasScreen(
+                                        obras = naLista,
+                                        config = config,
+                                        obrasComPendencia = obrasComPendencia,
+                                        obrasEnviando = estadoSyncDrive.obrasEnviando,
+                                        sincronizandoDrive = estadoSyncDrive.sincronizando,
+                                        erroSyncDrive = estadoSyncDrive.ultimoErro,
+                                        onSincronizarAgora = {
+                                            scope.launch {
+                                                val ok = SincronizadorDrive.sincronizarAgora(applicationContext)
+                                                if (ok) {
+                                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_sync_concluida))
+                                                } else {
+                                                    SincronizadorDrive.estado.value.ultimoErro?.let { ToastBus.erro(it) }
+                                                }
+                                            }
+                                        },
+                                        onAbrirObra = { obraAbertaId = it },
+                                        onEditarObra = { obraEditando = it },
+                                        onExcluirObras = { lista ->
+                                            scope.launch {
+                                                lista.forEach { repository.moverObraParaLixeira(it) }
+                                                if (lista.isNotEmpty()) {
+                                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_obra_lixeira))
+                                                }
+                                            }
+                                        },
+                                    )
+                                    1 -> ArquivoScreen(arquivadas) { obra ->
+                                        scope.launch {
+                                            repository.desarquivar(obra.id)
+                                            ToastBus.sucesso(ctxApp.getString(R.string.toast_obra_desarquivada))
+                                        }
+                                    }
                                     2 -> LixeiraScreen(
                                         itens = lixeira,
                                         tamanho = repository::tamanhoNaLixeira,
-                                        onRestaurar = { lista -> scope.launch { lista.forEach { repository.restaurarItemLixeira(it) } } },
-                                        onApagar = { lista -> scope.launch { repository.apagarDaLixeira(lista, "LIMPAR") } },
-                                        onLimparTudo = { conf -> scope.launch { repository.limparLixeiraDefinitivo(conf) } },
+                                        onRestaurar = { lista ->
+                                            scope.launch {
+                                                lista.forEach { repository.restaurarItemLixeira(it) }
+                                                if (lista.isNotEmpty()) ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_restaurada))
+                                            }
+                                        },
+                                        onApagar = { lista ->
+                                            scope.launch {
+                                                if (repository.apagarDaLixeira(lista, "LIMPAR")) {
+                                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_limpa))
+                                                }
+                                            }
+                                        },
+                                        onLimparTudo = { conf ->
+                                            scope.launch {
+                                                if (repository.limparLixeiraDefinitivo(conf)) {
+                                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_limpa))
+                                                }
+                                            }
+                                        },
                                     )
                                     else -> ConfiguracoesScreen(
                                         config = config,
                                         prefs = prefs,
                                         scope = scope,
+                                        db = db,
+                                        repository = repository,
                                         onAbrirGerenciarCategorias = { gerirCategorias = true },
                                     )
                                 }
@@ -207,9 +315,27 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     val criada = repository.criarObra(dados)
                                     obraAbertaId = criada.id
+                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_obra_criada))
                                 }
                             },
                         )
+                    }
+
+                    obraEditando?.let { alvo ->
+                        EditarObraDialog(
+                            obra = alvo,
+                            onFechar = { obraEditando = null },
+                            onSalvar = { dados ->
+                                obraEditando = null
+                                scope.launch {
+                                    repository.atualizarDadosObra(alvo, dados)
+                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_obra_atualizada))
+                                }
+                            },
+                        )
+                    }
+                    ToastOverlay(modifier = Modifier.align(Alignment.BottomCenter))
+                    }
                     }
                 }
             }

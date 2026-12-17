@@ -1,4 +1,4 @@
-//! Cliente Google OAuth PKCE + Drive REST v3 (`especificacao/05-GOOGLE.md`),
+//! Cliente Google OAuth PKCE + Drive REST v3,
 //! sempre opcional para o uso local e usando estritamente o escopo `drive.file`.
 
 use std::collections::HashMap;
@@ -167,7 +167,7 @@ pub fn aguardar_callback_local(
     resultado
 }
 
-pub trait CofreCredenciais {
+pub trait CofreCredenciais: Send + Sync {
     fn salvar_refresh_token(&self, token: &str) -> Result<(), ErroDrive>;
     fn ler_refresh_token(&self) -> Result<Option<String>, ErroDrive>;
     fn apagar_refresh_token(&self) -> Result<(), ErroDrive>;
@@ -230,6 +230,13 @@ pub struct RespostaToken {
     pub token_type: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanilhaDrive {
+    pub id: String,
+    #[serde(rename = "name", alias = "nome")]
+    pub nome: String,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RespostaChanges {
@@ -279,6 +286,7 @@ pub struct ClienteDrive {
     http: Client,
     pub token_url: String,
     pub drive_base_url: String,
+    pub upload_base_url: String,
     pub client_id: String,
     pub client_secret: String,
     pub access_token: String,
@@ -292,17 +300,29 @@ impl ClienteDrive {
         client_secret: impl Into<String>,
     ) -> Result<Self, ErroDrive> {
         let http = Client::builder()
-            .timeout(Duration::from_secs(30))
+            .timeout(Duration::from_secs(60))
             .build()
             .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+        let base_str: String = drive_base_url.into();
+        let upload_base_url = if base_str.contains("googleapis.com/drive/v3") {
+            base_str.replace("googleapis.com/drive/v3", "googleapis.com/upload/drive/v3")
+        } else {
+            format!("{}/upload", base_str.trim_end_matches('/'))
+        };
         Ok(Self {
             http,
             token_url: token_url.into(),
-            drive_base_url: drive_base_url.into(),
+            drive_base_url: base_str,
+            upload_base_url,
             client_id: client_id.into(),
             client_secret: client_secret.into(),
             access_token: String::new(),
         })
+    }
+
+    pub fn com_upload_base_url(mut self, upload_base_url: impl Into<String>) -> Self {
+        self.upload_base_url = upload_base_url.into();
+        self
     }
 
     pub async fn trocar_codigo_pkce(
@@ -474,6 +494,702 @@ impl ClienteDrive {
             .and_then(|v| v.as_str())
             .map(ToString::to_string)
             .ok_or_else(|| ErroDrive::Rede("startPageToken ausente".into()))
+    }
+
+    /// Consulta o e-mail da conta Google autenticada no endpoint `userinfo`.
+    pub async fn obter_email_usuario(
+        &mut self,
+        userinfo_url: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<String, ErroDrive> {
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .get(userinfo_url)
+                .bearer_auth(&self.access_token)
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            match mapear_erro_drive(resp).await {
+                Ok(json) => {
+                    return json
+                        .get("email")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(ToString::to_string)
+                        .ok_or_else(|| ErroDrive::Rede("E-mail da conta ausente na resposta.".into()));
+                }
+                Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                    self.renovar_token(cofre).await?;
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    /// Lista planilhas Google acessíveis pelo escopo `drive.file` na conta conectada.
+    pub async fn listar_planilhas(&mut self, cofre: &dyn CofreCredenciais) -> Result<Vec<PlanilhaDrive>, ErroDrive> {
+        let url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .get(&url)
+                .bearer_auth(&self.access_token)
+                .query(&[
+                    ("q", "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false"),
+                    ("fields", "files(id,name)"),
+                    ("orderBy", "modifiedTime desc"),
+                    ("pageSize", "50"),
+                ])
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            match mapear_erro_drive(resp).await {
+                Ok(json) => {
+                    let lista = json
+                        .get("files")
+                        .and_then(|v| v.as_array())
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|item| {
+                                    Some(PlanilhaDrive {
+                                        id: item.get("id")?.as_str()?.to_string(),
+                                        nome: item.get("name")?.as_str()?.to_string(),
+                                    })
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    return Ok(lista);
+                }
+                Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                    self.renovar_token(cofre).await?;
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    /// Garante uma pasta dentro de `pai_id` identificando primeiro por `id_conhecido` ou `appProperties`.
+    pub async fn garantir_pasta_com_propriedade(
+        &mut self,
+        nome: &str,
+        pai_id: &str,
+        id_conhecido: Option<&str>,
+        prop_chave: Option<(&str, &str)>,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<String, ErroDrive> {
+        if let Some(id_ant) = id_conhecido.filter(|s| !s.is_empty()) {
+            if let Ok(Some(meta)) = self
+                .consultar_arquivo_meta(id_ant, "id,name,trashed", cofre)
+                .await
+            {
+                if !meta.get("trashed").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    if meta.get("name").and_then(|v| v.as_str()) != Some(nome) {
+                        let _ = self.renomear_arquivo(id_ant, nome, cofre).await;
+                    }
+                    return Ok(id_ant.to_string());
+                }
+            }
+        }
+
+        let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
+        if let Some((pk, pv)) = prop_chave {
+            let q_prop = format!(
+                "'{}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has {{ key='{}' and value='{}' }}",
+                pai_id,
+                pk.replace('\'', "\\'"),
+                pv.replace('\'', "\\'")
+            );
+            if let Some(arq) = self.buscar_primeiro_arquivo(&files_url, &q_prop, "files(id,name)", cofre).await? {
+                if let Some(id) = arq.get("id").and_then(|v| v.as_str()) {
+                    if arq.get("name").and_then(|v| v.as_str()) != Some(nome) {
+                        let _ = self.renomear_arquivo(id, nome, cofre).await;
+                    }
+                    return Ok(id.to_string());
+                }
+            }
+        }
+
+        let q_nome = format!(
+            "'{}' in parents and name='{}' and mimeType='application/vnd.google-apps.folder' and trashed=false",
+            pai_id,
+            nome.replace('\'', "\\'")
+        );
+        if let Some(arq) = self.buscar_primeiro_arquivo(&files_url, &q_nome, "files(id,name)", cofre).await? {
+            if let Some(id) = arq.get("id").and_then(|v| v.as_str()) {
+                return Ok(id.to_string());
+            }
+        }
+
+        for tentativa in 0..2 {
+            let mut corpo = serde_json::json!({
+                "name": nome,
+                "mimeType": "application/vnd.google-apps.folder",
+                "parents": [pai_id],
+            });
+            if let Some((pk, pv)) = prop_chave {
+                corpo["appProperties"] = serde_json::json!({ pk: pv });
+            }
+            let resp = self
+                .http
+                .post(format!("{files_url}?fields=id"))
+                .bearer_auth(&self.access_token)
+                .json(&corpo)
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            match mapear_erro_drive(resp).await {
+                Ok(json) => {
+                    return json
+                        .get("id")
+                        .and_then(|v| v.as_str())
+                        .map(ToString::to_string)
+                        .ok_or_else(|| ErroDrive::Rede("Resposta sem id ao criar pasta".into()));
+                }
+                Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                    self.renovar_token(cofre).await?;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    pub async fn consultar_arquivo_meta(
+        &mut self,
+        file_id: &str,
+        fields: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<Option<serde_json::Value>, ErroDrive> {
+        let url = format!("{}/files/{file_id}", self.drive_base_url.trim_end_matches('/'));
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .get(&url)
+                .bearer_auth(&self.access_token)
+                .query(&[("fields", fields)])
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            if resp.status().as_u16() == 404 {
+                return Ok(None);
+            }
+            match mapear_erro_drive(resp).await {
+                Ok(v) => return Ok(Some(v)),
+                Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                    self.renovar_token(cofre).await?;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    async fn renomear_arquivo(
+        &mut self,
+        file_id: &str,
+        novo_nome: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<(), ErroDrive> {
+        let url = format!("{}/files/{file_id}", self.drive_base_url.trim_end_matches('/'));
+        let corpo = serde_json::json!({ "name": novo_nome });
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .patch(&url)
+                .bearer_auth(&self.access_token)
+                .json(&corpo)
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            match mapear_erro_drive(resp).await {
+                Ok(_) => return Ok(()),
+                Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                    self.renovar_token(cofre).await?;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    async fn buscar_primeiro_arquivo(
+        &mut self,
+        files_url: &str,
+        q: &str,
+        fields: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<Option<serde_json::Value>, ErroDrive> {
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .get(files_url)
+                .bearer_auth(&self.access_token)
+                .query(&[("q", q), ("fields", fields)])
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            match mapear_erro_drive(resp).await {
+                Ok(json) => {
+                    return Ok(json
+                        .get("files")
+                        .and_then(|v| v.as_array())
+                        .and_then(|arr| arr.first())
+                        .cloned());
+                }
+                Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                    self.renovar_token(cofre).await?;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    /// Envia um arquivo binário para o Drive e só retorna `Ok(file_id)` depois de confirmar `md5Checksum` + `size`.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn enviar_arquivo_e_confirmar(
+        &mut self,
+        pasta_pai_id: &str,
+        nome_arquivo: &str,
+        mime: &str,
+        bytes: &[u8],
+        obra_id: &str,
+        item_id: &str,
+        sha256: &str,
+        md5_local: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<String, ErroDrive> {
+        let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
+        let q_dup = format!(
+            "'{}' in parents and trashed=false and appProperties has {{ key='itemId' and value='{}' }}",
+            pasta_pai_id,
+            item_id.replace('\'', "\\'")
+        );
+        if let Some(exist) = self
+            .buscar_primeiro_arquivo(&files_url, &q_dup, "files(id,md5Checksum,size)", cofre)
+            .await?
+        {
+            let id = exist.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let md5_rem = exist.get("md5Checksum").and_then(|v| v.as_str()).unwrap_or("");
+            let size_rem = exist
+                .get("size")
+                .and_then(|v| v.as_str())
+                .and_then(|s| s.parse::<u64>().ok());
+            if !id.is_empty()
+                && md5_rem.eq_ignore_ascii_case(md5_local)
+                && size_rem == Some(bytes.len() as u64)
+            {
+                return Ok(id.to_string());
+            }
+        }
+
+        let meta_json = serde_json::json!({
+            "name": nome_arquivo,
+            "parents": [pasta_pai_id],
+            "appProperties": {
+                "obraId": obra_id,
+                "itemId": item_id,
+                "sha256": sha256,
+            }
+        })
+        .to_string();
+
+        const LIMITE_MULTIPART: usize = 4 * 1024 * 1024;
+        let id_enviado = if bytes.len() <= LIMITE_MULTIPART {
+            self.upload_multipart(&meta_json, mime, bytes, None, cofre)
+                .await?
+        } else {
+            self.upload_resumable(&meta_json, mime, bytes, cofre).await?
+        };
+
+        let meta_remota = self
+            .consultar_arquivo_meta(&id_enviado, "id,md5Checksum,size", cofre)
+            .await?
+            .ok_or_else(|| ErroDrive::Rede("Arquivo não encontrado ao confirmar upload no Drive.".into()))?;
+        let md5_remoto = meta_remota
+            .get("md5Checksum")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let size_remoto = meta_remota
+            .get("size")
+            .and_then(|v| v.as_str())
+            .and_then(|s| s.parse::<u64>().ok());
+        if !md5_remoto.eq_ignore_ascii_case(md5_local) || size_remoto != Some(bytes.len() as u64) {
+            return Err(ErroDrive::Validacao(format!(
+                "Checksum ou tamanho divergente ao confirmar {nome_arquivo} no Drive."
+            )));
+        }
+        Ok(id_enviado)
+    }
+
+    pub async fn enviar_ou_atualizar_json(
+        &mut self,
+        pasta_pai_id: &str,
+        nome_arquivo: &str,
+        json_bytes: &[u8],
+        file_id_existente: Option<&str>,
+        app_props: Option<serde_json::Value>,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<String, ErroDrive> {
+        let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
+        let alvo = if let Some(id) = file_id_existente.filter(|s| !s.is_empty()) {
+            Some(id.to_string())
+        } else {
+            let q = format!(
+                "'{}' in parents and name='{}' and trashed=false",
+                pasta_pai_id,
+                nome_arquivo.replace('\'', "\\'")
+            );
+            self.buscar_primeiro_arquivo(&files_url, &q, "files(id)", cofre)
+                .await?
+                .and_then(|v| v.get("id").and_then(|s| s.as_str()).map(ToString::to_string))
+        };
+
+        let mut meta = serde_json::json!({ "name": nome_arquivo });
+        if alvo.is_none() {
+            meta["parents"] = serde_json::json!([pasta_pai_id]);
+        }
+        if let Some(props) = app_props {
+            meta["appProperties"] = props;
+        }
+        self.upload_multipart(&meta.to_string(), "application/json", json_bytes, alvo.as_deref(), cofre)
+            .await
+    }
+
+    async fn upload_multipart(
+        &mut self,
+        metadata_json: &str,
+        mime: &str,
+        bytes: &[u8],
+        atualizar_file_id: Option<&str>,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<String, ErroDrive> {
+        let base = self.upload_base_url.trim_end_matches('/');
+        let url = match atualizar_file_id {
+            Some(id) => format!("{base}/files/{id}?uploadType=multipart&fields=id"),
+            None => format!("{base}/files?uploadType=multipart&fields=id"),
+        };
+        let boundary = format!("obra_{}", uuid::Uuid::new_v4());
+        let mut corpo = Vec::with_capacity(metadata_json.len() + bytes.len() + 256);
+        corpo.extend_from_slice(
+            format!("--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata_json}\r\n")
+                .as_bytes(),
+        );
+        corpo.extend_from_slice(
+            format!("--{boundary}\r\nContent-Type: {mime}\r\n\r\n").as_bytes(),
+        );
+        corpo.extend_from_slice(bytes);
+        corpo.extend_from_slice(format!("\r\n--{boundary}--").as_bytes());
+        let content_type = format!("multipart/related; boundary={boundary}");
+
+        for tentativa in 0..2 {
+            let req = if atualizar_file_id.is_some() {
+                self.http.patch(&url)
+            } else {
+                self.http.post(&url)
+            };
+            let resp = req
+                .bearer_auth(&self.access_token)
+                .header("Content-Type", &content_type)
+                .body(corpo.clone())
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            match mapear_erro_drive(resp).await {
+                Ok(json) => {
+                    return json
+                        .get("id")
+                        .and_then(|v| v.as_str())
+                        .map(ToString::to_string)
+                        .ok_or_else(|| ErroDrive::Rede("Resposta sem id no upload multipart".into()));
+                }
+                Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                    self.renovar_token(cofre).await?;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    async fn upload_resumable(
+        &mut self,
+        metadata_json: &str,
+        mime: &str,
+        bytes: &[u8],
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<String, ErroDrive> {
+        let base = self.upload_base_url.trim_end_matches('/');
+        let init_url = format!("{base}/files?uploadType=resumable&fields=id");
+        let mut session_url = None;
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .post(&init_url)
+                .bearer_auth(&self.access_token)
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .header("X-Upload-Content-Type", mime)
+                .header("X-Upload-Content-Length", bytes.len().to_string())
+                .body(metadata_json.to_string())
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            let status = resp.status().as_u16();
+            if status == 401 && tentativa == 0 {
+                self.renovar_token(cofre).await?;
+                continue;
+            }
+            if !resp.status().is_success() {
+                return Err(mapear_erro_drive(resp).await.unwrap_err());
+            }
+            session_url = resp
+                .headers()
+                .get("location")
+                .and_then(|v| v.to_str().ok())
+                .map(ToString::to_string);
+            break;
+        }
+        let session_url = session_url.ok_or_else(|| ErroDrive::Rede("Cabeçalho Location ausente no upload resumível".into()))?;
+        let resp = self
+            .http
+            .put(&session_url)
+            .header("Content-Type", mime)
+            .body(bytes.to_vec())
+            .send()
+            .await
+            .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+        let json = mapear_erro_drive(resp).await?;
+        json.get("id")
+            .and_then(|v| v.as_str())
+            .map(ToString::to_string)
+            .ok_or_else(|| ErroDrive::Rede("Resposta sem id no upload resumível".into()))
+    }
+
+    /// Lista subpastas de `pai_id` no Drive ignorando `_CONFIG` e `_LIXEIRA`.
+    pub async fn listar_pastas_filhas(
+        &mut self,
+        pai_id: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<Vec<(String, String)>, ErroDrive> {
+        let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
+        let q = format!(
+            "'{pai_id}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false"
+        );
+        let mut saida = Vec::new();
+        let mut page_token: Option<String> = None;
+
+        loop {
+            let mut sucesso = None;
+            for tentativa in 0..2 {
+                let mut req = self
+                    .http
+                    .get(&files_url)
+                    .bearer_auth(&self.access_token)
+                    .query(&[
+                        ("q", q.as_str()),
+                        ("fields", "nextPageToken,files(id,name)"),
+                        ("pageSize", "200"),
+                    ]);
+                if let Some(pt) = page_token.as_deref() {
+                    req = req.query(&[("pageToken", pt)]);
+                }
+                let resp = req.send().await.map_err(|e| ErroDrive::Rede(e.to_string()))?;
+                match mapear_erro_drive(resp).await {
+                    Ok(json) => {
+                        sucesso = Some(json);
+                        break;
+                    }
+                    Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                        self.renovar_token(cofre).await?;
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            let json = sucesso.ok_or(ErroDrive::NaoAutorizado)?;
+            if let Some(arr) = json.get("files").and_then(|v| v.as_array()) {
+                for item in arr {
+                    let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    let nome = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                    if !id.is_empty() && !nome.is_empty() && nome != "_CONFIG" && nome != "_LIXEIRA" {
+                        saida.push((id.to_string(), nome.to_string()));
+                    }
+                }
+            }
+            page_token = json
+                .get("nextPageToken")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string);
+            if page_token.is_none() {
+                break;
+            }
+        }
+        Ok(saida)
+    }
+
+    pub async fn buscar_arquivo_por_nome(
+        &mut self,
+        pai_id: &str,
+        nome: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<Option<String>, ErroDrive> {
+        let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
+        let q = format!(
+            "'{pai_id}' in parents and name='{}' and trashed=false",
+            nome.replace('\'', "\\'")
+        );
+        Ok(self
+            .buscar_primeiro_arquivo(&files_url, &q, "files(id)", cofre)
+            .await?
+            .and_then(|v| v.get("id").and_then(|s| s.as_str()).map(ToString::to_string)))
+    }
+
+    pub async fn baixar_arquivo_bytes(
+        &mut self,
+        file_id: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<Vec<u8>, ErroDrive> {
+        let url = format!("{}/files/{file_id}", self.drive_base_url.trim_end_matches('/'));
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .get(&url)
+                .bearer_auth(&self.access_token)
+                .query(&[("alt", "media")])
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            let status = resp.status().as_u16();
+            if status == 401 && tentativa == 0 {
+                self.renovar_token(cofre).await?;
+                continue;
+            }
+            if status == 404 {
+                return Err(ErroDrive::NaoEncontrado);
+            }
+            if status == 429 {
+                return Err(ErroDrive::RateLimited);
+            }
+            if !resp.status().is_success() {
+                return Err(ErroDrive::Rede(format!("Status HTTP {status} ao baixar arquivo")));
+            }
+            let bytes = resp.bytes().await.map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            return Ok(bytes.to_vec());
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    /// Lista todos os filhos diretos de uma pasta no Drive exceto `_CONFIG`.
+    pub async fn listar_filhos_limpeza_drive(
+        &mut self,
+        pai_id: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<Vec<(String, String)>, ErroDrive> {
+        let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
+        let q = format!("'{pai_id}' in parents and trashed=false");
+        let mut saida = Vec::new();
+        let mut page_token: Option<String> = None;
+
+        loop {
+            let mut sucesso = None;
+            for tentativa in 0..2 {
+                let mut req = self
+                    .http
+                    .get(&files_url)
+                    .bearer_auth(&self.access_token)
+                    .query(&[
+                        ("q", q.as_str()),
+                        ("fields", "nextPageToken,files(id,name)"),
+                        ("pageSize", "200"),
+                    ]);
+                if let Some(pt) = page_token.as_deref() {
+                    req = req.query(&[("pageToken", pt)]);
+                }
+                let resp = req.send().await.map_err(|e| ErroDrive::Rede(e.to_string()))?;
+                match mapear_erro_drive(resp).await {
+                    Ok(json) => {
+                        sucesso = Some(json);
+                        break;
+                    }
+                    Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                        self.renovar_token(cofre).await?;
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            let json = sucesso.ok_or(ErroDrive::NaoAutorizado)?;
+            if let Some(arr) = json.get("files").and_then(|v| v.as_array()) {
+                for item in arr {
+                    let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    let nome = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                    if !id.is_empty() && !nome.is_empty() && nome != "_CONFIG" {
+                        saida.push((id.to_string(), nome.to_string()));
+                    }
+                }
+            }
+            page_token = json
+                .get("nextPageToken")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string);
+            if page_token.is_none() {
+                break;
+            }
+        }
+        Ok(saida)
+    }
+
+    /// Exclui um arquivo ou pasta no Drive pelo `file_id` (escopo `drive.file`).
+    pub async fn excluir_arquivo(
+        &mut self,
+        file_id: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<(), ErroDrive> {
+        let url = format!("{}/files/{file_id}", self.drive_base_url.trim_end_matches('/'));
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .delete(&url)
+                .bearer_auth(&self.access_token)
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            let status = resp.status().as_u16();
+            if status == 401 && tentativa == 0 {
+                self.renovar_token(cofre).await?;
+                continue;
+            }
+            if status == 200 || status == 204 || status == 404 {
+                return Ok(());
+            }
+            return Err(mapear_erro_drive(resp).await.unwrap_err());
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
+    pub async fn buscar_pasta_por_obra_id(
+        &mut self,
+        raiz_id: &str,
+        obra_id: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<Option<String>, ErroDrive> {
+        let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
+        let q = format!(
+            "'{}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has {{ key='obraId' and value='{}' }}",
+            raiz_id.replace('\'', "\\'"),
+            obra_id.replace('\'', "\\'")
+        );
+        let encontrado = self
+            .buscar_primeiro_arquivo(&files_url, &q, "files(id)", cofre)
+            .await?;
+        Ok(encontrado
+            .and_then(|v| v.get("id").and_then(|x| x.as_str()).map(ToString::to_string)))
     }
 }
 

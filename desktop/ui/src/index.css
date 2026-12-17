@@ -84,6 +84,48 @@ body {
   outline-offset: 2px;
 }
 
+/* Movimento curto, que só serve para mostrar o que mudou. */
+@layer base {
+  button, a {
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, opacity 0.15s, scale 0.12s;
+  }
+  button:not(:disabled):active {
+    scale: 0.96;
+  }
+}
+
+@keyframes entrar {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes surgir {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+}
+@keyframes clarear {
+  from { opacity: 0; }
+}
+.anim-entrar,
+main > * {
+  animation: entrar 0.22s ease-out;
+}
+[role="dialog"] {
+  animation: clarear 0.16s ease-out;
+}
+[role="dialog"] > * {
+  animation: surgir 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[role="menu"],
+[role="listbox"] {
+  animation: surgir 0.14s ease-out;
+}
+
+/* Acessibilidade: a opção das configurações desliga todo o movimento. */
+[data-animacoes="nao"] *,
+[data-animacoes="nao"] *::before,
+[data-animacoes="nao"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

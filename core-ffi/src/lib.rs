@@ -2,20 +2,20 @@
 
 use std::path::Path;
 
-use obra_core::envio::md5_hex;
-use obra_core::imagem::{
+use obra_core::upload::md5_hex;
+use obra_core::image::{
     gerar_miniatura_com_lado, jxl_para_jpeg_original, preparar_imagem_segura, sha256_hex,
     ResultadoPreparoImagem,
 };
-use obra_core::modelo::{agora_utc_iso, novo_id_v7, TipoObra};
-use obra_core::regras::coordenadas::{
+use obra_core::model::{agora_utc_iso, novo_id_v7, TipoObra};
+use obra_core::rules::coordinates::{
     extrair_coordenadas, gerar_link_canonico, validar_coordenadas, ParCoordenadas,
     ResultadoExtracao,
 };
-use obra_core::regras::obra::{
+use obra_core::rules::job::{
     categorias_iniciais, criar_obra, normalizar_medida_cm, validar_adicao_foto,
 };
-use obra_core::regras::pasta::normalizar_nome_pasta;
+use obra_core::rules::folder::normalizar_nome_pasta;
 use obra_core::{APP_BETA, VERSAO_APP};
 
 uniffi::setup_scaffolding!();
@@ -166,7 +166,7 @@ pub fn gerar_uuid_v7_ffi() -> String {
 
 #[uniffi::export]
 pub fn pode_adicionar_foto_obra_ffi(atuais: u32) -> bool {
-    validar_adicao_foto(atuais as usize, obra_core::modelo::ContextoFoto::Obra).is_ok()
+    validar_adicao_foto(atuais as usize, obra_core::model::ContextoFoto::Obra).is_ok()
 }
 
 /// Converte um JPEG em `origem_jpeg` para JPEG XL sem perda em `destino_jxl`

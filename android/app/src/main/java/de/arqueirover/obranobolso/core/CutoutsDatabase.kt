@@ -1,0 +1,102 @@
+package de.arqueirover.obranobolso.core
+
+import android.content.Context
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Cópia local da base de encastres. Uma base inválida nunca substitui a que já existe. */
+object BaseEncastres {
+    private const val URL_BASE = "https://drive.google.com/uc?export=download&id=1ALsXUeyBGaufyqIJ_IBWGNzydAvpcHW-"
+    private const val ARQUIVO = "base_encastres.json"
+    private const val LISTA_IMPORTADA = "catalogo_equipamentos.txt"
+    private const val UM_DIA = 24 * 3_600_000L
+    private const val MAX_SALTOS = 5
+    private val travaEscrita = Mutex()
+
+    private fun hostGooglePermitido(url: URL): Boolean {
+        val h = url.host.lowercase()
+        return url.protocol == "https" && (h.endsWith(".google.com") || h.endsWith(".googleusercontent.com"))
+    }
+
+    private fun ficheiro(context: Context) = File(context.filesDir, ARQUIVO)
+
+    /** Quando a cópia foi atualizada; nulo se ainda não existe. */
+    fun atualizadaEm(context: Context): Long? = ficheiro(context).takeIf { it.isFile }?.lastModified()
+
+    private var emMemoria: Pair<Pair<Long, Long>, List<ItemCatalogo>>? = null
+
+    /** Base de encastres mais a lista importada, sem repetidos; só relê quando um dos ficheiros muda. */
+    @Synchronized
+    fun ler(context: Context): List<ItemCatalogo> {
+        val principal = ficheiro(context)
+        val importada = File(context.filesDir, LISTA_IMPORTADA)
+        val marca = principal.lastModified() to importada.lastModified()
+        emMemoria?.let { if (it.first == marca) return it.second }
+        val base = principal.takeIf { it.isFile }?.let { Catalogo.lerBase(it.readText()) }.orEmpty()
+        val extra = importada.takeIf { it.isFile }?.let { Catalogo.ler(it.readText()) }.orEmpty()
+        return (base + extra).distinctBy { it.nome.lowercase() }.also { emMemoria = marca to it }
+    }
+
+    fun total(context: Context): Int = ficheiro(context).takeIf { it.isFile }?.let { Catalogo.lerBase(it.readText()).size } ?: 0
+
+    /** Sem [forcar], só vai à internet se a cópia tiver mais de um dia. Lança se falhar. */
+    suspend fun atualizar(context: Context, forcar: Boolean) = withContext(Dispatchers.IO) {
+        travaEscrita.withLock {
+            val quando = atualizadaEm(context)
+            if (!forcar && quando != null && System.currentTimeMillis() - quando < UM_DIA) return@withLock
+            val texto = descarregarSeguro(URL(URL_BASE))
+            check(Catalogo.lerBase(texto).isNotEmpty())
+            val destino = ficheiro(context)
+            if (destino.isFile && destino.readText() != texto) {
+                destino.copyTo(File(context.filesDir, "base_encastres.anterior.json"), overwrite = true)
+            }
+            val provisorio = File(context.filesDir, "$ARQUIVO.tmp")
+            provisorio.writeText(texto)
+            if (!provisorio.renameTo(destino)) {
+                provisorio.delete()
+                error("Não foi possível substituir a base local.")
+            }
+        }
+    }
+
+    /** Segue redirecionamentos manualmente validando HTTPS e domínio Google antes de cada salto. */
+    private fun descarregarSeguro(inicial: URL): String {
+        var atual = inicial
+        for (salto in 0..MAX_SALTOS) {
+            check(hostGooglePermitido(atual)) { "Endereço fora dos domínios Google permitidos." }
+            val ligacao = atual.openConnection() as HttpsURLConnection
+            try {
+                ligacao.instanceFollowRedirects = false
+                ligacao.connectTimeout = 15_000
+                ligacao.readTimeout = 30_000
+                val codigo = ligacao.responseCode
+                if (codigo in listOf(301, 302, 303, 307, 308)) {
+                    val proximo = ligacao.getHeaderField("Location") ?: error("Redirecionamento sem destino.")
+                    atual = URL(atual, proximo)
+                    continue
+                }
+                check(codigo == 200) { "Falha HTTP $codigo ao descarregar a base." }
+                val bytes = ByteArrayOutputStream()
+                ligacao.inputStream.use { entrada ->
+                    val parte = ByteArray(8192)
+                    while (true) {
+                        val n = entrada.read(parte)
+                        if (n < 0) break
+                        bytes.write(parte, 0, n)
+                        check(bytes.size() <= Catalogo.MAX_BYTES)
+                    }
+                }
+                return bytes.toString("UTF-8")
+            } finally {
+                ligacao.disconnect()
+            }
+        }
+        error("Demasiados redirecionamentos ao descarregar a base.")
+    }
+}

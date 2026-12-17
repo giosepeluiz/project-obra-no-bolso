@@ -260,7 +260,7 @@ mod testes {
             let mut entrada = zip.by_index(i).unwrap();
             // Ler até ao fim confere o CRC de cada arquivo.
             std::io::copy(&mut entrada, &mut std::io::sink()).unwrap();
-            nomes.push(entrada.name().to_string());
+            nomes.push(entrada.name().map(|n| n.to_string()).unwrap_or_default());
         }
         assert!(nomes.iter().any(|n| n == "obra-no-bolso-desktop.exe"), "{nomes:?}");
     }
