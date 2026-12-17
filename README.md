@@ -25,7 +25,7 @@
 
 O **Obra no Bolso** foi criado para **marmoraria**, mas pode ser adaptado para qualquer profissão parecida. Ele é para o **medidor**: quem vai à casa do cliente tirar as medidas e, de quebra, precisa registrar informações, fotos, vídeos e tudo o mais que a obra exigir.
 
-Na prática, muita gente (eu inclusive) usa o WhatsApp, o Telegram ou só a câmera do telefone para isso. Só que essas ferramentas não foram feitas para esse trabalho. Às vezes o servidor do Telegram ou do WhatsApp oscila e a informação se perde. Quando eu mesmo era medidor, usava muito o Telegram para registrar dados e já perdi informação por causa de instabilidade na rede. Outras vezes o problema é simples: esqueci de medir ou fotografar alguma coisa.
+Na prática, muita gente usa o WhatsApp, o Telegram ou só a câmera do telefone para isso. Só que essas ferramentas não foram feitas para esse trabalho. Às vezes o servidor do Telegram ou do WhatsApp oscila e a informação se perde. Eu mesmo sou medidor e uso muito o Telegram para registrar dados; já perdi informação por causa de instabilidade na rede. Outras vezes o problema é simples: esqueci de medir ou fotografar alguma coisa.
 
 Por isso o app:
 
