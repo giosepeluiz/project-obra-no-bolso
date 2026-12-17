@@ -21,9 +21,19 @@
 
 ## 👋 Olá!
 
-Quem mede cozinhas, casas de banho e bancadas em obra conhece a rotina: dezenas de fotos soltas no rolo da câmera, medidas escritas à mão, o modelo da placa de indução num papel, a localização "mais ou menos" por WhatsApp. Na hora de voltar para a oficina, alguma coisa sempre falta.
+### Por que ele existe
 
-O **Obra no Bolso** nasceu para acabar com isso. Você abre a visita, tira as fotos, anota o que precisa e volta para casa com tudo organizado por obra. Funciona **sem internet e sem conta**: tudo fica salvo no seu aparelho. Se quiser, liga o Google Drive e o celular e o computador passam a conversar entre si.
+O **Obra no Bolso** foi criado para **marmoraria**, mas pode ser adaptado para qualquer profissão parecida. Ele é para o **medidor**: quem vai à casa do cliente tirar as medidas e, de quebra, precisa registrar informações, fotos, vídeos e tudo o mais que a obra exigir.
+
+Na prática, muita gente (eu inclusive) usa o WhatsApp, o Telegram ou só a câmera do telefone para isso. Só que essas ferramentas não foram feitas para esse trabalho. Às vezes o servidor do Telegram ou do WhatsApp oscila e a informação se perde. Quando eu mesmo era medidor, usava muito o Telegram para registrar dados e já perdi informação por causa de instabilidade na rede. Outras vezes o problema é simples: esqueci de medir ou fotografar alguma coisa.
+
+Por isso o app:
+
+- **Guarda tudo no próprio aparelho**, sem depender de rede, de servidor ou de conta, para nada se perder no meio do caminho.
+- **Traz um checklist**, para o medidor não sair da obra esquecendo nada.
+- **Sincroniza o PC com o Android** (opcional, pelo seu Google Drive), para passar as informações do celular para o computador e seguir para o projeto final sem retrabalho.
+
+Você abre a visita, tira as fotos, anota o que precisa e volta para casa com tudo organizado por obra.
 
 Ainda está em **BETA**. Use, estranhe, me conte o que achou. Mas guarde cópia dos seus dados importantes.
 
