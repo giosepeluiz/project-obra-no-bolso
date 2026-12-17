@@ -334,6 +334,8 @@ pub struct Equipamento {
     pub observacao: String,
     #[serde(default, rename = "photos", alias = "fotos")]
     pub fotos: Vec<String>,
+    #[serde(default, rename = "noteId")]
+    pub nota_id: Option<String>,
     #[serde(default, rename = "linkedFrom", alias = "vinculoDe")]
     pub vinculo_de: Option<VinculoEquipamento>,
     #[serde(rename = "createdAt", alias = "criadoEm")]
@@ -437,6 +439,8 @@ pub struct Nota {
     pub midia: Option<MidiaNota>,
     #[serde(default, rename = "driveMediaFileId", alias = "driveMidiaFileId")]
     pub drive_midia_file_id: Option<String>,
+    #[serde(default, rename = "order")]
+    pub ordem: i32,
     #[serde(rename = "createdAt", alias = "criadaEm")]
     pub criada_em: String,
     #[serde(rename = "updatedAt", alias = "atualizadoEm")]
@@ -628,6 +632,8 @@ pub struct Obra {
     pub sincronizada_versao: u64,
     #[serde(default, rename = "spreadsheetOnly", alias = "soPlanilha")]
     pub so_planilha: bool,
+    #[serde(default, rename = "spreadsheetKey")]
+    pub spreadsheet_key: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -747,6 +753,51 @@ pub struct Tecnico {
     pub excluido_em: Option<String>,
 }
 
+/// Item configurável do checklist de conferência (separado do bloco especial do cliente).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemConferenciaConfig {
+    pub id: String,
+    #[serde(rename = "group", alias = "grupo")]
+    pub grupo: String,
+    #[serde(rename = "label", alias = "rotulo")]
+    pub rotulo: String,
+    #[serde(default, rename = "builtIn", alias = "deFabrica")]
+    pub de_fabrica: bool,
+    #[serde(default, rename = "order", alias = "ordem")]
+    pub ordem: i32,
+    #[serde(default, rename = "deletedAt", alias = "excluidoEm")]
+    pub excluido_em: Option<String>,
+}
+
+/// Lista padrão de itens do checklist de conferência (equivalente aos grupos originais).
+/// `rotulo` vazio em item de fábrica = usar o texto traduzido do app (muda com o idioma).
+pub fn itens_conferencia_padrao() -> Vec<ItemConferenciaConfig> {
+    let base = [
+        ("medidas", "countertop", "", 1),
+        ("modulos_moveis", "countertop", "", 2),
+        ("centro_equipamentos", "countertop", "", 3),
+        ("rodatampos_forras", "finishes", "", 4),
+        ("rasgos_rebaixo", "finishes", "", 5),
+        ("acessorios_bancada", "finishes", "", 6),
+        ("tomadas", "finishes", "", 7),
+        ("equipamentos", "finishes", "", 8),
+        ("fotos_obra", "finishes", "", 9),
+        ("acesso_obra", "logistics", "", 10),
+        ("elevadores_escadas", "logistics", "", 11),
+        ("estacionamento", "logistics", "", 12),
+    ];
+    base.into_iter()
+        .map(|(id, grupo, rotulo, ordem)| ItemConferenciaConfig {
+            id: id.to_string(),
+            grupo: grupo.to_string(),
+            rotulo: rotulo.to_string(),
+            de_fabrica: true,
+            ordem,
+            excluido_em: None,
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigSincronizada {
     #[serde(rename = "schema", alias = "esquema")]
@@ -784,6 +835,15 @@ pub struct ConfigSincronizada {
     /// Ausente em configurações antigas: vale a lista de fábrica.
     #[serde(default, rename = "checklistItems", alias = "itensChecklist")]
     pub itens_checklist: Option<ChaveConfig<Vec<crate::items::ItemChecklist>>>,
+    /// Rótulo personalizado de identificação da obra (padrão "FO"; vazio omite o prefixo).
+    #[serde(default, rename = "jobCodeLabel", alias = "rotuloFo")]
+    pub rotulo_fo: Option<ChaveConfig<String>>,
+    /// Checklist de conferência personalizável (ausente = lista padrão de fábrica).
+    #[serde(default, rename = "reviewChecklist", alias = "itensConferencia")]
+    pub itens_conferencia: Option<ChaveConfig<Vec<ItemConferenciaConfig>>>,
+    /// Intervalo automático de sincronização entre Drive/Planilhas em minutos (`0` = manual).
+    #[serde(default, rename = "syncIntervalMinutes", alias = "intervaloSincroniaMin")]
+    pub intervalo_sincronia_min: Option<ChaveConfig<u32>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -16,9 +16,9 @@ const LIMITE_TOTAL_DESCOMPACTADO: usize = 50 * 1024 * 1024;
 const LIMITE_ENTRADA_DESCOMPACTADA: usize = 20 * 1024 * 1024;
 
 #[derive(Debug, Default, Clone)]
-struct SharedStringEntrada {
-    texto: String,
-    runs: Vec<TextFormatRunApi>,
+pub(crate) struct SharedStringEntrada {
+    pub(crate) texto: String,
+    pub(crate) runs: Vec<TextFormatRunApi>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -33,7 +33,7 @@ struct EstiloXf {
     eh_data: bool,
 }
 
-fn ler_entrada_zip(
+pub(crate) fn ler_entrada_zip(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     caminho: &str,
     acumulado: &mut usize,
@@ -61,7 +61,7 @@ fn ler_entrada_zip(
     Some(out)
 }
 
-fn desescapar_xml(s: &str) -> String {
+pub(crate) fn desescapar_xml(s: &str) -> String {
     if !s.contains('&') {
         return s.to_string();
     }
@@ -98,7 +98,7 @@ fn desescapar_xml(s: &str) -> String {
     out
 }
 
-fn extrair_attr(tag: &str, nome: &str) -> Option<String> {
+pub(crate) fn extrair_attr(tag: &str, nome: &str) -> Option<String> {
     let mut pos = 0;
     while let Some(rel) = tag[pos..].find(nome) {
         let idx = pos + rel;
@@ -122,7 +122,7 @@ fn extrair_attr(tag: &str, nome: &str) -> Option<String> {
     None
 }
 
-fn nome_tag(bruta: &str) -> &str {
+pub(crate) fn nome_tag(bruta: &str) -> &str {
     let sem_lt = bruta.trim_start_matches('<').trim_start_matches('/').trim();
     let base = sem_lt
         .split(|c: char| c.is_ascii_whitespace() || c == '/' || c == '>')
@@ -146,7 +146,7 @@ fn rgb_eh_vermelho(rgb: &str) -> bool {
     r > 165 && g < 90 && b < 90
 }
 
-fn extrair_tags_bloco<'a>(xml: &'a str, tag_local: &str) -> Vec<&'a str> {
+pub(crate) fn extrair_tags_bloco<'a>(xml: &'a str, tag_local: &str) -> Vec<&'a str> {
     let mut out = Vec::new();
     let mut cursor = 0usize;
     while let Some(rel) = xml[cursor..].find('<') {
@@ -195,7 +195,7 @@ fn extrair_tags_bloco<'a>(xml: &'a str, tag_local: &str) -> Vec<&'a str> {
     out
 }
 
-fn extrair_texto_t(bloco: &str) -> String {
+pub(crate) fn extrair_texto_t(bloco: &str) -> String {
     let mut saida = String::new();
     let mut pos = 0;
     while let Some(rel) = bloco[pos..].find('<') {
@@ -216,7 +216,7 @@ fn extrair_texto_t(bloco: &str) -> String {
     saida
 }
 
-fn parse_rels(xml: &str) -> HashMap<String, String> {
+pub(crate) fn parse_rels(xml: &str) -> HashMap<String, String> {
     let mut mapa = HashMap::new();
     let mut pos = 0;
     while let Some(rel) = xml[pos..].find('<') {
@@ -234,7 +234,7 @@ fn parse_rels(xml: &str) -> HashMap<String, String> {
     mapa
 }
 
-fn parse_workbook(xml: &str, rels: &HashMap<String, String>) -> Vec<(String, String)> {
+pub(crate) fn parse_workbook(xml: &str, rels: &HashMap<String, String>) -> Vec<(String, String)> {
     let mut abas = Vec::new();
     let mut pos = 0;
     while let Some(rel) = xml[pos..].find('<') {
@@ -297,7 +297,7 @@ fn bloco_tem_vermelho(rpr: &str) -> bool {
     false
 }
 
-fn parse_shared_strings(xml: &str) -> Vec<SharedStringEntrada> {
+pub(crate) fn parse_shared_strings(xml: &str) -> Vec<SharedStringEntrada> {
     let mut saida = Vec::new();
     for si in extrair_tags_bloco(xml, "si") {
         let rs = extrair_tags_bloco(si, "r");
@@ -385,7 +385,7 @@ fn parse_styles(xml: &str) -> (Vec<EstiloFonte>, Vec<EstiloXf>) {
     (fontes, xfs)
 }
 
-fn indice_coluna_ref(r: &str) -> Option<usize> {
+pub(crate) fn indice_coluna_ref(r: &str) -> Option<usize> {
     let letras: String = r.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
     if letras.is_empty() {
         return None;
@@ -756,8 +756,10 @@ mod testes {
             obra.link_morada.as_deref(),
             Some("https://coordenadas.arqueirover.de/?c=38.768120,-9.165940")
         );
-        assert_eq!(obra.notas.len(), 1);
+        assert_eq!(obra.notas.len(), 2);
         assert_eq!(obra.notas[0].tipo, TipoNotaPlanilha::Alerta);
         assert_eq!(obra.notas[0].texto, "Confirmar esquadro");
+        assert_eq!(obra.notas[1].tipo, TipoNotaPlanilha::Nota);
+        assert_eq!(obra.notas[1].texto, "Ilha");
     }
 }

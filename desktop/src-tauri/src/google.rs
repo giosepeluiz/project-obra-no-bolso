@@ -23,9 +23,9 @@ use obra_core::model::{
     PlanilhaVinculada, TipoNota, TipoObra, VideoAcesso, ESQUEMA_ATUAL,
 };
 use obra_core::spreadsheet::{
-    extrair_obras_da_aba, filtrar_linhas_agenda, inferir_ano_planilha,
-    selecionar_abas_atuais_e_futuras, validar_formato_planilha, ClientePlanilhaSomenteLeitura,
-    TipoNotaPlanilha,
+    chave_canonica_planilha, extrair_obras_da_aba, filtrar_linhas_agenda,
+    id_deterministico_planilha, inferir_ano_planilha, selecionar_abas_atuais_e_futuras,
+    validar_formato_planilha, ClientePlanilhaSomenteLeitura, TipoNotaPlanilha,
 };
 use obra_core::sync::{merge_obra, reconstruir_indice};
 use serde::{Deserialize, Serialize};
@@ -634,6 +634,7 @@ pub fn parse_obra_remota(
                         desenho,
                         midia,
                         drive_midia_file_id: midia_id,
+                        ordem: n.get("order").or_else(|| n.get("ordem")).and_then(|x| x.as_i64()).unwrap_or(0) as i32,
                         criada_em: n.get("criadaEm").and_then(|x| x.as_str()).unwrap_or(&criado_em).to_string(),
                         atualizado_em: n.get("atualizadoEm").and_then(|x| x.as_str()).unwrap_or(&atualizado_em).to_string(),
                         atualizado_por: por.clone(),
@@ -681,6 +682,7 @@ pub fn parse_obra_remota(
                             .to_string(),
                         observacao: e.get("observacao").and_then(|x| x.as_str()).unwrap_or("").to_string(),
                         fotos: Vec::new(),
+                        nota_id: e.get("noteId").and_then(|x| x.as_str()).map(ToString::to_string),
                         vinculo_de: None,
                         criado_em: e.get("criadoEm").and_then(|x| x.as_str()).unwrap_or(&criado_em).to_string(),
                         atualizado_em: e.get("atualizadoEm").and_then(|x| x.as_str()).unwrap_or(&atualizado_em).to_string(),
@@ -777,6 +779,7 @@ pub fn parse_obra_remota(
         drive_obra_json_id: Some(obra_json_id.to_string()),
         sincronizada_versao: versao,
         so_planilha: false,
+        spreadsheet_key: v.get("spreadsheetKey").and_then(|x| x.as_str()).map(ToString::to_string),
     })
 }
 
@@ -1062,7 +1065,35 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             }
             let combinada = match existente {
                 Some(local) => merge_obra(&local, &remota),
-                None => remota,
+                None => {
+                    // Evita duplicação caso haja obra local da planilha (com UUID antigo ou chave equivalente)
+                    if let Ok(todas_locais) = banco.listar_obras() {
+                        let fo_r = norm_dedup(&remota.dados.fo.valor);
+                        let cli_r = norm_dedup(&remota.dados.cliente.valor);
+                        let data_r = norm_dedup(&remota.dados.data_visita.valor);
+                        for loc in todas_locais {
+                            if loc.excluido_em.is_some() || !loc.so_planilha {
+                                continue;
+                            }
+                            let mesma_chave = remota
+                                .spreadsheet_key
+                                .as_deref()
+                                .zip(loc.spreadsheet_key.as_deref())
+                                .is_some_and(|(a, b)| a == b);
+                            let mesmo_fo = !fo_r.is_empty()
+                                && norm_dedup(&loc.dados.fo.valor) == fo_r
+                                && norm_dedup(&loc.dados.cliente.valor) == cli_r;
+                            let mesma_data = !cli_r.is_empty()
+                                && !data_r.is_empty()
+                                && norm_dedup(&loc.dados.cliente.valor) == cli_r
+                                && norm_dedup(&loc.dados.data_visita.valor) == data_r;
+                            if mesma_chave || mesmo_fo || mesma_data {
+                                let _ = banco.remover_obra_local(&loc.id);
+                            }
+                        }
+                    }
+                    remota
+                }
             };
             banco
                 .salvar_obra(&combinada, None)
@@ -1899,30 +1930,6 @@ fn norm_dedup(s: &str) -> String {
     s.trim().to_uppercase().split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn equipamento_planilha(categoria: &str, rotulo: &str, origem: OrigemEquipamento, instalacao: &str, medida_corte: &str, aparelho_id: &str, agora: &str) -> Equipamento {
-    Equipamento {
-        id: novo_id_v7(),
-        categoria: categoria.into(),
-        rotulo: rotulo.into(),
-        marca: String::new(),
-        modelo: String::new(),
-        referencia: String::new(),
-        instalacao: instalacao.trim().to_string(),
-        origem,
-        medida_corte: medida_corte.trim().to_string(),
-        observacao: String::new(),
-        fotos: Vec::new(),
-        vinculo_de: None,
-        criado_em: agora.to_string(),
-        atualizado_em: agora.to_string(),
-        atualizado_por: aparelho_id.to_string(),
-        versao: 1,
-        sincronizada_versao: 0,
-        historico: Vec::new(),
-        excluido_em: None,
-    }
-}
-
 async fn validar_e_ler_planilha_com_token(
     estado: &EstadoApp,
     token: Option<&str>,
@@ -2033,15 +2040,20 @@ async fn validar_e_ler_planilha_com_token(
     };
 
     for linha in filtradas {
+        let chave_canon = chave_canonica_planilha(spreadsheet_id, &linha.fo, &linha.cliente, &linha.dia_bloco);
+        let id_det = id_deterministico_planilha(spreadsheet_id, &linha.fo, &linha.cliente, &linha.dia_bloco);
         let ja_existe = existentes.iter().any(|o| {
             o.excluido_em.is_none()
-                && (o.planilha.as_ref().is_some_and(|p| {
-                    p.spreadsheet_id == spreadsheet_id
-                        && p.aba == linha.aba
-                        && p.linha == linha.linha_numero
-                }) || (!linha.fo.trim().is_empty()
-                    && norm_dedup(&o.dados.fo.valor) == norm_dedup(&linha.fo)
-                    && norm_dedup(&o.dados.cliente.valor) == norm_dedup(&linha.cliente))
+                && (o.id == id_det
+                    || o.spreadsheet_key.as_deref() == Some(chave_canon.as_str())
+                    || o.planilha.as_ref().is_some_and(|p| {
+                        p.spreadsheet_id == spreadsheet_id
+                            && p.aba == linha.aba
+                            && p.linha == linha.linha_numero
+                    })
+                    || (!linha.fo.trim().is_empty()
+                        && norm_dedup(&o.dados.fo.valor) == norm_dedup(&linha.fo)
+                        && norm_dedup(&o.dados.cliente.valor) == norm_dedup(&linha.cliente))
                     || (norm_dedup(&o.dados.cliente.valor) == norm_dedup(&linha.cliente)
                         && !linha.dia_bloco.trim().is_empty()
                         && norm_dedup(&o.dados.data_visita.valor) == norm_dedup(&linha.dia_bloco)))
@@ -2078,6 +2090,8 @@ async fn validar_e_ler_planilha_com_token(
             coordenada_ou_link: linha.link_morada.clone().unwrap_or_default(),
         };
         let mut res = gravar_nova_obra(estado, input)?;
+        let id_tmp = std::mem::replace(&mut res.obra.id, id_det);
+        res.obra.spreadsheet_key = Some(chave_canon);
         let agora = agora_utc_iso();
         for np in &linha.notas {
             res.obra.notas.push(Nota {
@@ -2092,6 +2106,7 @@ async fn validar_e_ler_planilha_com_token(
                 desenho: None,
                 midia: None,
                 drive_midia_file_id: None,
+                ordem: 0,
                 criada_em: agora.clone(),
                 atualizado_em: agora.clone(),
                 atualizado_por: estado.aparelho_id.clone(),
@@ -2101,39 +2116,7 @@ async fn validar_e_ler_planilha_com_token(
                 excluido_em: None,
             });
         }
-        if linha.placa_do_cliente {
-            res.obra.equipamentos.push(equipamento_planilha(
-                "placa",
-                "Placa",
-                OrigemEquipamento::Cliente,
-                "",
-                "",
-                &estado.aparelho_id,
-                &agora,
-            ));
-        }
-        if linha.lava_loica_do_cliente {
-            res.obra.equipamentos.push(equipamento_planilha(
-                "lava-loica",
-                "Lava-loiça",
-                OrigemEquipamento::Cliente,
-                &linha.instalacao,
-                &linha.medida_corte,
-                &estado.aparelho_id,
-                &agora,
-            ));
-        }
-        if !linha.tomada.trim().is_empty() {
-            res.obra.equipamentos.push(equipamento_planilha(
-                "tomada-bancada",
-                "Tomada de bancada",
-                OrigemEquipamento::Cliente,
-                "",
-                "",
-                &estado.aparelho_id,
-                &agora,
-            ));
-        }
+        crate::commands::preencher_equipamentos_planilha(&mut res.obra, &linha, &estado.aparelho_id, &agora);
         res.obra.origem = "planilha".into();
         res.obra.so_planilha = true;
         res.obra.planilha = Some(OrigemPlanilhaObra {
@@ -2146,6 +2129,7 @@ async fn validar_e_ler_planilha_com_token(
             .banco
             .lock()
             .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let _ = banco.remover_obra_local(&id_tmp);
         banco
             .salvar_obra(&res.obra, None)
             .map_err(|e| ErroDesktop::Banco(e.to_string()))?;

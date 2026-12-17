@@ -39,21 +39,92 @@ object Catalogo {
         val itens = if (limpo.startsWith("[")) {
             runCatching {
                 val json = JSONArray(limpo)
-                (0 until json.length()).map {
-                    val o = json.getJSONObject(it)
-                    ItemCatalogo(
-                        marca = o.optString("brand").ifBlank { o.optString("marca") },
-                        modelo = o.optString("model").ifBlank { o.optString("modelo") },
-                    )
-                }
+                (0 until json.length()).map { itemDeObjeto(json.getJSONObject(it)) }
             }.getOrDefault(emptyList())
         } else {
             limpo.lineSequence().mapNotNull(::linhaCsv).toList()
         }
         return itens
-            .map { ItemCatalogo(it.marca.trim().take(MAX_CAMPO), it.modelo.trim().take(MAX_CAMPO)) }
+            .map { it.higienizado() }
             .filter { it.modelo.isNotEmpty() }
             .take(MAX_ITENS)
+    }
+
+    private fun JSONObject.primeiro(vararg chaves: String): String =
+        chaves.firstNotNullOfOrNull { k -> if (isNull(k)) null else optString(k).takeIf { it.isNotEmpty() } }.orEmpty()
+
+    /** Um objeto da lista, com as chaves em português, inglês ou espanhol (iguais às do arquivo de exemplo). */
+    private fun itemDeObjeto(o: JSONObject) = ItemCatalogo(
+        marca = o.primeiro("brand", "marca", "Brand", "Marca"),
+        modelo = o.primeiro("model", "modelo", "Model", "Modelo"),
+        referencia = o.primeiro("reference", "referencia", "Reference", "Referência", "Referencia"),
+        categoria = o.primeiro("category", "categoria", "Category", "Categoria", "Categoría"),
+        medida = o.primeiro("cutout", "medida", "medidaCorte", "cutoutSize", "Cutout (cm)", "Medida de corte (cm)", "Corte (cm)"),
+        tipo = o.primeiro("type", "tipo", "instalacao", "installation", "Installation", "Instalação", "Instalación"),
+        info = o.primeiro("info", "notes", "observacao", "observacoes", "Notes", "Notas", "Observações"),
+    )
+
+    /** Sem caracteres de controle e nos limites de tamanho. */
+    private fun ItemCatalogo.higienizado(): ItemCatalogo {
+        fun String.l(max: Int = MAX_CAMPO) = filterNot { it.isISOControl() }.trim().take(max)
+        return ItemCatalogo(marca.l(), modelo.l(), referencia.l(), categoria.l(), medida.l(), tipo.l(), info.l(1000))
+    }
+
+    private fun semAcentosMinusculo(s: String) =
+        java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+            .lowercase(java.util.Locale.ROOT).filter { it.isLetterOrDigit() }
+
+    /**
+     * Converte as linhas de uma tabela (primeira aba do Excel) em itens. A primeira linha precisa ter os
+     * cabeçalhos do arquivo de exemplo, em qualquer um dos 4 idiomas; só "Modelo" é obrigatório.
+     */
+    fun itensDeTabela(linhas: List<List<String>>): List<ItemCatalogo> {
+        val cab = linhas.firstOrNull() ?: return emptyList()
+        val col = IntArray(7) { -1 }
+        cab.forEachIndexed { i, titulo ->
+            val alvo = when (semAcentosMinusculo(titulo)) {
+                "category", "categoria" -> 0
+                "brand", "marca" -> 1
+                "model", "modelo" -> 2
+                "reference", "referencia", "ref" -> 3
+                "cutout", "cutoutcm", "medida", "medidadecorte", "medidadecortecm", "corte", "cortecm" -> 4
+                "type", "tipo", "installation", "instalacao", "instalacion" -> 5
+                "info", "notes", "notas", "observacoes", "observacao", "observaciones" -> 6
+                else -> return@forEachIndexed
+            }
+            if (col[alvo] < 0) col[alvo] = i
+        }
+        if (col[2] < 0) return emptyList()
+        fun List<String>.pega(k: Int) = if (col[k] >= 0) getOrNull(col[k]).orEmpty() else ""
+        return linhas.drop(1)
+            .filter { it.pega(2).isNotBlank() }
+            .map { ItemCatalogo(it.pega(1), it.pega(2), it.pega(3), it.pega(0), it.pega(4), it.pega(5), it.pega(6)).higienizado() }
+            .filter { it.modelo.isNotEmpty() }
+            .take(MAX_ITENS)
+    }
+
+    /** Chave de identidade na hora de somar listas: categoria, marca e modelo sem acentos nem espaços. */
+    fun chave(item: ItemCatalogo) =
+        listOf(item.categoria, item.marca, item.modelo).joinToString("|") { semAcentosMinusculo(it) }
+
+    /** Soma a lista nova à antiga; o que vier repetido (mesma categoria, marca e modelo) fica com o valor novo. */
+    fun somar(antiga: List<ItemCatalogo>, nova: List<ItemCatalogo>): List<ItemCatalogo> {
+        val mapa = LinkedHashMap<String, ItemCatalogo>()
+        antiga.forEach { mapa[chave(it)] = it }
+        nova.forEach { mapa[chave(it)] = it }
+        return mapa.values.take(MAX_ITENS)
+    }
+
+    /** Guarda a lista como JSON em inglês (o mesmo formato que a importação do PC lê). */
+    fun paraJson(lista: List<ItemCatalogo>): String {
+        val arr = JSONArray()
+        lista.forEach {
+            arr.put(
+                JSONObject().put("category", it.categoria).put("brand", it.marca).put("model", it.modelo)
+                    .put("reference", it.referencia).put("cutout", it.medida).put("type", it.tipo).put("info", it.info),
+            )
+        }
+        return arr.toString()
     }
 
     /** JSON `categories → categoria → marca → [modelos]`. Lista vazia = base inválida. */

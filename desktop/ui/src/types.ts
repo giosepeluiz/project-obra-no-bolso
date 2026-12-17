@@ -120,6 +120,7 @@ export interface Nota {
   origin: OrigemNota;
   text: string;
   drawing?: DesenhoMeta | null;
+  order?: number;
   createdAt: string;
   updatedAt: string;
   updatedBy: string;
@@ -141,6 +142,7 @@ export interface Equipamento {
   cutoutSize: string;
   notes: string;
   photos: string[];
+  noteId?: string | null;
   linkedFrom?: { apartmentId: string; applianceId: string } | null;
   createdAt: string;
   updatedAt: string;
@@ -322,6 +324,22 @@ export interface ConfigSincronizada {
   rootName: ChaveConfig<string>;
   checklistItems?: { value: ItemChecklist[] } | null;
   applianceCategories: ChaveConfig<CategoriaEquipamento[]>;
+  /** Nome do código da obra (padrão "FO"; vazio = só o número). */
+  jobCodeLabel?: ChaveConfig<string> | null;
+  /** Checklist de conferência personalizado (ausente = lista de fábrica). */
+  reviewChecklist?: ChaveConfig<ItemConferenciaConfig[]> | null;
+  /** Minutos entre sincronias (0 = manual, 1440 = 1 vez por dia ao abrir; ausente = automático). */
+  syncIntervalMinutes?: ChaveConfig<number> | null;
+}
+
+export interface ItemConferenciaConfig {
+  id: string;
+  group: string;
+  /** Vazio em item de fábrica = texto traduzido do app. */
+  label: string;
+  builtIn?: boolean;
+  order?: number;
+  deletedAt?: string | null;
 }
 
 export interface ItemLixeira {

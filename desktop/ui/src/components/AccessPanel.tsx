@@ -6,8 +6,9 @@ import type { IdiomaApp, Obra, RespostaCoordenada, TipoNota } from "../types";
 import type { NovaObraPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
 import { Galeria, type AcoesFoto } from "./Gallery";
+import { ListaVideos } from "./VideoCard";
 import { BotaoGps } from "./jobFields";
-import { BotaoIcone, MenuAcao, Modal, SeloDrive, estadoDriveNota, estadoDriveVideo, botaoPrimario, campo, campoArea, cartao } from "./ui";
+import { BotaoIcone, MenuAcao, Modal, SeloDrive, estadoDriveNota, botaoPrimario, campo, campoArea, cartao } from "./ui";
 
 interface Props extends AcoesFoto {
   topo: HTMLElement | null;
@@ -136,18 +137,16 @@ export function AcessoPainel(props: Props) {
       {videos.length > 0 && (
         <section className={`${cartao} space-y-2`}>
           <h3 className="text-sm font-bold">{t("acesso.videos")}</h3>
-          <ul className="space-y-2 text-xs">
-            {videos.map((v) => (
-              <li key={v.id} className="flex items-center gap-2">
-                <Video className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{v.file}</span>
-                <span className="text-[var(--color-muted-foreground)]">
-                  {Math.round(v.bytes / 1024)} KB · {formatarDataHora(v.createdAt, idioma)}
-                </span>
-                {driveConectado && <SeloDrive estado={estadoDriveVideo(v)} t={t} />}
-              </li>
-            ))}
-          </ul>
+          <ListaVideos
+            obraId={obra.id}
+            videos={videos}
+            idioma={idioma}
+            driveConectado={driveConectado}
+            onLerVideoUrl={props.onLerVideoUrl}
+            onCopiarArquivo={props.onCopiarArquivo}
+            onCompartilharArquivo={props.onCompartilharArquivo}
+            onCopiarEnderecoDrive={props.onCopiarEnderecoDrive}
+          />
         </section>
       )}
 

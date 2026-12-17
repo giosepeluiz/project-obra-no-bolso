@@ -1,12 +1,10 @@
 package de.arqueirover.obranobolso.ui.screens
 
 import de.arqueirover.obranobolso.core.ObraRepository
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.Dialog
-import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.AttachFile
 import de.arqueirover.obranobolso.ui.common.ToastBus
@@ -94,13 +92,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Clipe ao lado de Adicionar: várias fotos seguidas ou documento digitalizado em PDF. */
+/** Clipe ao lado de Adicionar: várias fotos seguidas (em tela cheia) ou documento digitalizado em PDF. */
 @Composable
-fun BotaoAnexar(obraId: String, usarJxl: Boolean, repository: ObraRepository, onDocumento: suspend (Uri) -> Unit) {
+fun BotaoAnexar(
+    onAbrirCamera: () -> Unit,
+    onDocumento: suspend (Uri) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var aberto by remember { mutableStateOf(false) }
-    var camera by rememberSaveable { mutableStateOf(false) }
     val semDigitalizador = stringResource(R.string.equip_sem_digitalizador)
     fun avisar(texto: String) = ToastBus.aviso(texto)
 
@@ -134,23 +134,16 @@ fun BotaoAnexar(obraId: String, usarJxl: Boolean, repository: ObraRepository, on
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.anexo_tirar_fotos)) },
                 leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
-                onClick = { aberto = false; camera = true },
+                onClick = {
+                    aberto = false
+                    onAbrirCamera()
+                },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.anexo_digitalizar)) },
                 leadingIcon = { Icon(Icons.Rounded.DocumentScanner, contentDescription = null) },
                 onClick = { aberto = false; digitalizar() },
             )
-        }
-    }
-    if (camera) {
-        Dialog(
-            onDismissRequest = { camera = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            Surface(Modifier.fillMaxSize()) {
-                CameraSequenciaScreen(obraId, "equipamento", usarJxl, repository) { camera = false }
-            }
         }
     }
 }
@@ -198,7 +191,7 @@ private tailrec fun Context.atividade(): Activity? = when (this) {
     else -> null
 }
 
-/** Nome do equipamento (só leitura), com leitura de texto da etiqueta e procura na base. */
+/** Nome editável do equipamento, com sugestões ao vivo da base, leitura OCR da etiqueta e catálogo completo. */
 @Composable
 fun CampoEquipamento(
     nome: String,
@@ -213,12 +206,18 @@ fun CampoEquipamento(
     var aviso by remember { mutableStateOf("") }
     var linhas by remember { mutableStateOf<List<String>>(emptyList()) }
     var marcadas by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var mostrarSugestoes by remember { mutableStateOf(false) }
 
     val semCamera = stringResource(R.string.notas_erro_midia)
     val semTexto = stringResource(R.string.equip_sem_texto)
 
     LaunchedEffect(Unit) {
         lista = withContext(Dispatchers.IO) { BaseEncastres.ler(context) }
+    }
+
+    val sugestoes = remember(nome, lista) {
+        val termo = nome.trim()
+        if (termo.length < 2) emptyList() else Catalogo.filtrar(lista, termo).take(6)
     }
 
     fun guardar(foto: File) {
@@ -249,24 +248,54 @@ fun CampoEquipamento(
                 guardar(foto)
             }
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OutlinedTextField(
-            value = nome,
-            onValueChange = {},
-            enabled = false,
-            singleLine = true,
-            label = { Text(stringResource(R.string.equip_nome)) },
-            modifier = Modifier.weight(1f),
-        )
-        FilledTonalIconButton(onClick = lerTexto, shape = FormaBotao, modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)) {
-            Icon(Icons.Rounded.TextFields, contentDescription = stringResource(R.string.equip_ler_nome))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = nome,
+                onValueChange = { novo ->
+                    onNomeLido(novo.take(200))
+                    mostrarSugestoes = novo.trim().length >= 2
+                },
+                singleLine = true,
+                label = { Text(stringResource(R.string.equip_nome)) },
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalIconButton(onClick = lerTexto, shape = FormaBotao, modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)) {
+                Icon(Icons.Rounded.TextFields, contentDescription = stringResource(R.string.equip_ler_nome))
+            }
+            FilledTonalIconButton(onClick = onProcurar, shape = FormaBotao, modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)) {
+                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.catalogo_procurar))
+            }
         }
-        FilledTonalIconButton(onClick = onProcurar, shape = FormaBotao, modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)) {
-            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.catalogo_procurar))
+        if (mostrarSugestoes && sugestoes.isNotEmpty()) {
+            androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    sugestoes.forEachIndexed { idx, item ->
+                        if (idx > 0) HorizontalDivider()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    mostrarSugestoes = false
+                                    onReconhecido(item)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Text(item.nome, style = MaterialTheme.typography.bodyMedium)
+                            val sub = listOf(item.marca, item.modelo, item.medida, item.referencia)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
+                            if (sub.isNotBlank()) {
+                                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     if (aviso.isNotEmpty()) Text(aviso, color = MaterialTheme.colorScheme.error)

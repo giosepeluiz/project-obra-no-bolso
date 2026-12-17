@@ -26,11 +26,12 @@ pub struct ItemCatalogo {
     #[serde(rename = "category", alias = "categoria")]
     pub categoria: String,
     /** Medida de corte em cm; nos inferiores sem cota oficial, a interna. */
-    #[serde(rename = "cutout", alias = "medida")]
+    #[serde(rename = "cutout", alias = "medida", alias = "medidaCorte", alias = "cutoutSize")]
     pub medida: String,
     /** superior, inferior, encastre… */
-    #[serde(rename = "type", alias = "tipo")]
+    #[serde(rename = "type", alias = "tipo", alias = "instalacao", alias = "installation")]
     pub tipo: String,
+    #[serde(rename = "info", alias = "notes", alias = "observacao", alias = "observacoes")]
     pub info: String,
 }
 
@@ -120,7 +121,307 @@ impl ItemCatalogo {
     }
 }
 
-/// Aceita JSON (`[{"marca","modelo"}]`) ou CSV `marca;modelo` (ou só o modelo por linha).
+/// Normaliza categorias vindas em qualquer um dos 4 idiomas para as categorias canônicas do catálogo.
+pub fn normalizar_categoria_catalogo(cat: &str) -> String {
+    let limpo = cat.trim().to_lowercase();
+    match limpo.as_str() {
+        "" => String::new(),
+        "hobs" | "placa" | "placas" | "placa / fogão" | "hob" | "cooktop" | "vitrocerámica" => "hobs".into(),
+        "sinks" | "lava-loica" | "lava-loiça" | "lava-loicas" | "lava-loiças" | "pia" | "fregadero" | "sink" | "lava_loica" => "sinks".into(),
+        "laundry_sinks" | "tanque" | "tanques" | "laundry sink" | "lavadero" => "laundry_sinks".into(),
+        "washbasins" | "lavatorio-wc" | "lavatório" | "lavatório wc" | "washbasin" | "lavabo" | "cuba" => "washbasins".into(),
+        "fireplaces" | "lareira" | "lareiras" | "fireplace" | "chimenea" => "fireplaces".into(),
+        "sockets" | "tomada-bancada" | "tomada" | "tomadas" | "tomada de bancada" | "socket" | "enchufe" => "sockets".into(),
+        _ => curto(&limpo, MAX_CAMPO),
+    }
+}
+
+/// Normaliza cada campo e preenche categoria/medida/tipo com segurança.
+pub fn higienizar_item_catalogo(item: ItemCatalogo) -> ItemCatalogo {
+    ItemCatalogo {
+        marca: curto(&item.marca, MAX_CAMPO),
+        modelo: curto(&item.modelo, MAX_CAMPO),
+        referencia: curto(&item.referencia, MAX_CAMPO),
+        categoria: normalizar_categoria_catalogo(&item.categoria),
+        medida: curto(&item.medida, MAX_CAMPO),
+        tipo: curto(&item.tipo, MAX_CAMPO).to_lowercase(),
+        info: curto(&item.info, MAX_INFO),
+    }
+}
+
+/// Soma dois catálogos sem apagar o oficial; em colisão `(categoria, marca, modelo)`, mantém a versão mais rica/personalizada.
+pub fn mesclar_catalogos(oficial: &[ItemCatalogo], personalizado: &[ItemCatalogo]) -> Vec<ItemCatalogo> {
+    let mut mapa: std::collections::HashMap<(String, String, String), usize> = std::collections::HashMap::new();
+    let mut saida = Vec::with_capacity(oficial.len() + personalizado.len());
+    let chave = |i: &ItemCatalogo| {
+        (
+            i.categoria.trim().to_lowercase(),
+            i.marca.trim().to_lowercase(),
+            i.modelo.trim().to_lowercase(),
+        )
+    };
+    for item in oficial {
+        if item.modelo.trim().is_empty() {
+            continue;
+        }
+        let k = chave(item);
+        if let std::collections::hash_map::Entry::Vacant(v) = mapa.entry(k) {
+            v.insert(saida.len());
+            saida.push(item.clone());
+        }
+    }
+    for item in personalizado {
+        if item.modelo.trim().is_empty() {
+            continue;
+        }
+        let k = chave(item);
+        if let Some(&idx) = mapa.get(&k) {
+            saida[idx] = item.clone();
+        } else {
+            mapa.insert(k, saida.len());
+            saida.push(item.clone());
+        }
+    }
+    saida.truncate(MAX_ITENS);
+    saida
+}
+
+/// Cabeçalhos do modelo de equipamentos no idioma escolhido (`category, brand, model, reference, cutout, type, info`).
+pub fn cabecalhos_exemplo_catalogo(idioma: &str) -> [&'static str; 7] {
+    match idioma {
+        "en-GB" | "en" => ["Category", "Brand", "Model", "Reference", "Cutout (cm)", "Installation", "Notes"],
+        "es-ES" | "es" => ["Categoría", "Marca", "Modelo", "Referencia", "Corte (cm)", "Instalación", "Notas"],
+        "pt-PT" => ["Categoria", "Marca", "Modelo", "Referência", "Corte (cm)", "Instalação", "Notas"],
+        _ => ["Categoria", "Marca", "Modelo", "Referência", "Medida de corte (cm)", "Instalação", "Observações"],
+    }
+}
+
+/// Linhas de exemplo no idioma da aplicação (usadas nos arquivos modelo JSON e Excel).
+pub fn itens_exemplo_catalogo(idioma: &str) -> Vec<ItemCatalogo> {
+    match idioma {
+        "en-GB" | "en" => vec![
+            ItemCatalogo {
+                categoria: "hobs".into(),
+                marca: "Bosch".into(),
+                modelo: "PIE631FB1E".into(),
+                referencia: "EX-001".into(),
+                medida: "56x49".into(),
+                tipo: "superior".into(),
+                info: "Induction hob example (dimensions in cm)".into(),
+            },
+            ItemCatalogo {
+                categoria: "sinks".into(),
+                marca: "Franke".into(),
+                modelo: "MRX 210-50".into(),
+                referencia: "EX-002".into(),
+                medida: "50x40".into(),
+                tipo: "inferior".into(),
+                info: "Undermount sink example".into(),
+            },
+            ItemCatalogo {
+                categoria: "sockets".into(),
+                marca: "Evoline".into(),
+                modelo: "BackFlip USB-C".into(),
+                referencia: "EX-003".into(),
+                medida: "21.5x8.8".into(),
+                tipo: "à face".into(),
+                info: "Flush worktop socket example".into(),
+            },
+        ],
+        "es-ES" | "es" => vec![
+            ItemCatalogo {
+                categoria: "hobs".into(),
+                marca: "Bosch".into(),
+                modelo: "PIE631FB1E".into(),
+                referencia: "EJ-001".into(),
+                medida: "56x49".into(),
+                tipo: "superior".into(),
+                info: "Ejemplo de placa de inducción (medidas en cm)".into(),
+            },
+            ItemCatalogo {
+                categoria: "sinks".into(),
+                marca: "Franke".into(),
+                modelo: "MRX 210-50".into(),
+                referencia: "EJ-002".into(),
+                medida: "50x40".into(),
+                tipo: "inferior".into(),
+                info: "Ejemplo de fregadero bajo encimera".into(),
+            },
+            ItemCatalogo {
+                categoria: "sockets".into(),
+                marca: "Evoline".into(),
+                modelo: "BackFlip USB-C".into(),
+                referencia: "EJ-003".into(),
+                medida: "21.5x8.8".into(),
+                tipo: "à face".into(),
+                info: "Ejemplo de enchufe enrasado de encimera".into(),
+            },
+        ],
+        "pt-PT" => vec![
+            ItemCatalogo {
+                categoria: "hobs".into(),
+                marca: "Bosch".into(),
+                modelo: "PIE631FB1E".into(),
+                referencia: "EX-001".into(),
+                medida: "56x49".into(),
+                tipo: "superior".into(),
+                info: "Exemplo de placa de indução (medidas em cm)".into(),
+            },
+            ItemCatalogo {
+                categoria: "sinks".into(),
+                marca: "Franke".into(),
+                modelo: "MRX 210-50".into(),
+                referencia: "EX-002".into(),
+                medida: "50x40".into(),
+                tipo: "inferior".into(),
+                info: "Exemplo de lava-loiça inferior".into(),
+            },
+            ItemCatalogo {
+                categoria: "sockets".into(),
+                marca: "Evoline".into(),
+                modelo: "BackFlip USB-C".into(),
+                referencia: "EX-003".into(),
+                medida: "21.5x8.8".into(),
+                tipo: "à face".into(),
+                info: "Exemplo de tomada à face".into(),
+            },
+        ],
+        _ => vec![
+            ItemCatalogo {
+                categoria: "hobs".into(),
+                marca: "Bosch".into(),
+                modelo: "PIE631FB1E".into(),
+                referencia: "EX-001".into(),
+                medida: "56x49".into(),
+                tipo: "superior".into(),
+                info: "Exemplo de placa/cooktop (medidas em cm)".into(),
+            },
+            ItemCatalogo {
+                categoria: "sinks".into(),
+                marca: "Franke".into(),
+                modelo: "MRX 210-50".into(),
+                referencia: "EX-002".into(),
+                medida: "50x40".into(),
+                tipo: "inferior".into(),
+                info: "Exemplo de cuba/lava-louça embutida".into(),
+            },
+            ItemCatalogo {
+                categoria: "sockets".into(),
+                marca: "Evoline".into(),
+                modelo: "BackFlip USB-C".into(),
+                referencia: "EX-003".into(),
+                medida: "21.5x8.8".into(),
+                tipo: "à face".into(),
+                info: "Exemplo de tomada de bancada à face".into(),
+            },
+        ],
+    }
+}
+
+/// Gera arquivo JSON de exemplo no idioma atual (com chaves localizadas reconhecidas pela importação).
+pub fn gerar_exemplo_json(idioma: &str) -> String {
+    let exemplos = itens_exemplo_catalogo(idioma);
+    let objetos: Vec<serde_json::Value> = exemplos
+        .into_iter()
+        .map(|i| match idioma {
+            "en-GB" | "en" => serde_json::json!({
+                "category": i.categoria,
+                "brand": i.marca,
+                "model": i.modelo,
+                "reference": i.referencia,
+                "cutout": i.medida,
+                "type": i.tipo,
+                "info": i.info,
+            }),
+            "es-ES" | "es" => serde_json::json!({
+                "categoria": i.categoria,
+                "marca": i.marca,
+                "modelo": i.modelo,
+                "referencia": i.referencia,
+                "medida": i.medida,
+                "instalacao": i.tipo,
+                "observacao": i.info,
+            }),
+            _ => serde_json::json!({
+                "categoria": i.categoria,
+                "marca": i.marca,
+                "modelo": i.modelo,
+                "referencia": i.referencia,
+                "medidaCorte": i.medida,
+                "instalacao": i.tipo,
+                "observacao": i.info,
+            }),
+        })
+        .collect();
+    serde_json::to_string_pretty(&objetos).unwrap_or_else(|_| "[]".into())
+}
+
+fn sem_acentos_minusculo(s: &str) -> String {
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            o => o,
+        })
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
+/// Converte uma tabela (linhas do Excel) em itens. A primeira linha precisa ter os cabeçalhos
+/// do arquivo de exemplo, em qualquer um dos 4 idiomas; só `Modelo` é obrigatório.
+pub fn itens_de_tabela(linhas: &[Vec<String>]) -> Result<Vec<ItemCatalogo>, String> {
+    let cabecalho = linhas.first().ok_or_else(|| "A planilha está vazia.".to_string())?;
+    let mut colunas: [Option<usize>; 7] = [None; 7];
+    for (i, titulo) in cabecalho.iter().enumerate() {
+        let chave = sem_acentos_minusculo(titulo);
+        let alvo = match chave.as_str() {
+            "category" | "categoria" => 0,
+            "brand" | "marca" => 1,
+            "model" | "modelo" => 2,
+            "reference" | "referencia" | "ref" => 3,
+            "cutout" | "cutoutcm" | "medida" | "medidadecorte" | "medidadecortecm" | "corte" | "cortecm" => 4,
+            "type" | "tipo" | "installation" | "instalacao" | "instalacion" => 5,
+            "info" | "notes" | "notas" | "observacoes" | "observacao" | "observaciones" => 6,
+            _ => continue,
+        };
+        colunas[alvo].get_or_insert(i);
+    }
+    let Some(col_modelo) = colunas[2] else {
+        return Err("Não achei a coluna Modelo (Model) na primeira linha. Baixe o arquivo de exemplo e use os mesmos cabeçalhos.".into());
+    };
+    let pega = |linha: &Vec<String>, k: usize| -> String {
+        colunas[k].and_then(|c| linha.get(c)).cloned().unwrap_or_default()
+    };
+    let mut itens: Vec<ItemCatalogo> = linhas
+        .iter()
+        .skip(1)
+        .filter(|l| l.get(col_modelo).is_some_and(|m| !m.trim().is_empty()))
+        .map(|l| {
+            higienizar_item_catalogo(ItemCatalogo {
+                categoria: pega(l, 0),
+                marca: pega(l, 1),
+                modelo: pega(l, 2),
+                referencia: pega(l, 3),
+                medida: pega(l, 4),
+                tipo: pega(l, 5),
+                info: pega(l, 6),
+            })
+        })
+        .collect();
+    itens.truncate(MAX_ITENS);
+    if itens.is_empty() {
+        return Err("Nenhum equipamento encontrado. Preencha ao menos a coluna Modelo.".into());
+    }
+    Ok(itens)
+}
+
+/// Aceita JSON (`{"categories": ...}` ou lista de objetos em inglês/português/espanhol) ou CSV `marca;modelo`.
 pub fn ler(texto: &str) -> Result<Vec<ItemCatalogo>, String> {
     if texto.len() > MAX_BYTES {
         return Err("A lista é grande demais (máximo 5 MB).".into());
@@ -130,14 +431,35 @@ pub fn ler(texto: &str) -> Result<Vec<ItemCatalogo>, String> {
         return ler_base(texto);
     }
     let mut itens: Vec<ItemCatalogo> = if texto.starts_with('[') {
-        serde_json::from_str(texto).map_err(|_| "O JSON da lista está mal formado.".to_string())?
+        let bruto: Vec<serde_json::Value> =
+            serde_json::from_str(texto).map_err(|_| "O JSON da lista está mal formado.".to_string())?;
+        let mut parsed = Vec::with_capacity(bruto.len());
+        for val in bruto {
+            let Some(obj) = val.as_object() else {
+                return Err("O JSON da lista está mal formado.".into());
+            };
+            let pick = |chaves: &[&str]| -> String {
+                chaves
+                    .iter()
+                    .find_map(|k| obj.get(*k).and_then(|v| v.as_str()))
+                    .unwrap_or("")
+                    .to_string()
+            };
+            parsed.push(ItemCatalogo {
+                categoria: pick(&["category", "categoria", "Category", "Categoria", "Categoría"]),
+                marca: pick(&["brand", "marca", "Brand", "Marca"]),
+                modelo: pick(&["model", "modelo", "Model", "Modelo"]),
+                referencia: pick(&["reference", "referencia", "Reference", "Referência", "Referencia"]),
+                medida: pick(&["cutout", "medida", "medidaCorte", "cutoutSize", "Cutout (cm)", "Medida de corte (cm)", "Corte (cm)"]),
+                tipo: pick(&["type", "tipo", "instalacao", "installation", "Installation", "Instalação", "Instalación"]),
+                info: pick(&["info", "notes", "observacao", "observacoes", "Notes", "Notas", "Observações"]),
+            });
+        }
+        parsed
     } else {
         texto.lines().filter_map(linha_csv).collect()
     };
-    for item in &mut itens {
-        item.marca = item.marca.trim().chars().take(MAX_CAMPO).collect();
-        item.modelo = item.modelo.trim().chars().take(MAX_CAMPO).collect();
-    }
+    itens = itens.into_iter().map(higienizar_item_catalogo).collect();
     itens.retain(|i| !i.modelo.is_empty());
     itens.truncate(MAX_ITENS);
     if itens.is_empty() {
@@ -281,5 +603,20 @@ mod testes {
         let fora = reconhecer(&lista, "SIEMENS 220-240V 50/60Hz 7400W E-Nr: EH875FFB1E FD 9912").unwrap();
         assert_eq!((fora.marca.as_str(), fora.modelo.as_str()), ("Siemens", "EH875FFB1E"));
         assert!(reconhecer(&lista, "Feito na Alemanha 230V 2024").is_none());
+    }
+
+    #[test]
+    fn tabela_excel_em_qualquer_idioma() {
+        let t = vec![
+            vec!["Categoría".to_string(), "Marca".into(), "Modelo".into(), "Corte (cm)".into(), "Instalación".into()],
+            vec!["hobs".into(), "Bosch".into(), "PXE 631".into(), "56x49".into(), "Superior".into()],
+            vec!["".into(), "Sem modelo".into(), "".into()],
+        ];
+        let itens = itens_de_tabela(&t).unwrap();
+        assert_eq!(itens.len(), 1);
+        assert_eq!(itens[0].medida, "56x49");
+        assert_eq!(itens[0].tipo, "superior");
+        assert!(itens_de_tabela(&[vec!["Marca".to_string()]]).is_err());
+        assert!(itens_de_tabela(&[]).is_err());
     }
 }

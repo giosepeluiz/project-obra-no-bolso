@@ -87,6 +87,7 @@ fn obra_serializa_apenas_em_ingles_e_le_legado_em_portugues() {
         medida_corte: "56.0 x 49.0".into(),
         observacao: "Inducao".into(),
         fotos: vec!["f1".into()],
+        nota_id: None,
         vinculo_de: Some(VinculoEquipamento {
             apartamento_id: "ap1".into(),
             equipamento_id: "eq0".into(),
@@ -117,6 +118,7 @@ fn obra_serializa_apenas_em_ingles_e_le_legado_em_portugues() {
             duracao_ms: 1500,
         }),
         drive_midia_file_id: None,
+        ordem: 0,
         criada_em: t.into(),
         atualizado_em: t.into(),
         atualizado_por: "pc-1".into(),
@@ -398,6 +400,9 @@ fn config_indice_lixeira_e_catalogo_em_ingles_com_fallback_pt() {
             t,
         )),
         itens_checklist: Some(ChaveConfig::nova(itens_de_fabrica(), "pc-1", t)),
+        rotulo_fo: Some(ChaveConfig::nova("FO".into(), "pc-1", t)),
+        itens_conferencia: None,
+        intervalo_sincronia_min: Some(ChaveConfig::nova(15, "pc-1", t)),
     };
     let cfg_json = serde_json::to_string(&cfg).unwrap();
     assert_sem_chaves_legadas(

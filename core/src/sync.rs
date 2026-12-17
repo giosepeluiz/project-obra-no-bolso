@@ -144,7 +144,12 @@ pub fn merge_notas(local: &[Nota], remoto: &[Nota]) -> Vec<Nota> {
     }
 
     let mut lista: Vec<Nota> = mapa.into_values().collect();
-    lista.sort_by(|a, b| a.criada_em.cmp(&b.criada_em).then_with(|| a.id.cmp(&b.id)));
+    lista.sort_by(|a, b| {
+        a.ordem
+            .cmp(&b.ordem)
+            .then_with(|| a.criada_em.cmp(&b.criada_em))
+            .then_with(|| a.id.cmp(&b.id))
+    });
     lista
 }
 
@@ -265,6 +270,12 @@ pub fn merge_config(local: &ConfigSincronizada, remoto: &ConfigSincronizada) -> 
         // Listas do usuário: fica a mais recente; a que só existe de um lado não se perde.
         itens_checklist: merge_opcional(&local.itens_checklist, &remoto.itens_checklist),
         tecnicos: merge_opcional(&local.tecnicos, &remoto.tecnicos),
+        rotulo_fo: merge_opcional(&local.rotulo_fo, &remoto.rotulo_fo),
+        itens_conferencia: merge_opcional(&local.itens_conferencia, &remoto.itens_conferencia),
+        intervalo_sincronia_min: merge_opcional(
+            &local.intervalo_sincronia_min,
+            &remoto.intervalo_sincronia_min,
+        ),
         categorias_equipamento: merge_chave_config(
             &local.categorias_equipamento,
             &remoto.categorias_equipamento,
@@ -460,9 +471,16 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
 
     let mut equipamentos = merge_equipamentos(&local.equipamentos, &remoto.equipamentos);
     for eq in &mut equipamentos {
-        let l_sync = local.equipamentos.iter().find(|x| x.id == eq.id).map(|x| x.sincronizada_versao).unwrap_or(0);
-        let r_sync = remoto.equipamentos.iter().find(|x| x.id == eq.id).map(|x| x.sincronizada_versao).unwrap_or(0);
+        let l_match = local.equipamentos.iter().find(|x| x.id == eq.id);
+        let r_match = remoto.equipamentos.iter().find(|x| x.id == eq.id);
+        let l_sync = l_match.map(|x| x.sincronizada_versao).unwrap_or(0);
+        let r_sync = r_match.map(|x| x.sincronizada_versao).unwrap_or(0);
         eq.sincronizada_versao = l_sync.max(r_sync);
+        if eq.nota_id.is_none() {
+            eq.nota_id = l_match
+                .and_then(|x| x.nota_id.clone())
+                .or_else(|| r_match.and_then(|x| x.nota_id.clone()));
+        }
     }
 
     let mut acesso_nota_ids = local.acesso_nota_ids.clone();
@@ -525,5 +543,6 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
         drive_obra_json_id: local.drive_obra_json_id.clone().or_else(|| remoto.drive_obra_json_id.clone()),
         sincronizada_versao: local.sincronizada_versao.max(remoto.sincronizada_versao),
         so_planilha: local.so_planilha && remoto.so_planilha,
+        spreadsheet_key: local.spreadsheet_key.clone().or_else(|| remoto.spreadsheet_key.clone()),
     }
 }

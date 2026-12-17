@@ -42,7 +42,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +73,12 @@ import androidx.compose.ui.window.Dialog
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.data.EquipamentoEntity
 import de.arqueirover.obranobolso.data.ObraEntity
+import de.arqueirover.obranobolso.core.ChecklistConferencia
+import de.arqueirover.obranobolso.core.CodigoObra
+import de.arqueirover.obranobolso.core.ItemConferenciaCfg
 import de.arqueirover.obranobolso.core.RegrasLocal
+import de.arqueirover.obranobolso.data.ConfigUsuario
+import de.arqueirover.obranobolso.data.PreferenciasStore
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
 import de.arqueirover.obranobolso.ui.common.dataLegivel
 import de.arqueirover.obranobolso.ui.theme.FormaBotao
@@ -140,9 +147,8 @@ private class ConferenciaObra(json: String) {
     }
 }
 
-private fun legendaAssinatura(obra: ObraEntity): String {
-    val fo = obra.fo.trim().replace(Regex("^FO\\s*", RegexOption.IGNORE_CASE), "")
-    val foTexto = if (fo.isNotEmpty()) "FO $fo" else ""
+private fun legendaAssinatura(obra: ObraEntity, rotulo: String = CodigoObra.PADRAO): String {
+    val foTexto = CodigoObra.comRotulo(obra.fo, rotulo)
     val pessoas = listOf(obra.cliente.trim(), obra.donoDaObra.trim()).filter { it.isNotEmpty() }.joinToString(" – ")
     return listOf(foTexto, pessoas).filter { it.isNotEmpty() }.joinToString(" · ")
 }
@@ -166,6 +172,36 @@ private fun rotuloCentroEquipamentos(equipamentos: List<EquipamentoEntity>): Str
     return stringResource(R.string.conferencia_centro_prefixo, texto)
 }
 
+/** Nome do grupo: os três de fábrica são traduzidos; um grupo criado pela pessoa aparece como foi escrito. */
+@Composable
+private fun tituloGrupoConferencia(grupo: String): String = when (grupo) {
+    "countertop" -> stringResource(R.string.conferencia_grupo_bancada)
+    "finishes" -> stringResource(R.string.conferencia_grupo_acabamentos)
+    "logistics" -> stringResource(R.string.conferencia_grupo_logistica)
+    else -> grupo
+}
+
+/** Texto do item: o escolhido pela pessoa ou, se vazio, o texto traduzido do app. */
+@Composable
+private fun rotuloItemConferencia(item: ItemConferenciaCfg, centroEquipamentos: String): String {
+    if (item.rotulo.isNotBlank()) return item.rotulo
+    val res = when (item.id) {
+        "medidas" -> R.string.conferencia_medidas
+        "modulos_moveis" -> R.string.conferencia_modulos_moveis
+        "rodatampos_forras" -> R.string.conferencia_rodatampos_forras
+        "rasgos_rebaixo" -> R.string.conferencia_rasgos_rebaixo
+        "acessorios_bancada" -> R.string.conferencia_acessorios_bancada
+        "tomadas" -> R.string.conferencia_tomadas
+        "equipamentos" -> R.string.conferencia_equipamentos
+        "fotos_obra" -> R.string.conferencia_fotos_obra
+        "acesso_obra" -> R.string.conferencia_acesso_obra
+        "elevadores_escadas" -> R.string.conferencia_elevadores_escadas
+        "estacionamento" -> R.string.conferencia_estacionamento
+        else -> null
+    }
+    return if (item.id == "centro_equipamentos") centroEquipamentos else res?.let { stringResource(it) } ?: item.id
+}
+
 /** Conferência em grupos com check verde, adaptação pelos equipamentos e assinatura do cliente. */
 @Composable
 fun ConferenciaAba(
@@ -176,26 +212,14 @@ fun ConferenciaAba(
     val conf = remember(obra.conferenciaJson) { ConferenciaObra(obra.conferenciaJson) }
     var abrindoAssinatura by remember { mutableStateOf(false) }
 
-    val grupos = listOf(
-        R.string.conferencia_grupo_bancada to listOf(
-            "medidas" to stringResource(R.string.conferencia_medidas),
-            "modulos_moveis" to stringResource(R.string.conferencia_modulos_moveis),
-            "centro_equipamentos" to rotuloCentroEquipamentos(equipamentos),
-        ),
-        R.string.conferencia_grupo_acabamentos to listOf(
-            "rodatampos_forras" to stringResource(R.string.conferencia_rodatampos_forras),
-            "rasgos_rebaixo" to stringResource(R.string.conferencia_rasgos_rebaixo),
-            "acessorios_bancada" to stringResource(R.string.conferencia_acessorios_bancada),
-            "tomadas" to stringResource(R.string.conferencia_tomadas),
-            "equipamentos" to stringResource(R.string.conferencia_equipamentos),
-            "fotos_obra" to stringResource(R.string.conferencia_fotos_obra),
-        ),
-        R.string.conferencia_grupo_logistica to listOf(
-            "acesso_obra" to stringResource(R.string.conferencia_acesso_obra),
-            "elevadores_escadas" to stringResource(R.string.conferencia_elevadores_escadas),
-            "estacionamento" to stringResource(R.string.conferencia_estacionamento),
-        ),
-    )
+    // A lista pode ter sido editada em Personalizar; sem edição vale a lista de sempre.
+    val contexto = LocalContext.current
+    val cfgUsuario by remember { PreferenciasStore(contexto).configFlow }.collectAsState(initial = ConfigUsuario())
+    val listaSalva = remember(cfgUsuario.checklistConferenciaJson) { ChecklistConferencia.deJson(cfgUsuario.checklistConferenciaJson) }
+    val centroEquip = rotuloCentroEquipamentos(equipamentos)
+    val grupos = ChecklistConferencia.visiveisPorGrupo(listaSalva).map { (grupo, itens) ->
+        tituloGrupoConferencia(grupo) to itens.map { it.id to rotuloItemConferencia(it, centroEquip) }
+    }
 
     fun salvarItem(id: String, marcado: Boolean) {
         val valor = if (marcado) "sim" else "falta"
@@ -241,11 +265,11 @@ fun ConferenciaAba(
         }
     }
 
-    grupos.forEach { (tituloRes, itens) ->
+    grupos.forEach { (tituloGrupo, itens) ->
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    stringResource(tituloRes),
+                    tituloGrupo,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -386,7 +410,9 @@ private fun DialogoAssinaturaCliente(
     onFechar: () -> Unit,
     onSalvar: (String?) -> Unit,
 ) {
-    val legenda = remember(obra) { legendaAssinatura(obra) }
+    val contextoAssinatura = LocalContext.current
+    val rotuloCodigo by remember { PreferenciasStore(contextoAssinatura).configFlow }.collectAsState(initial = ConfigUsuario())
+    val legenda = remember(obra, rotuloCodigo.rotuloCodigo) { legendaAssinatura(obra, rotuloCodigo.rotuloCodigo) }
     var confirmarRefazer by remember { mutableStateOf(false) }
 
     if (confirmarRefazer) {

@@ -2,13 +2,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FileDown, Printer } from "lucide-react";
-import type { CategoriaEquipamento, IdiomaApp, ItemChecklist, Obra } from "../types";
+import type { CategoriaEquipamento, IdiomaApp, ItemChecklist, ItemConferenciaConfig, Obra } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { nomeDoItem } from "../checklist";
 import { SECOES, secaoDe } from "./applianceGroups";
 import { INSTALACOES, chaveInstalacao } from "./jobFields";
 import { nomeEquipamento } from "./applianceName";
-import { legendaAssinaturaCliente, rotuloCentroConferencia } from "./ReviewPanel";
+import { legendaAssinaturaCliente } from "./ReviewPanel";
+import { itensConferenciaVisiveis } from "../reviewItems";
+import { nomeDoCampo, useRotuloCodigo } from "../jobLabel";
 import { botaoPrimario } from "./ui";
 
 interface Props {
@@ -16,6 +18,8 @@ interface Props {
   idioma: IdiomaApp;
   categorias: CategoriaEquipamento[];
   itens: ItemChecklist[];
+  /** Checklist de conferência personalizado; ausente = padrão. */
+  itensConferencia?: ItemConferenciaConfig[] | null;
   logoEmpresaUrl?: string | null;
   onLerFotoUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
   onLerDesenho: (obraId: string, nomePng: string) => Promise<string>;
@@ -54,6 +58,7 @@ function Campos({ titulo, linhas }: { titulo: string; linhas: [string, string | 
 
 export function Relatorio(p: Props) {
   const { obra, idioma } = p;
+  const rotuloCodigo = useRotuloCodigo();
   const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
   const [imagens, setImagens] = useState<Record<string, string>>({});
   const [pronto, setPronto] = useState(false);
@@ -70,21 +75,11 @@ export function Relatorio(p: Props) {
   const anexos = obra.attachments.filter((a) => !a.deletedAt);
   const respostas = obra.items?.answers ?? {};
   const itensNovaConf = [
-    ["medidas", t("conferencia.medidas")],
-    ["modulos_moveis", t("conferencia.modulos_moveis")],
-    ["centro_equipamentos", rotuloCentroConferencia(obra, t)],
-    ["rodatampos_forras", t("conferencia.rodatampos_forras")],
-    ["rasgos_rebaixo", t("conferencia.rasgos_rebaixo")],
-    ["acessorios_bancada", t("conferencia.acessorios_bancada")],
-    ["tomadas", t("conferencia.tomadas")],
-    ["equipamentos", t("conferencia.equipamentos")],
-    ["acesso_obra", t("conferencia.acesso_obra")],
-    ["elevadores_escadas", t("conferencia.elevadores_escadas")],
-    ["estacionamento", t("conferencia.estacionamento")],
-    ["cliente_acompanhou", t("conferencia.cliente_acompanhou")],
-    ["cliente_aprovou_medidas", t("conferencia.cliente_aprovou_medidas")],
-    ["cliente_forneceu_projeto", t("conferencia.cliente_forneceu_projeto")],
-  ] as const;
+    ...itensConferenciaVisiveis(obra, p.itensConferencia, t).map((i) => [i.id, i.rotulo] as const),
+    ["cliente_acompanhou", t("conferencia.cliente_acompanhou")] as const,
+    ["cliente_aprovou_medidas", t("conferencia.cliente_aprovou_medidas")] as const,
+    ["cliente_forneceu_projeto", t("conferencia.cliente_forneceu_projeto")] as const,
+  ];
   const confMapa = obra.review.items ?? {};
   const confNovosPreenchidos = itensNovaConf.filter(([id]) => confMapa[id] !== undefined);
   const conferencia = CONFERENCIAS.filter(([chave]) => obra.review[chave]);
@@ -158,7 +153,7 @@ export function Relatorio(p: Props) {
         titulo={t("relatorio.identificacao")}
         linhas={[
           [t("lixeira.col_tipo"), t(obra.type === "building" ? "campo.predio" : "lista.tipo_obra")],
-          [t("campo.fo"), d.fo.value],
+          [nomeDoCampo(rotuloCodigo, t("campo.codigo")), d.fo.value],
           [t("campo.orc"), /^\d{2}C\/$/.test(d.quote.value) ? "" : d.quote.value],
           [t("campo.data_visita"), data(d.visitDate.value)],
           [t("campo.tecnico"), d.technician.value],
@@ -237,7 +232,7 @@ export function Relatorio(p: Props) {
             <div className="mt-3 break-inside-avoid rounded border border-[#D6DAE0] bg-white p-3 text-center">
               <img src={assinaturaUrl} alt={t("conferencia.assinatura_titulo")} className="mx-auto max-h-32 object-contain" />
               <div className="mt-1.5 border-t border-[#94A3B8] pt-1 text-[11px] font-semibold text-[#334155]">
-                {legendaAssinaturaCliente(obra) || t("conferencia.assinatura_titulo")}
+                {legendaAssinaturaCliente(obra, rotuloCodigo) || t("conferencia.assinatura_titulo")}
               </div>
               {obra.review.signedAt && (
                 <p className="mt-0.5 text-[10px] text-[#5B6675]">{formatarDataHora(obra.review.signedAt, idioma)}</p>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Eraser, Info, PenTool, RotateCcw } from "lucide-react";
-import type { Conferencia, EstadoConferencia, IdiomaApp, Obra } from "../types";
+import type { Conferencia, EstadoConferencia, IdiomaApp, ItemConferenciaConfig, Obra } from "../types";
+import { ROTULO_PADRAO, codigoComRotulo, useRotuloCodigo } from "../jobLabel";
+import { gruposDaConferencia, rotuloCentroConferencia } from "../reviewItems";
 import { formatarDataHora, traduzir } from "../i18n";
 import { DuplaConfirmacao, Modal, botaoPrimario, botaoSecundario, cartao, type Pedido } from "./ui";
 
@@ -8,27 +10,14 @@ interface Props {
   obra: Obra;
   idioma: IdiomaApp;
   onAtualizar: (conf: Conferencia) => Promise<void>;
+  /** Checklist personalizado; ausente = lista de fábrica. */
+  itensConfig?: ItemConferenciaConfig[] | null;
 }
 
-/** Rótulo dinâmico de centro conforme os equipamentos ativos da obra. */
-export function rotuloCentroConferencia(obra: Obra, t: (k: string, v?: Record<string, string | number>) => string): string {
-  const ativos = new Set(obra.appliances.filter((e) => !e.deletedAt).map((e) => e.category));
-  const encontrados: string[] = [];
-  if (ativos.has("lava-loica")) encontrados.push(t("conferencia.centro_lava_loica"));
-  if (ativos.has("tanque")) encontrados.push(t("conferencia.centro_tanque"));
-  if (ativos.has("lavatorio-wc")) encontrados.push(t("conferencia.centro_lavatorio"));
-  if (ativos.has("placa") || ativos.has("placa-extra")) encontrados.push(t("conferencia.centro_placa"));
-  if (encontrados.length === 0) return t("conferencia.centro_padrao");
-  const texto =
-    encontrados.length === 1
-      ? encontrados[0]
-      : `${encontrados.slice(0, -1).join(", ")}${t("conferencia.centro_conector")}${encontrados[encontrados.length - 1]}`;
-  return t("conferencia.centro_prefixo", { itens: texto });
-}
+export { rotuloCentroConferencia };
 
-export function legendaAssinaturaCliente(obra: Obra): string {
-  const fo = obra.details.fo.value.trim().replace(/^FO\s*/i, "");
-  const foTexto = fo ? `FO ${fo}` : "";
+export function legendaAssinaturaCliente(obra: Obra, rotulo: string = ROTULO_PADRAO): string {
+  const foTexto = codigoComRotulo(obra.details.fo.value, rotulo);
   const pessoas = [obra.details.client.value.trim(), obra.details.owner.value.trim()].filter(Boolean).join(" – ");
   return [foTexto, pessoas].filter(Boolean).join(" · ");
 }
@@ -88,7 +77,8 @@ function LinhaCheckVerde({
   );
 }
 
-export function ConferenciaPainel({ obra, idioma, onAtualizar }: Props) {
+export function ConferenciaPainel({ obra, idioma, onAtualizar, itensConfig }: Props) {
+  const rotuloCodigo = useRotuloCodigo();
   const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
   const [assinando, setAssinando] = useState(false);
   const [temTraco, setTemTraco] = useState(false);
@@ -97,38 +87,8 @@ export function ConferenciaPainel({ obra, idioma, onAtualizar }: Props) {
   const desenhandoRef = useRef(false);
 
   const conf = obra.review ?? {};
-  const centroRotulo = rotuloCentroConferencia(obra, t);
-  const legenda = legendaAssinaturaCliente(obra);
-
-  const grupos: { titulo: string; itens: { id: string; rotulo: string }[] }[] = [
-    {
-      titulo: t("conferencia.grupo_bancada"),
-      itens: [
-        { id: "medidas", rotulo: t("conferencia.medidas") },
-        { id: "modulos_moveis", rotulo: t("conferencia.modulos_moveis") },
-        { id: "centro_equipamentos", rotulo: centroRotulo },
-      ],
-    },
-    {
-      titulo: t("conferencia.grupo_acabamentos"),
-      itens: [
-        { id: "rodatampos_forras", rotulo: t("conferencia.rodatampos_forras") },
-        { id: "rasgos_rebaixo", rotulo: t("conferencia.rasgos_rebaixo") },
-        { id: "acessorios_bancada", rotulo: t("conferencia.acessorios_bancada") },
-        { id: "tomadas", rotulo: t("conferencia.tomadas") },
-        { id: "equipamentos", rotulo: t("conferencia.equipamentos") },
-        { id: "fotos_obra", rotulo: t("conferencia.fotos_obra") },
-      ],
-    },
-    {
-      titulo: t("conferencia.grupo_logistica"),
-      itens: [
-        { id: "acesso_obra", rotulo: t("conferencia.acesso_obra") },
-        { id: "elevadores_escadas", rotulo: t("conferencia.elevadores_escadas") },
-        { id: "estacionamento", rotulo: t("conferencia.estacionamento") },
-      ],
-    },
-  ];
+  const legenda = legendaAssinaturaCliente(obra, rotuloCodigo);
+  const grupos = gruposDaConferencia(obra, itensConfig, t);
 
   const atualizarItem = (id: string, marcado: boolean) => {
     const val: EstadoConferencia = marcado ? "yes" : "missing";

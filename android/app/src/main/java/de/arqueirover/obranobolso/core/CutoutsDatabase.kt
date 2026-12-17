@@ -36,11 +36,14 @@ object BaseEncastres {
     fun ler(context: Context): List<ItemCatalogo> {
         val principal = ficheiro(context)
         val importada = File(context.filesDir, LISTA_IMPORTADA)
-        val marca = principal.lastModified() to importada.lastModified()
+        val propria = CatalogoProprio.arquivo(context)
+        val marca = principal.lastModified() to (importada.lastModified() + propria.lastModified() * 31)
         emMemoria?.let { if (it.first == marca) return it.second }
         val base = principal.takeIf { it.isFile }?.let { Catalogo.lerBase(it.readText()) }.orEmpty()
         val extra = importada.takeIf { it.isFile }?.let { Catalogo.ler(it.readText()) }.orEmpty()
-        return (base + extra).distinctBy { it.nome.lowercase() }.also { emMemoria = marca to it }
+        val minha = propria.takeIf { it.isFile }?.let { Catalogo.ler(it.readText()) }.orEmpty()
+        // A lista da própria pessoa vem primeiro: no mesmo marca+modelo vale o que ela importou.
+        return (minha + base + extra).distinctBy { it.nome.lowercase() }.also { emMemoria = marca to it }
     }
 
     fun total(context: Context): Int = ficheiro(context).takeIf { it.isFile }?.let { Catalogo.lerBase(it.readText()).size } ?: 0

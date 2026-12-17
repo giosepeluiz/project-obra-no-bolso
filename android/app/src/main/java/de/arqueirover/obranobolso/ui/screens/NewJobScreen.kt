@@ -70,7 +70,10 @@ import de.arqueirover.obranobolso.data.TecnicoEntity
 import de.arqueirover.obranobolso.core.DadosNovaObra
 import de.arqueirover.obranobolso.core.LeitorPlanilha
 import de.arqueirover.obranobolso.core.RegrasLocal
+import de.arqueirover.obranobolso.core.CodigoObra
 import de.arqueirover.obranobolso.core.RegrasObraNova
+import de.arqueirover.obranobolso.data.PreferenciasStore
+import kotlinx.coroutines.flow.map
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -145,11 +148,13 @@ private fun Texto(
     modifier: Modifier = Modifier,
     teclado: KeyboardType = KeyboardType.Text,
     linhas: Int = 1,
+    /** Quando preenchido, vale no lugar do texto do recurso (nome do código escolhido pela pessoa). */
+    rotuloTexto: String? = null,
 ) {
     OutlinedTextField(
         value = valor,
         onValueChange = { onMudar(it.take(if (linhas == 1) 200 else 2000)) },
-        label = { Text(stringResource(rotulo)) },
+        label = { Text(rotuloTexto ?: stringResource(rotulo)) },
         singleLine = linhas == 1,
         minLines = linhas,
         keyboardOptions = KeyboardOptions(
@@ -208,6 +213,9 @@ private fun FormularioObraDialog(
     val scope = rememberCoroutineScope()
     val dao = remember { AppDatabase.obter(context).tecnicoDao() }
     val tecnicos by dao.observar().collectAsState(initial = emptyList())
+    // Nome do código escolhido em Personalizar (padrão FO).
+    val rotuloCodigo by remember { PreferenciasStore(context).configFlow.map { it.rotuloCodigo } }
+        .collectAsState(initial = CodigoObra.PADRAO)
     val materiais = remember {
         runCatching {
             RegrasObraNova.materiais(lerCatalogo(context.resources.openRawResource(R.raw.materials).bufferedReader().use { it.readText() }))
@@ -247,7 +255,7 @@ private fun FormularioObraDialog(
         ehPredio = ehPredio, fo = fo, orc = orcLimpo, cliente = cliente,
         donoDaObra = dono, telefone = telefone, telefoneDono = telefoneDono, material = material,
         espessura = espessura, frentes = frentes, dataVisita = data, tecnico = tecnico, morada = morada,
-        coordenada = coord, observacoes = observacoes,
+        coordenada = coord, observacoes = observacoes, rotuloCodigo = rotuloCodigo,
     )
 
     val houveAlteracao = if (inicial == null) {
@@ -270,6 +278,7 @@ private fun FormularioObraDialog(
             morada = inicial.morada,
             coordenada = inicial.localizacaoLink.orEmpty(),
             observacoes = inicial.pormenores,
+            rotuloCodigo = rotuloCodigo,
         )
     }
     val fechar = { if (houveAlteracao) descartar = true else onFechar() }
@@ -302,7 +311,11 @@ private fun FormularioObraDialog(
                         FilterChip(selected = ehPredio, onClick = { ehPredio = true }, label = { Text(stringResource(R.string.campo_predio)) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Texto(R.string.campo_fo, fo, { fo = RegrasObraNova.limparFo(it) }, Modifier.weight(2f), KeyboardType.Number)
+                        Texto(
+                            R.string.campo_fo, fo, { fo = RegrasObraNova.limparFo(it, rotuloCodigo) }, Modifier.weight(2f),
+                            if (rotuloCodigo == CodigoObra.PADRAO) KeyboardType.Number else KeyboardType.Ascii,
+                            rotuloTexto = rotuloCodigo.ifEmpty { stringResource(R.string.campo_codigo) },
+                        )
                         Texto(R.string.campo_orc, orc, { orc = it }, Modifier.weight(3f), KeyboardType.Ascii)
                     }
                     Secao(R.string.secao_pessoas)

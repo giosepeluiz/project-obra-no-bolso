@@ -4,6 +4,7 @@ import type { IdiomaApp, RespostaCoordenada } from "../types";
 import type { NovaObraPayload } from "../api/tauri";
 import { traduzir } from "../i18n";
 import { limparFo, nomeAutomatico } from "../jobName";
+import { nomeDoCampo, useRotuloCodigo } from "../jobLabel";
 import { BotaoGps, CampoFrentes, CampoMaterial, SeletorEspessura, SeletorTecnico, ajustarFrentes, type ListaTecnicos } from "./jobFields";
 import { Modal, botaoPrimario, campo, campoArea } from "./ui";
 
@@ -35,6 +36,7 @@ export function NovaObraModal(props: Props) {
 
 function Formulario({ idioma, tecnicos, onFechar, onInterpretarCoordenadas, onCriar }: Props) {
   const t = (k: string) => traduzir(idioma, k);
+  const rotuloCodigo = useRotuloCodigo();
   const [v, setV] = useState<NovaObraPayload>(() => ({
     name: "", isBuilding: false, fo: "", quote: prefixoOrc(), client: "", owner: "", phone: "", ownerPhone: "",
     contact: "", material: "", thickness: "", edges: "", installation: "", details: "", visitDate: hoje(),
@@ -44,7 +46,7 @@ function Formulario({ idioma, tecnicos, onFechar, onInterpretarCoordenadas, onCr
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const mudar = (parte: Partial<NovaObraPayload>) => setV((a) => ({ ...a, ...parte }));
-  const nome = nomeAutomatico(v.fo, v.client, v.owner);
+  const nome = nomeAutomatico(v.fo, v.client, v.owner, rotuloCodigo);
 
   async function validarLink(entrada: string) {
     setCoord(entrada.trim() ? await onInterpretarCoordenadas(entrada) : null);
@@ -109,8 +111,8 @@ function Formulario({ idioma, tecnicos, onFechar, onInterpretarCoordenadas, onCr
 
         <div className="flex flex-wrap gap-3">
           <div className="w-28">
-            <Rotulo para="nova-fo">{t("campo.fo")}</Rotulo>
-            <input id="nova-fo" inputMode="numeric" value={v.fo} onChange={(e) => mudar({ fo: limparFo(e.target.value) })} className={campo} />
+            <Rotulo para="nova-fo">{nomeDoCampo(rotuloCodigo, t("campo.codigo"))}</Rotulo>
+            <input id="nova-fo" inputMode={rotuloCodigo === "FO" ? "numeric" : "text"} value={v.fo} onChange={(e) => mudar({ fo: limparFo(e.target.value, rotuloCodigo) })} className={campo} />
           </div>
           <div className="w-48">{texto("nova-orc", t("campo.orc"), "quote")}</div>
         </div>

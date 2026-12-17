@@ -204,6 +204,13 @@ impl BancoLocal {
         Ok(())
     }
 
+    pub fn remover_obra_local(&self, obra_id: &str) -> Result<(), ErroBanco> {
+        self.conn
+            .execute("DELETE FROM obra_cache WHERE obra_id = ?1", params![obra_id])
+            .map_err(|e| ErroBanco::Sqlite(e.to_string()))?;
+        Ok(())
+    }
+
     pub fn ler_obra(&self, obra_id: &str) -> Result<Option<Obra>, ErroBanco> {
         let json: Option<String> = self
             .conn

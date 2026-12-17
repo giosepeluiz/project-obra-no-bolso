@@ -6,10 +6,10 @@
 
 ### Fotos, medidas, equipamentos e notas das visitas de obra, no celular e no computador, sem perder nada.
 
-[![Versão](https://img.shields.io/badge/versão-0.13.1%20BETA-f59e0b?style=for-the-badge)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.13.1)
-[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.13.1)
-[![Linux](https://img.shields.io/badge/Linux-x64-fcc624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.13.1)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.13.1)
+[![Versão](https://img.shields.io/badge/versão-0.14.0%20BETA-f59e0b?style=for-the-badge)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)
+[![Linux](https://img.shields.io/badge/Linux-x64-fcc624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)
 [![Rust](https://img.shields.io/badge/Rust-núcleo-dea584?style=for-the-badge&logo=rust&logoColor=black)](https://www.rust-lang.org)
 [![Licença MIT](https://img.shields.io/badge/licença-MIT-6ccb5f?style=for-the-badge)](LICENSE)
 
@@ -59,6 +59,7 @@ Você abre a visita, tira as fotos, anota o que precisa e volta para casa com tu
 | 🗑️ **Nada some de primeira** | Apagar manda para a Lixeira; esvaziar pede para digitar `LIMPAR`. Obras antigas vão para o Arquivo |
 | 🧾 **Relatório e exportação** | Relatório em PDF no PC e exportação para a pasta da obra, com resumo em texto |
 | 💬 **WhatsApp** | No Android, envie fotos e notas da visita direto para o WhatsApp |
+| 🧩 **Adapte ao seu trabalho** | Aba **Personalizar**: troque o "FO" por OS, Pedido ou o que quiser, some a sua própria base de equipamentos (JSON, CSV ou Excel), edite o checklist de conferência, escolha de quanto em quanto tempo sincronizar e baixe a planilha modelo |
 | 🌗 **Do seu jeito** | 3 temas, tamanho de fonte ajustável e 4 idiomas: português (Brasil e Portugal), inglês e espanhol |
 | 🔄 **Atualização no app** | Procura versões novas no GitHub e confere o SHA-256 antes de instalar |
 | 🔒 **Privado** | Sem coleta de dados, conforme LGPD e GDPR |
@@ -69,10 +70,10 @@ Pegue a versão mais recente em **[Releases](https://github.com/giosepeluiz/proj
 
 | Sistema | Arquivo | Como usar |
 |---|---|---|
-| 🪟 **Windows 10/11** | [`ObraNoBolso-0.13.1-windows-x64-setup.exe`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.13.1/ObraNoBolso-0.13.1-windows-x64-setup.exe) | Instalador com assistente. Abra e siga os passos |
-| 🪟 **Windows 10/11** | [`ObraNoBolso-0.13.1-windows-x64-portatil.zip`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.13.1/ObraNoBolso-0.13.1-windows-x64-portatil.zip) | Descompacte e abra o programa, sem instalar |
-| 🐧 **Linux (x64)** | [`ObraNoBolso-0.13.1-linux-x64.tar.gz`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.13.1/ObraNoBolso-0.13.1-linux-x64.tar.gz) | Descompacte e rode `./obra-no-bolso` (veja abaixo) |
-| 📱 **Android 8.0+** | [`ObraNoBolso-0.13.1-android-debug.apk`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.13.1/ObraNoBolso-0.13.1-android-debug.apk) | Baixe no celular e toque para instalar |
+| 🪟 **Windows 10/11** | [`ObraNoBolso-0.14.0-windows-x64-setup.exe`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.14.0/ObraNoBolso-0.14.0-windows-x64-setup.exe) | Instalador com assistente. Abra e siga os passos |
+| 🪟 **Windows 10/11** | [`ObraNoBolso-0.14.0-windows-x64-portatil.zip`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.14.0/ObraNoBolso-0.14.0-windows-x64-portatil.zip) | Descompacte e abra o programa, sem instalar |
+| 🐧 **Linux (x64)** | [`ObraNoBolso-0.14.0-linux-x64.tar.gz`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.14.0/ObraNoBolso-0.14.0-linux-x64.tar.gz) | Descompacte e rode `./obra-no-bolso` (veja abaixo) |
+| 📱 **Android 8.0+** | [`ObraNoBolso-0.14.0-android-debug.apk`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.14.0/ObraNoBolso-0.14.0-android-debug.apk) | Baixe no celular e toque para instalar |
 
 > [!WARNING]
 > **Na primeira vez, o Windows pode mostrar um aviso azul ("O Windows protegeu o computador").** Isso acontece com todo programa sem assinatura digital paga, e nesta fase beta os arquivos ainda não têm uma. Clique em **Mais informações → Executar assim mesmo**.
@@ -81,7 +82,7 @@ Pegue a versão mais recente em **[Releases](https://github.com/giosepeluiz/proj
 >
 > 💡 **Para conferir o arquivo:** compare o hash com o `checksums.sha256` dos anexos da release.
 > ```powershell
-> Get-FileHash .\ObraNoBolso-0.13.1-windows-x64-setup.exe -Algorithm SHA256
+> Get-FileHash .\ObraNoBolso-0.14.0-windows-x64-setup.exe -Algorithm SHA256
 > ```
 
 ### 🐧 No Linux
@@ -92,8 +93,8 @@ Instale as bibliotecas de janela e extraia o pacote:
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1   # Debian / Ubuntu / Mint
 sudo dnf install webkit2gtk4.1 gtk3 libayatana-appindicator-gtk3             # Fedora
 
-tar -xzf ObraNoBolso-0.13.1-linux-x64.tar.gz
-cd ObraNoBolso-0.13.1-linux-x64
+tar -xzf ObraNoBolso-0.14.0-linux-x64.tar.gz
+cd ObraNoBolso-0.14.0-linux-x64
 ./obra-no-bolso                                                              # abre o programa
 sha256sum -c checksums.sha256 --ignore-missing                               # (opcional) confere o arquivo
 ```
@@ -122,7 +123,7 @@ O app de Android é o que vai com você para a obra: câmera em sequência (zoom
 
 ### 1. Cadastrar a visita
 
-1. Clique em **Adicionar Retificação** e preencha cliente, FO, orçamento, material, espessura, frente e morada. Se usa planilha, importe a agenda em **Configurações → Opções do app**.
+1. Clique em **Adicionar Retificação** e preencha cliente, FO (ou o nome de código que você escolheu), orçamento, material, espessura, frente e morada. Se usa planilha, importe a agenda em **Configurações → Opções do app**.
 2. Cole a localização (coordenada ou link do Maps) ou grave pelo GPS no celular. O app mostra o link no padrão `coordenadas.arqueirover.de` e avisa se faltar o sinal de menos.
 
 ### 2. Na obra
@@ -165,6 +166,21 @@ O app de Android é o que vai com você para a obra: câmera em sequência (zoom
 
 ### 5. Personalizar
 
+<img src="docs/screenshots/10-personalizar.png" width="760" alt="Aba Personalizar">
+
+A ideia é que a empresa ou a pessoa adapte o app ao próprio trabalho. **Se você não mudar nada, tudo continua como sempre foi.** Em **⚙ Configurações → Personalizar**:
+
+- **Nome do código:** o "FO" pode virar OS, Pedido ou qualquer nome de até 16 letras, ou ficar vazio e mostrar só o número.
+- **Minha base de equipamentos:** importe um arquivo **JSON, CSV ou Excel**; ele é **somado** à base oficial, nunca a substitui. Os botões **Baixar exemplo JSON** e **Baixar exemplo Excel** trazem um modelo no idioma do app.
+- **Checklist de conferência:** renomeie, oculte, reordene ou adicione itens e grupos; dá para voltar à lista padrão.
+- **Sincronização:** automática (padrão), de 5 em 5, 15, 30 ou 60 minutos, **1 vez por dia ao abrir o app** ou só quando você pedir.
+- **Planilha modelo:** baixe a planilha de retificações crua (semanas, dias e colunas que o app lê) para usar no Google Sheets.
+- **Logotipo da empresa:** aparece nos relatórios.
+
+<img src="docs/screenshots/11-menu-direito.png" width="760" alt="Menu do botão direito na lista de obras">
+
+No PC, clique com o **botão direito** numa obra da lista para **editar, selecionar, arquivar ou excluir**.
+
 <img src="docs/screenshots/09-configuracoes.png" width="760" alt="Configurações">
 
 - **⚙ Configurações:** tema (sistema, claro ou escuro), tamanho da fonte, idioma, animações, Google Drive, planilhas, atualizações e a tela **Sobre**.
@@ -172,6 +188,15 @@ O app de Android é o que vai com você para a obra: câmera em sequência (zoom
 > 💾 **Nada se perde de primeira:** apagar manda a obra ou a foto para a **Lixeira**, e só esvaziá-la (digitando `LIMPAR`) apaga de verdade. As edições guardam versões anteriores.
 
 ## 🕰️ Histórico de versões
+
+### 🧩 Versão 0.14: "Do seu jeito" · 0.14.0
+**Release: [v0.14.0](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)** · 🪟 Windows · 🐧 Linux · 📱 Android
+
+- **Aba Personalizar:** nome do código da obra (em vez de FO), base própria de equipamentos (JSON, CSV ou Excel, com exemplos para baixar), checklist de conferência editável, tempo de sincronização e planilha modelo.
+- **Botão direito na lista de obras (PC):** editar, selecionar, arquivar e excluir.
+- **Galeria única de fotos e vídeos**, câmera do Android melhorada, tela de equipamentos e navegação com seta Voltar.
+- **Menu de botão direito na galeria e nas notas (PC):** copiar, compartilhar e imprimir.
+- Leitura de planilha mais esperta e correção de obras duplicadas entre aparelhos.
 
 ### 🚀 Versão 0.13: "Pronto para o Linux" · 0.13.1
 **Release: [v0.13.1](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.13.1)** · 🪟 Windows · 🐧 Linux · 📱 Android

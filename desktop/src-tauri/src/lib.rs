@@ -10,6 +10,7 @@ mod ocr;
 mod pdf;
 pub mod scanner;
 pub mod public_xlsx;
+pub mod xlsx_simples;
 
 use state::EstadoApp;
 
@@ -29,6 +30,7 @@ pub fn run() {
             commands::adicionar_nota_cmd,
             commands::editar_nota_cmd,
             commands::excluir_nota_cmd,
+            commands::reordenar_notas_cmd,
             commands::salvar_equipamento_cmd,
             commands::excluir_equipamento_cmd,
             commands::adicionar_categoria_cmd,
@@ -37,6 +39,10 @@ pub fn run() {
             commands::restaurar_categorias_padrao_cmd,
             commands::enviar_arquivos_obra_cmd,
             commands::ler_foto_data_url_cmd,
+            commands::ler_video_acesso_cmd,
+            commands::copiar_arquivo_clipboard_cmd,
+            commands::compartilhar_arquivo_windows_cmd,
+            commands::imprimir_arquivo_windows_cmd,
             commands::ler_miniatura_anexo_cmd,
             pdf::exportar_pdf_cmd,
             commands::exportar_fotos_selecionadas_cmd,
@@ -47,6 +53,7 @@ pub fn run() {
             commands::restaurar_itens_lixeira_cmd,
             commands::limpar_lixeira_definitivo_cmd,
             lifecycle::desarquivar_obra_cmd,
+            lifecycle::arquivar_obra_cmd,
             lifecycle::tamanho_lixeira_cmd,
             lifecycle::apagar_lixeira_cmd,
             lifecycle::uso_disco_cmd,
@@ -78,6 +85,10 @@ pub fn run() {
             commands::listar_equipamentos_cmd,
             commands::salvar_digitalizacao_cmd,
             commands::importar_catalogo_cmd,
+            commands::total_catalogo_proprio_cmd,
+            commands::limpar_catalogo_proprio_cmd,
+            commands::exportar_exemplo_catalogo_cmd,
+            commands::exportar_exemplo_planilha_cmd,
             commands::ler_foto_equipamento_cmd,
             commands::salvar_logotipo_empresa_cmd,
             commands::ler_logotipo_empresa_data_url_cmd,

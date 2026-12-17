@@ -1,0 +1,29 @@
+[
+  {
+    "categoria": "hobs",
+    "instalacao": "superior",
+    "marca": "Bosch",
+    "medidaCorte": "56x49",
+    "modelo": "PIE631FB1E",
+    "observacao": "Exemplo de placa/cooktop (medidas em cm)",
+    "referencia": "EX-001"
+  },
+  {
+    "categoria": "sinks",
+    "instalacao": "inferior",
+    "marca": "Franke",
+    "medidaCorte": "50x40",
+    "modelo": "MRX 210-50",
+    "observacao": "Exemplo de cuba/lava-louça embutida",
+    "referencia": "EX-002"
+  },
+  {
+    "categoria": "sockets",
+    "instalacao": "à face",
+    "marca": "Evoline",
+    "medidaCorte": "21.5x8.8",
+    "modelo": "BackFlip USB-C",
+    "observacao": "Exemplo de tomada de bancada à face",
+    "referencia": "EX-003"
+  }
+]

@@ -8,6 +8,7 @@ use chrono::{Datelike, NaiveDate};
 use regex::Regex;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use thiserror::Error;
 use url::Url;
 
@@ -40,6 +41,7 @@ pub const COLUNAS_CANONICAS: &[&str] = &[
     "ESTADO",
     "TELEFONE",
     "MORADA",
+    "LOCALIZACAO",
     "PREVISAO DE ENTREGA",
     "NOTA 1",
     "NOTA 2",
@@ -89,6 +91,10 @@ pub struct LinhaObraPlanilha {
     pub placa_do_cliente: bool,
     #[serde(rename = "clientSink", alias = "lava_loica_do_cliente")]
     pub lava_loica_do_cliente: bool,
+    #[serde(default, rename = "hobText", alias = "placa_texto")]
+    pub placa_texto: String,
+    #[serde(default, rename = "sinkText", alias = "lava_loica_texto")]
+    pub lava_loica_texto: String,
     #[serde(rename = "installation", alias = "instalacao")]
     pub instalacao: String,
     #[serde(rename = "cutoutSize", alias = "medida_corte")]
@@ -279,13 +285,157 @@ pub fn normalizar_cabecalho(s: &str) -> String {
     match compact.as_str() {
         "OBRA" => "FO".to_string(),
         "PEDRA" => "MATERIAL".to_string(),
+        "ESPESSURA" => "ESP".to_string(),
         "CONTACTO TELEFONICO" | "CONTATO TELEFONICO" => "TELEFONE".to_string(),
+        "ENDERECO" | "MORADA / LOCALIZACAO" => "MORADA".to_string(),
+        "LOCALIZACAO GPS" | "GPS" | "MAPA" | "COORDENADAS" => "LOCALIZACAO".to_string(),
         "MENSAGEM 1" => "NOTA 1".to_string(),
         "MENSAGEM 2" => "NOTA 2".to_string(),
-        "OBS" => "PORMENORES".to_string(),
-        "LAVA-LOICA" | "LAVA LOICA" | "LAVA LOICAS" => "LAVA-LOICAS".to_string(),
+        "OBS" | "OBS." | "OBSERVACAO" | "OBSERVACOES" | "DETALHES" => "PORMENORES".to_string(),
+        "PLACAS" | "FOGAO" => "PLACA".to_string(),
+        "LAVA-LOICA" | "LAVA LOICA" | "LAVA LOICAS" | "CUBA" => "LAVA-LOICAS".to_string(),
+        "MEDIDAS" | "MEDIDA CORTE" | "ENCASTRE" | "MEDIDA DE ENCASTRE" => "MEDIDA DE CORTE".to_string(),
+        "TOMADAS" | "TOMADA DE BANCADA" => "TOMADA".to_string(),
         _ => compact,
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EquipamentoPlanilha {
+    pub presente: bool,
+    pub fornecido_empresa: bool,
+    pub modelo: String,
+    pub medida_corte: String,
+    pub instalacao: String,
+}
+
+/// Converte variações de texto da planilha para os rótulos oficiais de instalação.
+pub fn normalizar_instalacao_planilha(bruto: &str) -> String {
+    let norm = normalizar_chave_texto(bruto);
+    if norm.is_empty() {
+        return String::new();
+    }
+    if norm.contains("BAIXO") || norm.contains("INFERIOR") || norm.contains("SUBMONT") || norm.contains("UNDERMOUNT") {
+        return "INFERIOR".to_string();
+    }
+    if norm.contains("CIMA") || norm.contains("SUPERIOR") || norm.contains("SOBREPOST") || norm.contains("OVERMOUNT") {
+        return "SUPERIOR".to_string();
+    }
+    if norm.contains("FACE") || norm.contains("FLUSH") || norm == "RAS" {
+        return "À FACE".to_string();
+    }
+    if norm.contains("POUS") {
+        return "POUSADO".to_string();
+    }
+    if norm.contains("PEDRA") {
+        return "EM PEDRA".to_string();
+    }
+    String::new()
+}
+
+/// Interpreta célula de equipamento da planilha (Placa, Lava-loiça ou Tomada),
+/// ignorando negativas, identificando fornecimento e extraindo modelo/medida/instalação.
+pub fn interpretar_equipamento_planilha(
+    valor: &str,
+    instalacao_col: &str,
+    medida_col: &str,
+) -> EquipamentoPlanilha {
+    let limpo = valor.trim();
+    let norm = normalizar_chave_texto(limpo);
+    let inst_final = {
+        let da_celula = normalizar_instalacao_planilha(limpo);
+        if da_celula.is_empty() {
+            normalizar_instalacao_planilha(instalacao_col)
+        } else {
+            da_celula
+        }
+    };
+    let negativos = ["", "-", "--", "NAO", "N/A", "NA", "NENHUM", "NENHUMA", "SEM", "0", "FALSE", "NO"];
+    if negativos.contains(&norm.as_str()) {
+        return EquipamentoPlanilha {
+            presente: false,
+            fornecido_empresa: false,
+            modelo: String::new(),
+            medida_corte: String::new(),
+            instalacao: inst_final,
+        };
+    }
+
+    let tokens: Vec<&str> = norm
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .collect();
+    let fornecido_empresa = tokens.iter().any(|t| {
+        matches!(
+            *t,
+            "NOSSA" | "NOSSO" | "EMPRESA" | "FORNECIDO" | "FORNECIDA" | "FABRICA" | "STOCK"
+        )
+    });
+
+    let re_med = Regex::new(r"\b(\d{2,3}(?:[.,]\d{1,2})?)\s*[xX×]\s*(\d{2,3}(?:[.,]\d{1,2})?)\b").unwrap();
+    let medida_da_celula = re_med.captures(limpo).map(|c| {
+        format!("{}×{}", c[1].replace(',', "."), c[2].replace(',', "."))
+    });
+    let medida_corte = medida_da_celula.unwrap_or_else(|| {
+        let m = medida_col.trim().replace(',', ".");
+        if let Some(c) = re_med.captures(&m) {
+            format!("{}×{}", &c[1], &c[2])
+        } else {
+            m
+        }
+    });
+
+    let marcadores_genericos = [
+        "OBRA", "SIM", "S", "X", "OK", "TRUE", "CLIENTE", "DO CLIENTE", "NO CLIENTE",
+        "NOSSA", "NOSSA EMPRESA", "EMPRESA", "FORNECIDO", "FORNECIDA", "FORNECIDO PELA EMPRESA",
+        "1", "2",
+    ];
+    let modelo = if marcadores_genericos.contains(&norm.as_str()) {
+        String::new()
+    } else {
+        limpo.to_string()
+    };
+
+    EquipamentoPlanilha {
+        presente: true,
+        fornecido_empresa,
+        modelo,
+        medida_corte,
+        instalacao: inst_final,
+    }
+}
+
+fn extrair_link_ou_coord_no_texto(bruto: &str) -> (String, Option<String>) {
+    let re_url = Regex::new(r"https?://\S+").unwrap();
+    if let Some(m) = re_url.find(bruto) {
+        let url = m.as_str().trim_end_matches([',', ';', ')']).to_string();
+        if let Ok(parsed) = Url::parse(&url) {
+            if parsed.scheme() == "https" || parsed.scheme() == "http" {
+                let limpo = format!("{}{}", &bruto[..m.start()], &bruto[m.end()..])
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                return (limpo, Some(parsed.to_string()));
+            }
+        }
+    }
+    let re_coord = Regex::new(r"(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})").unwrap();
+    if let Some(c) = re_coord.captures(bruto) {
+        let coord = format!("{},{}", &c[1], &c[2]);
+        if let Ok(ResultadoExtracao::Coordenadas { par, .. }) = extrair_coordenadas(&coord) {
+            let link_canonico = format!(
+                "https://coordenadas.arqueirover.de/?c={:.6},{:.6}",
+                par.lat, par.lng
+            );
+            let full = c.get(0).unwrap();
+            let limpo = format!("{}{}", &bruto[..full.start()], &bruto[full.end()..])
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            return (limpo, Some(link_canonico));
+        }
+    }
+    (bruto.trim().to_string(), None)
 }
 
 pub fn validar_formato_planilha(resp: &PlanilhaApiResp) -> Result<(), ErroPlanilha> {
@@ -387,14 +537,28 @@ pub fn extrair_obras_da_aba(aba: &AbaApi) -> Vec<LinhaObraPlanilha> {
         let (cliente, hora_visita) = limpar_nome_cliente_planilha(cliente_cell, &cliente_bruto, &re_hora);
         let (telefone, contato) = separar_telefone_e_contato(&ler("TELEFONE"));
 
+        let morada_cell = mapa.get("MORADA").and_then(|&i| row.values.get(i));
+        let loc_cell = mapa.get("LOCALIZACAO").and_then(|&i| row.values.get(i));
+        let morada_bruta = ler("MORADA");
+        let loc_texto = ler("LOCALIZACAO");
+        let (morada, link_no_texto_morada) = extrair_link_ou_coord_no_texto(&morada_bruta);
+        let (_, link_no_texto_loc) = extrair_link_ou_coord_no_texto(&loc_texto);
+
         let link_pasta_planilha = mapa
             .get("LINK")
             .and_then(|&i| row.values.get(i))
             .and_then(extrair_link_seguro);
+        let link_de_mapa_col_link = link_pasta_planilha.as_deref().and_then(|u| {
+            matches!(extrair_coordenadas(u), Ok(ResultadoExtracao::Coordenadas { .. } | ResultadoExtracao::LinkCurtoPendente { .. }))
+                .then(|| u.to_string())
+        });
 
-        let morada_cell = mapa.get("MORADA").and_then(|&i| row.values.get(i));
-        let morada = ler("MORADA");
-        let link_morada = morada_cell.and_then(extrair_link_seguro);
+        let link_morada = loc_cell
+            .and_then(extrair_link_seguro)
+            .or_else(|| morada_cell.and_then(extrair_link_seguro))
+            .or(link_no_texto_loc)
+            .or(link_no_texto_morada)
+            .or(link_de_mapa_col_link);
         let (lat_prevista, lon_prevista) = link_morada
             .as_deref()
             .and_then(|l| match extrair_coordenadas(l) {
@@ -404,6 +568,7 @@ pub fn extrair_obras_da_aba(aba: &AbaApi) -> Vec<LinhaObraPlanilha> {
             .unwrap_or((None, None));
         let apartamento_negrito = morada_cell.and_then(extrair_trecho_negrito);
 
+        let pormenores = ler("PORMENORES");
         let mut notas = Vec::new();
         for col_nota in ["NOTA 1", "NOTA 2"] {
             if let Some(&i) = mapa.get(col_nota) {
@@ -414,6 +579,23 @@ pub fn extrair_obras_da_aba(aba: &AbaApi) -> Vec<LinhaObraPlanilha> {
                 }
             }
         }
+        if !pormenores.is_empty() && !notas.iter().any(|n| n.texto.trim().eq_ignore_ascii_case(&pormenores)) {
+            notas.push(NotaPlanilha {
+                tipo: TipoNotaPlanilha::Nota,
+                texto: pormenores.clone(),
+            });
+        }
+
+        let instalacao_bruta = ler("INSTALACAO");
+        let instalacao = {
+            let norm = normalizar_instalacao_planilha(&instalacao_bruta);
+            if norm.is_empty() { instalacao_bruta } else { norm }
+        };
+        let medida_corte = ler("MEDIDA DE CORTE");
+        let placa_texto = ler("PLACA");
+        let lava_loica_texto = ler("LAVA-LOICAS");
+        let placa_info = interpretar_equipamento_planilha(&placa_texto, "", "");
+        let lava_info = interpretar_equipamento_planilha(&lava_loica_texto, &instalacao, &medida_corte);
 
         resultado.push(LinhaObraPlanilha {
             aba: aba.properties.title.clone(),
@@ -425,12 +607,14 @@ pub fn extrair_obras_da_aba(aba: &AbaApi) -> Vec<LinhaObraPlanilha> {
             orc: ler("ORC / FP"),
             material: ler("MATERIAL"),
             espessura: ler("ESP"),
-            pormenores: ler("PORMENORES"),
+            pormenores,
             link_pasta_planilha,
-            placa_do_cliente: ler("PLACA").eq_ignore_ascii_case("OBRA"),
-            lava_loica_do_cliente: ler("LAVA-LOICAS").eq_ignore_ascii_case("OBRA"),
-            instalacao: ler("INSTALACAO"),
-            medida_corte: ler("MEDIDA DE CORTE"),
+            placa_do_cliente: placa_info.presente,
+            lava_loica_do_cliente: lava_info.presente,
+            placa_texto,
+            lava_loica_texto,
+            instalacao,
+            medida_corte,
             tomada: ler("TOMADA"),
             tecnico: ler("TECNICO"),
             estado: ler("ESTADO"),
@@ -1027,4 +1211,58 @@ pub async fn baixar_xlsx_publico(spreadsheet_id: &str) -> Result<(Option<String>
         return Err(ErroPlanilha::SemAcesso);
     }
     Ok((titulo, bytes.to_vec()))
+}
+
+fn normalizar_chave_texto(s: &str) -> String {
+    let sem_acento: String = s
+        .trim()
+        .chars()
+        .map(|c| match c {
+            'Á' | 'À' | 'Â' | 'Ã' | 'Ä' | 'á' | 'à' | 'â' | 'ã' | 'ä' => 'A',
+            'É' | 'È' | 'Ê' | 'Ë' | 'é' | 'è' | 'ê' | 'ë' => 'E',
+            'Í' | 'Ì' | 'Î' | 'Ï' | 'í' | 'ì' | 'î' | 'ï' => 'I',
+            'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ö' | 'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'O',
+            'Ú' | 'Ù' | 'Û' | 'Ü' | 'ú' | 'ù' | 'û' | 'ü' => 'U',
+            'Ç' | 'ç' => 'C',
+            outro => outro,
+        })
+        .collect();
+    sem_acento
+        .to_uppercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Chave canônica para deduplicar uma obra importada de planilha entre PC e Android.
+/// Espelha `SpreadsheetReader.chaveCanonicaPlanilha` no Android.
+pub fn chave_canonica_planilha(
+    spreadsheet_id: &str,
+    fo: &str,
+    cliente: &str,
+    data_visita: &str,
+) -> String {
+    let sp = spreadsheet_id.trim();
+    let fo_n = normalizar_chave_texto(fo);
+    let cli_n = normalizar_chave_texto(cliente);
+    if !fo_n.is_empty() {
+        format!("{sp}|{fo_n}|{cli_n}")
+    } else {
+        let data_n = normalizar_chave_texto(data_visita);
+        format!("{sp}||{cli_n}|{data_n}")
+    }
+}
+
+/// ID determinístico (`sheet-<24 hex SHA-256>`) para que qualquer aparelho reconheça
+/// que uma obra importada da planilha é a mesma obra ao sincronizar no Google Drive.
+pub fn id_deterministico_planilha(
+    spreadsheet_id: &str,
+    fo: &str,
+    cliente: &str,
+    data_visita: &str,
+) -> String {
+    let chave = chave_canonica_planilha(spreadsheet_id, fo, cliente, data_visita);
+    let hash = Sha256::digest(chave.as_bytes());
+    let hex: String = hash.iter().take(12).map(|b| format!("{b:02x}")).collect();
+    format!("sheet-{hex}")
 }

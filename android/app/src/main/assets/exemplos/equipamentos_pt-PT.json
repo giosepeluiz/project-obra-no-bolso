@@ -1,0 +1,29 @@
+[
+  {
+    "categoria": "hobs",
+    "instalacao": "superior",
+    "marca": "Bosch",
+    "medidaCorte": "56x49",
+    "modelo": "PIE631FB1E",
+    "observacao": "Exemplo de placa de indução (medidas em cm)",
+    "referencia": "EX-001"
+  },
+  {
+    "categoria": "sinks",
+    "instalacao": "inferior",
+    "marca": "Franke",
+    "medidaCorte": "50x40",
+    "modelo": "MRX 210-50",
+    "observacao": "Exemplo de lava-loiça inferior",
+    "referencia": "EX-002"
+  },
+  {
+    "categoria": "sockets",
+    "instalacao": "à face",
+    "marca": "Evoline",
+    "medidaCorte": "21.5x8.8",
+    "modelo": "BackFlip USB-C",
+    "observacao": "Exemplo de tomada à face",
+    "referencia": "EX-003"
+  }
+]

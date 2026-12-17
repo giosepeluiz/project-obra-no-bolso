@@ -15,8 +15,8 @@ use obra_core::items::{
 use obra_core::database::PacoteExportacaoLocal;
 use obra_core::upload::md5_hex;
 use obra_core::image::{
-    gerar_miniatura_512, jxl_para_jpeg_original, preparar_imagem_segura, sha256_hex,
-    ResultadoPreparoImagem,
+    gerar_miniatura_512, gerar_miniatura_com_lado, jxl_para_jpeg_original, preparar_imagem_segura,
+    sha256_hex, ResultadoPreparoImagem,
 };
 use obra_core::model::{
     agora_utc_iso, novo_id_v7, Anexo, Apartamento, CategoriaEquipamento, Conferencia,
@@ -25,12 +25,15 @@ use obra_core::model::{
     ModoEquipamentosPredio, MotivoHistorico, Nota, Obra, OrigemEquipamento, OrigemNota,
     OrigemPlanilhaObra, PlanilhaVinculada, TipoNota, MidiaNota, TipoObra, VideoAcesso, VinculoEquipamento,
 };
-use obra_core::spreadsheet::{LinhaObraPlanilha, TipoNotaPlanilha};
+use obra_core::spreadsheet::{
+    chave_canonica_planilha, id_deterministico_planilha, interpretar_equipamento_planilha,
+    LinhaObraPlanilha, TipoNotaPlanilha,
+};
 use obra_core::rules::coordinates::{
     extrair_coordenadas, gerar_link_canonico, validar_coordenadas, ParCoordenadas,
     ResultadoExtracao,
 };
-use obra_core::rules::name::{limpar_fo, nome_automatico};
+use obra_core::rules::name::{limpar_codigo_obra, nome_automatico_com_rotulo};
 use obra_core::rules::job::{
     adicionar_categoria, adicionar_nota_acesso_como_ponteiro, atualizar_equipamento_com_historico,
     categorias_iniciais, concluir_retificacao, criar_obra, desvincular_equipamento,
@@ -193,6 +196,8 @@ pub struct EquipamentoInput {
     pub medida_corte: String,
     #[serde(rename = "notes", alias = "observacao")]
     pub observacao: String,
+    #[serde(default, rename = "noteId")]
+    pub nota_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -385,8 +390,8 @@ const ESPESSURAS_CM: [&str; 6] = ["0.4", "0.6", "0.8", "1.2", "2", "3"];
 fn validar_campos_obra(fo: Option<&str>, espessura: Option<&str>, frentes: Option<&str>) -> Result<(), ErroDesktop> {
     let erro = |m: &str| Err(ErroDesktop::Validacao(m.into()));
     if let Some(v) = fo.map(str::trim) {
-        if !v.is_empty() && limpar_fo(v) != v {
-            return erro("O FO tem só algarismos, no máximo 5.");
+        if !v.is_empty() && limpar_codigo_obra(v) != v {
+            return erro("O código da obra aceita letras, algarismos, . - / _ e no máximo 12 caracteres.");
         }
     }
     if let Some(v) = espessura.map(str::trim) {
@@ -403,12 +408,24 @@ fn validar_campos_obra(fo: Option<&str>, espessura: Option<&str>, frentes: Optio
     Ok(())
 }
 
+/// Nome do código da obra escolhido em Personalizar (padrão "FO"; vazio = só o número).
+/// Lê a configuração antes de qualquer trava do banco.
+pub fn rotulo_codigo_obra(estado: &EstadoApp) -> String {
+    estado
+        .garantir_config()
+        .ok()
+        .and_then(|c| c.rotulo_fo)
+        .map(|r| r.valor)
+        .unwrap_or_else(|| "FO".to_string())
+}
+
 pub fn criar_obra_impl(
     estado: &EstadoApp,
     input: NovaObraInput,
 ) -> Result<RespostaObra, ErroDesktop> {
     // O nome vem do FO, cliente e dono; o enviado só vale quando os três estão vazios.
-    let automatico = nome_automatico(&input.fo, &input.cliente, &input.dono_da_obra);
+    let rotulo = rotulo_codigo_obra(estado);
+    let automatico = nome_automatico_com_rotulo(&input.fo, &input.cliente, &input.dono_da_obra, &rotulo);
     let nome = if automatico.is_empty() { input.nome.trim() } else { automatico.as_str() };
     if nome.is_empty() {
         return Err(ErroDesktop::Validacao("Informe o FO, o cliente ou o dono da obra.".into()));
@@ -422,7 +439,8 @@ pub(crate) fn gravar_nova_obra(
     estado: &EstadoApp,
     input: NovaObraInput,
 ) -> Result<RespostaObra, ErroDesktop> {
-    let automatico = nome_automatico(&input.fo, &input.cliente, &input.dono_da_obra);
+    let rotulo = rotulo_codigo_obra(estado);
+    let automatico = nome_automatico_com_rotulo(&input.fo, &input.cliente, &input.dono_da_obra, &rotulo);
     let nome = if automatico.is_empty() { input.nome.trim() } else { automatico.as_str() };
     validar_tamanhos(Some(nome), &[&input.telefone_dono, &input.fo, &input.orc, &input.cliente, &input.dono_da_obra,
         &input.telefone, &input.contato, &input.material, &input.espessura, &input.frentes,
@@ -505,6 +523,7 @@ pub fn atualizar_dados_obra_impl(
         .flatten()
         .collect();
     validar_tamanhos(input.nome.as_deref(), &textos)?;
+    let rotulo = rotulo_codigo_obra(estado);
     let agora = agora_utc_iso();
     let mut aviso_coordenada = None;
     let obra = {
@@ -562,7 +581,7 @@ pub fn atualizar_dados_obra_impl(
 
         if muda_nome {
             let d = &obra.dados;
-            let automatico = nome_automatico(&d.fo.valor, &d.cliente.valor, &d.dono_da_obra.valor);
+            let automatico = nome_automatico_com_rotulo(&d.fo.valor, &d.cliente.valor, &d.dono_da_obra.valor, &rotulo);
             if !automatico.is_empty() {
                 atualizar_se_mudou!(obra.dados.nome, Some(automatico));
             }
@@ -649,6 +668,7 @@ pub fn adicionar_nota_impl(
                 desenho: None,
                 midia: None,
                 drive_midia_file_id: None,
+                ordem: 0,
                 criada_em: agora.clone(),
                 atualizado_em: agora.clone(),
                 atualizado_por: estado.aparelho_id.clone(),
@@ -789,6 +809,9 @@ pub fn salvar_equipamento_impl(
                 .iter_mut()
                 .find(|e| e.id == eq_id && e.excluido_em.is_none())
                 .ok_or_else(|| ErroDesktop::NaoEncontrado("Equipamento não encontrado.".into()))?;
+            if let Some(nid) = input.nota_id {
+                eq.nota_id = Some(nid).filter(|s| !s.is_empty());
+            }
             atualizar_equipamento_com_historico(
                 eq,
                 EquipamentoSnapshot {
@@ -819,6 +842,7 @@ pub fn salvar_equipamento_impl(
                 medida_corte: medida_norm,
                 observacao: input.observacao,
                 fotos: Vec::new(),
+                nota_id: input.nota_id.filter(|s| !s.is_empty()),
                 vinculo_de: None,
                 criado_em: agora.clone(),
                 atualizado_em: agora.clone(),
@@ -1186,7 +1210,7 @@ pub fn enviar_arquivos_obra_impl(
     mutar_audio_video: bool,
 ) -> Result<RespostaUploadArquivos, ErroDesktop> {
     let dir_obra = estado.dir_midia.join(obra_id);
-    let dir_thumbs = dir_obra.join("thumbs");
+    let dir_thumbs = dir_obra.join("_thumbnails");
     let dir_anexos = dir_obra.join("anexos");
     std::fs::create_dir_all(&dir_thumbs).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     std::fs::create_dir_all(&dir_anexos).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
@@ -1241,7 +1265,7 @@ pub fn enviar_arquivos_obra_impl(
                     let nome_arq = format!("foto_{id}.png");
                     let dst = dir_obra.join(&nome_arq);
                     std::fs::write(&dst, &bytes).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-                    if let Ok((thumb, _, _)) = gerar_miniatura_512(&bytes) {
+                    if let Ok((thumb, _, _)) = gerar_miniatura_com_lado(&bytes, 320) {
                         let _ = std::fs::write(dir_thumbs.join(format!("{id}.jpg")), &thumb);
                     }
                     obra.fotos.push(Foto {
@@ -1261,7 +1285,7 @@ pub fn enviar_arquivos_obra_impl(
                         excluido_em: None,
                     });
                 } else {
-                    if let Ok((thumb, _, _)) = gerar_miniatura_512(&bytes) {
+                    if let Ok((thumb, _, _)) = gerar_miniatura_com_lado(&bytes, 320) {
                         let _ = std::fs::write(dir_thumbs.join(format!("{id}.jpg")), &thumb);
                     }
                     match preparar_imagem_segura(&bytes) {
@@ -1462,40 +1486,58 @@ pub fn ler_foto_data_url_impl(
     foto_id: &str,
     miniatura: bool,
 ) -> Result<String, ErroDesktop> {
-    let banco = estado
-        .banco
-        .lock()
-        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
-    let obra = banco
-        .ler_obra(obra_id)
-        .map_err(|e| ErroDesktop::Banco(e.to_string()))?
-        .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
-    let foto = obra
-        .fotos
-        .iter()
-        .find(|f| f.id == foto_id)
-        .ok_or_else(|| ErroDesktop::NaoEncontrado("Foto não encontrada.".into()))?;
+    let foto = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        obra.fotos
+            .iter()
+            .find(|f| f.id == foto_id)
+            .cloned()
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Foto não encontrada.".into()))?
+    };
 
     let dir_obra = estado.dir_midia.join(obra_id);
+    let dir_thumbs = dir_obra.join("_thumbnails");
     if miniatura {
-        let thumb = dir_obra.join("thumbs").join(format!("{foto_id}.jpg"));
-        if thumb.exists() {
-            let bytes = std::fs::read(&thumb).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-            return Ok(format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)));
+        let thumb_atual = dir_thumbs.join(format!("{foto_id}.jpg"));
+        let thumb_legado = dir_obra.join("thumbs").join(format!("{foto_id}.jpg"));
+        for candidato in [&thumb_atual, &thumb_legado] {
+            if candidato.exists() {
+                let bytes =
+                    std::fs::read(candidato).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                return Ok(format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)));
+            }
         }
     }
 
     let orig = dir_obra.join(&foto.arquivo);
     let dados = std::fs::read(&orig).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-    if foto.formato == "png" {
-        return Ok(format!("data:image/png;base64,{}", BASE64.encode(dados)));
-    }
-    let jpeg = if foto.formato == "jxl" {
+    let jpeg_ou_png = if foto.formato == "jxl" {
         jxl_para_jpeg_original(&dados).map_err(|e| ErroDesktop::Midia(e.to_string()))?
     } else {
         dados
     };
-    Ok(format!("data:image/jpeg;base64,{}", BASE64.encode(jpeg)))
+
+    if miniatura {
+        // Gera miniatura leve sob demanda na pasta `_thumbnails` para evitar carregar imagens inteiras na grade.
+        let (thumb, _, _) =
+            gerar_miniatura_com_lado(&jpeg_ou_png, 320).map_err(|e| ErroDesktop::Midia(e.to_string()))?;
+        if std::fs::create_dir_all(&dir_thumbs).is_ok() {
+            let _ = std::fs::write(dir_thumbs.join(format!("{foto_id}.jpg")), &thumb);
+        }
+        return Ok(format!("data:image/jpeg;base64,{}", BASE64.encode(thumb)));
+    }
+
+    if foto.formato == "png" {
+        return Ok(format!("data:image/png;base64,{}", BASE64.encode(jpeg_ou_png)));
+    }
+    Ok(format!("data:image/jpeg;base64,{}", BASE64.encode(jpeg_ou_png)))
 }
 
 pub fn exportar_fotos_selecionadas_impl(
@@ -1633,9 +1675,11 @@ pub fn mover_foto_lixeira_impl(
         if arq.exists() {
             let _ = std::fs::remove_file(&arq);
         }
-        let thumb = dir_obra.join("thumbs").join(format!("{}.jpg", foto.id));
-        if thumb.exists() {
-            let _ = std::fs::remove_file(&thumb);
+        for subpasta in ["_thumbnails", "thumbs"] {
+            let thumb = dir_obra.join(subpasta).join(format!("{}.jpg", foto.id));
+            if thumb.exists() {
+                let _ = std::fs::remove_file(&thumb);
+            }
         }
         let mut lixeira = banco
             .ler_lixeira()
@@ -1819,6 +1863,46 @@ pub fn limpar_lixeira_definitivo_impl(
     Ok(total_removidos)
 }
 
+/// Intervalos de sincronia aceitos, em minutos (`0` = só manual; `1440` = uma vez por dia, ao abrir).
+pub const INTERVALOS_SINCRONIA_MIN: [u32; 6] = [0, 5, 15, 30, 60, 1440];
+
+/// Confere o que a pessoa pode personalizar: rótulo do código, sincronia e checklist de conferência.
+fn validar_personalizacao(config: &ConfigSincronizada) -> Result<(), ErroDesktop> {
+    let erro = |m: &str| Err(ErroDesktop::Validacao(m.into()));
+    if let Some(r) = &config.rotulo_fo {
+        if r.valor.chars().count() > obra_core::rules::name::MAX_ROTULO_FO || r.valor.chars().any(char::is_control) {
+            return erro("O nome do código da obra pode ter até 16 letras.");
+        }
+    }
+    if let Some(i) = &config.intervalo_sincronia_min {
+        if !INTERVALOS_SINCRONIA_MIN.contains(&i.valor) {
+            return erro("Intervalo de sincronia inválido.");
+        }
+    }
+    if let Some(c) = &config.itens_conferencia {
+        let itens = &c.valor;
+        if itens.len() > 120 {
+            return erro("O checklist de conferência pode ter até 120 itens.");
+        }
+        let mut ids = std::collections::HashSet::new();
+        for it in itens {
+            let valido = !it.id.trim().is_empty()
+                && it.id.chars().count() <= 64
+                && it.rotulo.chars().count() <= 120
+                && it.grupo.chars().count() <= 60
+                && !it.rotulo.chars().any(char::is_control)
+                && !it.grupo.chars().any(char::is_control);
+            if !valido || (!it.de_fabrica && it.rotulo.trim().is_empty()) {
+                return erro("Item do checklist de conferência inválido (texto vazio ou longo demais).");
+            }
+            if !ids.insert(it.id.as_str()) {
+                return erro("O checklist de conferência tem itens repetidos.");
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn salvar_config_impl(
     estado: &EstadoApp,
     config: ConfigSincronizada,
@@ -1827,6 +1911,7 @@ pub fn salvar_config_impl(
     if tecnicos.len() > 200 || tecnicos.iter().any(|t| t.nome.trim().is_empty() || t.nome.chars().count() > 80) {
         return Err(ErroDesktop::Validacao("O nome do técnico é obrigatório e pode ter até 80 letras.".into()));
     }
+    validar_personalizacao(&config)?;
     let agora = agora_utc_iso();
     let banco = estado
         .banco
@@ -2549,6 +2634,7 @@ pub fn salvar_nota_desenho_impl(
                 desenho: Some(meta),
                 midia: None,
                 drive_midia_file_id: None,
+                ordem: 0,
                 criada_em: agora.clone(),
                 atualizado_em: agora.clone(),
                 atualizado_por: estado.aparelho_id.clone(),
@@ -2643,6 +2729,7 @@ pub fn salvar_nota_midia_impl(
             duracao_ms,
         }),
         drive_midia_file_id: None,
+        ordem: 0,
         criada_em: agora.clone(),
         atualizado_em: agora.clone(),
         atualizado_por: estado.aparelho_id.clone(),
@@ -2684,32 +2771,163 @@ pub fn ler_midia_nota_impl(estado: &EstadoApp, obra_id: &str, nota_id: &str) -> 
     Ok(format!("data:{mime};base64,{}", BASE64.encode(bytes)))
 }
 
+/// Arquivo antigo (texto) e arquivo atual (JSON) da base própria da pessoa.
 const ARQUIVO_CATALOGO: &str = "catalogo_equipamentos.txt";
+const ARQUIVO_CATALOGO_PROPRIO: &str = "catalogo_personalizado.json";
 
-/// Base de encastres mais a lista que a pessoa tenha importado.
-fn ler_catalogo(estado: &EstadoApp) -> Vec<ItemCatalogo> {
-    let mut itens = crate::base::ler(estado);
-    if let Some(extra) = std::fs::read_to_string(estado.dir_dados.join(ARQUIVO_CATALOGO)).ok().and_then(|t| catalog::ler(&t).ok()) {
-        itens.extend(extra);
-    }
-    itens
+/// Itens que a pessoa importou (soma de todas as importações; o mesmo modelo é atualizado).
+fn ler_catalogo_proprio(estado: &EstadoApp) -> Vec<ItemCatalogo> {
+    let antigo = std::fs::read_to_string(estado.dir_dados.join(ARQUIVO_CATALOGO))
+        .ok()
+        .and_then(|t| catalog::ler(&t).ok())
+        .unwrap_or_default();
+    let atual = std::fs::read_to_string(estado.dir_dados.join(ARQUIVO_CATALOGO_PROPRIO))
+        .ok()
+        .and_then(|t| catalog::ler(&t).ok())
+        .unwrap_or_default();
+    catalog::mesclar_catalogos(&antigo, &atual)
 }
 
-/// Troca a lista de equipamentos. A lista anterior fica guardada ao lado.
+/// Base oficial mais a base própria: a própria soma, nunca substitui.
+fn ler_catalogo(estado: &EstadoApp) -> Vec<ItemCatalogo> {
+    catalog::mesclar_catalogos(&crate::base::ler(estado), &ler_catalogo_proprio(estado))
+}
+
+/// Lê um arquivo de equipamentos (.json, .csv, .txt ou .xlsx) e SOMA à base própria.
+/// Devolve quantos equipamentos o arquivo trouxe.
 pub fn importar_catalogo_impl(estado: &EstadoApp, origem: &Path) -> Result<usize, ErroDesktop> {
     let erro = |e: std::io::Error| ErroDesktop::Arquivo(e.to_string());
     if std::fs::metadata(origem).map_err(erro)?.len() > catalog::MAX_BYTES as u64 {
         return Err(ErroDesktop::Validacao("A lista é grande demais (máximo 5 MB).".into()));
     }
-    let texto = std::fs::read_to_string(origem)
-        .map_err(|_| ErroDesktop::Validacao("A lista precisa ser um texto em UTF-8 (CSV ou JSON).".into()))?;
-    let total = catalog::ler(&texto).map_err(ErroDesktop::Validacao)?.len();
-    let destino = estado.dir_dados.join(ARQUIVO_CATALOGO);
+    let nome = origem.to_string_lossy().to_ascii_lowercase();
+    let novos = if nome.ends_with(".xlsx") {
+        let bytes = std::fs::read(origem).map_err(erro)?;
+        let linhas = crate::xlsx_simples::ler_primeira_aba(&bytes).map_err(ErroDesktop::Validacao)?;
+        catalog::itens_de_tabela(&linhas).map_err(ErroDesktop::Validacao)?
+    } else if nome.ends_with(".json") || nome.ends_with(".csv") || nome.ends_with(".txt") {
+        let texto = std::fs::read_to_string(origem)
+            .map_err(|_| ErroDesktop::Validacao("A lista precisa ser um texto em UTF-8 (JSON ou CSV).".into()))?;
+        catalog::ler(&texto).map_err(ErroDesktop::Validacao)?
+    } else {
+        return Err(ErroDesktop::Validacao("Use um arquivo .json, .csv ou .xlsx.".into()));
+    };
+    let total = novos.len();
+    let soma = catalog::mesclar_catalogos(&ler_catalogo_proprio(estado), &novos);
+    let destino = estado.dir_dados.join(ARQUIVO_CATALOGO_PROPRIO);
     if destino.exists() {
-        std::fs::copy(&destino, destino.with_extension("anterior.txt")).map_err(erro)?;
+        let _ = std::fs::copy(&destino, destino.with_extension("anterior.json"));
     }
-    std::fs::write(destino, texto).map_err(erro)?;
+    let json = serde_json::to_string_pretty(&soma).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    std::fs::write(destino, json).map_err(erro)?;
     Ok(total)
+}
+
+/// Quantos equipamentos a pessoa já importou.
+pub fn total_catalogo_proprio_impl(estado: &EstadoApp) -> usize {
+    ler_catalogo_proprio(estado).len()
+}
+
+/// Remove só a base própria; a base oficial não é tocada.
+pub fn limpar_catalogo_proprio_impl(estado: &EstadoApp) -> Result<(), ErroDesktop> {
+    for nome in [ARQUIVO_CATALOGO, ARQUIVO_CATALOGO_PROPRIO] {
+        let caminho = estado.dir_dados.join(nome);
+        if caminho.exists() {
+            std::fs::remove_file(caminho).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Arquivo de exemplo da base de equipamentos (`json` ou `xlsx`), no idioma do app.
+pub fn exportar_exemplo_catalogo_impl(formato: &str, idioma: &str, destino: &Path) -> Result<(), ErroDesktop> {
+    use crate::xlsx_simples::{c, escrever, Aba, Estilo};
+    let erro = |e: std::io::Error| ErroDesktop::Arquivo(e.to_string());
+    match formato {
+        "json" => std::fs::write(destino, catalog::gerar_exemplo_json(idioma)).map_err(erro),
+        "xlsx" => {
+            let mut linhas = vec![catalog::cabecalhos_exemplo_catalogo(idioma)
+                .iter()
+                .map(|h| c(*h, Estilo::Cabecalho))
+                .collect::<Vec<_>>()];
+            for i in catalog::itens_exemplo_catalogo(idioma) {
+                linhas.push(
+                    [i.categoria, i.marca, i.modelo, i.referencia, i.medida, i.tipo, i.info]
+                        .into_iter()
+                        .map(|t| c(t, Estilo::Borda))
+                        .collect(),
+                );
+            }
+            let aba = Aba {
+                nome: "Equipamentos".into(),
+                linhas,
+                larguras: vec![14.0, 16.0, 22.0, 14.0, 18.0, 16.0, 40.0],
+                congelar: 1,
+                imagem: None,
+                ocultar_grade: false,
+            };
+            let bytes = escrever(&[aba]).map_err(ErroDesktop::Validacao)?;
+            std::fs::write(destino, bytes).map_err(erro)
+        }
+        _ => Err(ErroDesktop::Validacao("Formato de exemplo desconhecido.".into())),
+    }
+}
+
+const CABECALHO_PLANILHA: [&str; 19] = [
+    "FO", "CLIENTE", "ORC / FP", "MATERIAL", "ESP", "PORMENORES", "LINK", "PLACA", "LAVA-LOIÇAS", "INSTALAÇÃO",
+    "MEDIDA DE CORTE", "TOMADA", "TÉCNICO", "ESTADO", "TELEFONE", "MORADA", "PREVISÃO DE ENTREGA", "NOTA 1", "NOTA 2",
+];
+
+/// Monta uma aba semanal crua: título, seis blocos de dia (2ª a sábado) com cabeçalho e 12 linhas vazias.
+fn aba_semana_exemplo(nome: &str, titulo: &str, dias: &[String]) -> crate::xlsx_simples::Aba {
+    use crate::xlsx_simples::{c, Aba, Estilo};
+    let cabecalho = || CABECALHO_PLANILHA.iter().map(|h| c(*h, Estilo::Cabecalho)).collect::<Vec<_>>();
+    let vazia = || (0..19).map(|_| c("", Estilo::Borda)).collect::<Vec<_>>();
+    let mut linhas = vec![cabecalho(), vec![c("", Estilo::Titulo), c("", Estilo::Titulo), c(titulo, Estilo::Titulo)], vec![]];
+    for dia in dias {
+        linhas.push(vec![c("DIA:", Estilo::Dia), c(dia.as_str(), Estilo::Dia)]);
+        linhas.push(vec![]);
+        linhas.push(cabecalho());
+        for _ in 0..12 {
+            linhas.push(vazia());
+        }
+    }
+    Aba {
+        nome: nome.into(),
+        linhas,
+        larguras: vec![8.0, 28.0, 12.0, 22.0, 7.0, 36.0, 28.0, 18.0, 18.0, 14.0, 16.0, 16.0, 16.0, 14.0, 14.0, 36.0, 16.0, 24.0, 24.0],
+        congelar: 2,
+        imagem: Some((include_bytes!("../icons/128x128.png").to_vec(), 0, 1, 34, 34)),
+        ocultar_grade: true,
+    }
+}
+
+/// Planilha de retificações crua (sem dados, sem nomes, sem scripts) com as colunas que o app lê.
+pub fn exportar_exemplo_planilha_impl(destino: &Path) -> Result<(), ErroDesktop> {
+    use chrono::{Datelike, Duration, Local};
+    let hoje = Local::now().date_naive();
+    let segunda = hoje - Duration::days(hoje.weekday().num_days_from_monday() as i64);
+    let nomes_dia = ["2ª FEIRA", "3ª FEIRA", "4ª FEIRA", "5ª FEIRA", "6ª FEIRA", "SÁBADO"];
+    let titulo = format!("   AGENDA - RETIFICAÇÃO DE MEDIDAS {}", hoje.year());
+    let mut abas = Vec::new();
+    for semana in 0..4i64 {
+        let ini = segunda + Duration::days(7 * semana);
+        let fim = ini + Duration::days(5);
+        let nome = format!(
+            "SEMANA {:02} \u{2022} {} A {}",
+            ini.iso_week().week(),
+            ini.format("%d.%m"),
+            fim.format("%d.%m")
+        );
+        let dias: Vec<String> = (0..6)
+            .map(|i| format!("{} - {}", (ini + Duration::days(i)).format("%d-%m-%Y"), nomes_dia[i as usize]))
+            .collect();
+        abas.push(aba_semana_exemplo(&nome, &titulo, &dias));
+    }
+    let modelo_dias: Vec<String> = (1..=6).map(|i| format!("{{D{i}}}")).collect();
+    abas.push(aba_semana_exemplo("MODELO", &titulo, &modelo_dias));
+    let bytes = crate::xlsx_simples::escrever(&abas).map_err(ErroDesktop::Validacao)?;
+    std::fs::write(destino, bytes).map_err(|e| ErroDesktop::Arquivo(e.to_string()))
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -2777,6 +2995,26 @@ pub fn importar_catalogo_cmd(estado: State<'_, EstadoApp>, origem: String) -> Re
     importar_catalogo_impl(&estado, Path::new(&origem)).map_err(err_str)
 }
 
+#[tauri::command]
+pub fn total_catalogo_proprio_cmd(estado: State<'_, EstadoApp>) -> usize {
+    total_catalogo_proprio_impl(&estado)
+}
+
+#[tauri::command]
+pub fn limpar_catalogo_proprio_cmd(estado: State<'_, EstadoApp>) -> Result<(), String> {
+    limpar_catalogo_proprio_impl(&estado).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn exportar_exemplo_catalogo_cmd(formato: String, idioma: String, destino: String) -> Result<(), String> {
+    exportar_exemplo_catalogo_impl(&formato, &idioma, Path::new(&destino)).map_err(err_str)
+}
+
+#[tauri::command]
+pub fn exportar_exemplo_planilha_cmd(destino: String) -> Result<(), String> {
+    exportar_exemplo_planilha_impl(Path::new(&destino)).map_err(err_str)
+}
+
 // Assíncrono: a espera pelo OCR do Windows não pode ocupar a linha da janela.
 #[tauri::command]
 pub async fn ler_foto_equipamento_cmd(app: tauri::AppHandle, caminho: String) -> Result<LeituraFoto, String> {
@@ -2840,6 +3078,74 @@ pub fn ler_logotipo_empresa_data_url_impl(estado: &EstadoApp) -> Result<Option<S
     Ok(Some(format!("data:{mime};base64,{}", BASE64.encode(bytes))))
 }
 
+/// Pré-preenche placa, lava-loiça e tomada de bancada a partir da linha da planilha.
+pub(crate) fn preencher_equipamentos_planilha(
+    obra: &mut Obra,
+    linha: &LinhaObraPlanilha,
+    aparelho_id: &str,
+    agora: &str,
+) {
+    let placa_bruto = if linha.placa_texto.trim().is_empty() && linha.placa_do_cliente {
+        "OBRA"
+    } else {
+        linha.placa_texto.as_str()
+    };
+    let lava_bruto = if linha.lava_loica_texto.trim().is_empty() && linha.lava_loica_do_cliente {
+        "OBRA"
+    } else {
+        linha.lava_loica_texto.as_str()
+    };
+
+    let specs = [
+        ("placa", "Placa", interpretar_equipamento_planilha(placa_bruto, "", "")),
+        (
+            "lava-loica",
+            "Lava-loiça",
+            interpretar_equipamento_planilha(lava_bruto, &linha.instalacao, &linha.medida_corte),
+        ),
+        (
+            "tomada-bancada",
+            "Tomada de bancada",
+            interpretar_equipamento_planilha(&linha.tomada, "", ""),
+        ),
+    ];
+
+    for (cat, rotulo, info) in specs {
+        if !info.presente {
+            continue;
+        }
+        obra.equipamentos.push(Equipamento {
+            id: novo_id_v7(),
+            categoria: cat.into(),
+            rotulo: rotulo.into(),
+            marca: String::new(),
+            modelo: info.modelo,
+            referencia: String::new(),
+            instalacao: info.instalacao,
+            origem: if info.fornecido_empresa {
+                OrigemEquipamento::Fornecido
+            } else {
+                OrigemEquipamento::Cliente
+            },
+            medida_corte: info.medida_corte,
+            observacao: String::new(),
+            fotos: Vec::new(),
+            nota_id: None,
+            vinculo_de: None,
+            criado_em: agora.to_string(),
+            atualizado_em: agora.to_string(),
+            atualizado_por: aparelho_id.to_string(),
+            versao: 1,
+            sincronizada_versao: 0,
+            historico: Vec::new(),
+            excluido_em: None,
+        });
+        if cat == "tomada-bancada" {
+            obra.itens.respostas.entry(ID_TOMADA.into()).or_default().tem = Some(true);
+        }
+    }
+}
+
 pub fn importar_linha_planilha_impl(
     estado: &EstadoApp,
     linha: LinhaObraPlanilha,
@@ -2874,6 +3180,10 @@ pub fn importar_linha_planilha_impl(
         coordenada_ou_link: linha.link_morada.clone().unwrap_or_default(),
     };
     let mut res = gravar_nova_obra(estado, input)?;
+    let chave_canon = chave_canonica_planilha(spreadsheet_id, &linha.fo, &linha.cliente, &linha.dia_bloco);
+    let id_det = id_deterministico_planilha(spreadsheet_id, &linha.fo, &linha.cliente, &linha.dia_bloco);
+    let id_tmp = std::mem::replace(&mut res.obra.id, id_det);
+    res.obra.spreadsheet_key = Some(chave_canon);
     let agora = agora_utc_iso();
     for np in &linha.notas {
         res.obra.notas.push(Nota {
@@ -2888,6 +3198,7 @@ pub fn importar_linha_planilha_impl(
             desenho: None,
             midia: None,
             drive_midia_file_id: None,
+            ordem: 0,
             criada_em: agora.clone(),
             atualizado_em: agora.clone(),
             atualizado_por: estado.aparelho_id.clone(),
@@ -2897,6 +3208,7 @@ pub fn importar_linha_planilha_impl(
             excluido_em: None,
         });
     }
+    preencher_equipamentos_planilha(&mut res.obra, &linha, &estado.aparelho_id, &agora);
     res.obra.planilha = Some(OrigemPlanilhaObra {
         spreadsheet_id: spreadsheet_id.to_string(),
         aba: linha.aba,
@@ -2907,6 +3219,7 @@ pub fn importar_linha_planilha_impl(
         .banco
         .lock()
         .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let _ = banco.remover_obra_local(&id_tmp);
     banco
         .salvar_obra(&res.obra, None)
         .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
@@ -3328,4 +3641,347 @@ pub fn enviar_fotos_equipamento_cmd(
     caminhos: Vec<String>,
 ) -> Result<RespostaUploadArquivos, String> {
     enviar_fotos_equipamento_impl(&estado, &obra_id, &equipamento_id, caminhos).map_err(err_str)
+}
+
+pub fn reordenar_notas_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    nota_ids: &[String],
+) -> Result<Obra, ErroDesktop> {
+    let agora = agora_utc_iso();
+    let obra = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+
+        let posicoes: HashMap<&str, usize> = nota_ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.as_str(), i))
+            .collect();
+        let base_extra = nota_ids.len();
+        let mut extra_idx = 0usize;
+        for n in &mut obra.notas {
+            if n.excluido_em.is_some() {
+                continue;
+            }
+            let nova_ordem = match posicoes.get(n.id.as_str()) {
+                Some(&idx) => idx as i32,
+                None => {
+                    let o = (base_extra + extra_idx) as i32;
+                    extra_idx += 1;
+                    o
+                }
+            };
+            if n.ordem != nova_ordem {
+                n.ordem = nova_ordem;
+                n.atualizado_em = agora.clone();
+                n.atualizado_por = estado.aparelho_id.clone();
+                n.versao += 1;
+            }
+        }
+        obra.notas.sort_by(|a, b| {
+            a.ordem
+                .cmp(&b.ordem)
+                .then_with(|| a.criada_em.cmp(&b.criada_em))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        obra
+    };
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+#[tauri::command]
+pub fn reordenar_notas_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    nota_ids: Vec<String>,
+) -> Result<Obra, String> {
+    reordenar_notas_impl(&estado, &obra_id, &nota_ids).map_err(err_str)
+}
+
+pub fn ler_video_acesso_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    video_id: &str,
+) -> Result<String, ErroDesktop> {
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let obra = banco
+        .ler_obra(obra_id)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+    let video = obra
+        .videos_acesso
+        .iter()
+        .find(|v| v.id == video_id && v.excluido_em.is_none())
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Vídeo não encontrado.".into()))?;
+    let arq = Path::new(&video.arquivo)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| ErroDesktop::Validacao("Nome de vídeo inválido.".into()))?;
+    let caminho = estado.dir_midia.join(&obra.id).join(arq);
+    let bytes = std::fs::read(&caminho).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let ext = arq.rsplit('.').next().unwrap_or("mp4").to_ascii_lowercase();
+    let mime = match ext.as_str() {
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        _ => "video/mp4",
+    };
+    Ok(format!("data:{mime};base64,{}", BASE64.encode(bytes)))
+}
+
+#[tauri::command]
+pub fn ler_video_acesso_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    video_id: String,
+) -> Result<String, String> {
+    ler_video_acesso_impl(&estado, &obra_id, &video_id).map_err(err_str)
+}
+
+fn resolver_arquivo_original_temp(
+    estado: &EstadoApp,
+    obra_id: &str,
+    tipo: &str,
+    item_id: &str,
+) -> Result<(PathBuf, bool), ErroDesktop> {
+    let banco = estado
+        .banco
+        .lock()
+        .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let obra = banco
+        .ler_obra(obra_id)
+        .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+    let dir_obra = estado.dir_midia.join(&obra.id);
+
+    match tipo {
+        "photo" => {
+            let foto = obra
+                .fotos
+                .iter()
+                .find(|f| f.id == item_id && f.excluido_em.is_none())
+                .ok_or_else(|| ErroDesktop::NaoEncontrado("Foto não encontrada.".into()))?;
+            let orig = dir_obra.join(&foto.arquivo);
+            let dados = std::fs::read(&orig).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            if foto.formato == "jxl" {
+                let jpeg = jxl_para_jpeg_original(&dados).map_err(|e| ErroDesktop::Midia(e.to_string()))?;
+                let tmp = std::env::temp_dir().join(format!("obra_clip_{}.jpg", novo_id_v7()));
+                std::fs::write(&tmp, jpeg).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+                Ok((tmp, true))
+            } else {
+                Ok((orig, false))
+            }
+        }
+        "video" => {
+            let video = obra
+                .videos_acesso
+                .iter()
+                .find(|v| v.id == item_id && v.excluido_em.is_none())
+                .ok_or_else(|| ErroDesktop::NaoEncontrado("Vídeo não encontrado.".into()))?;
+            let arq = Path::new(&video.arquivo)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or_else(|| ErroDesktop::Validacao("Nome de vídeo inválido.".into()))?;
+            let orig = dir_obra.join(arq);
+            if !orig.is_file() {
+                return Err(ErroDesktop::Arquivo("Arquivo de vídeo não encontrado localmente.".into()));
+            }
+            Ok((orig, false))
+        }
+        _ => Err(ErroDesktop::Validacao("Tipo de arquivo inválido.".into())),
+    }
+}
+
+pub fn copiar_arquivo_clipboard_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    tipo: &str,
+    item_id: &str,
+) -> Result<(), ErroDesktop> {
+    let (caminho, apagar_tmp) = resolver_arquivo_original_temp(estado, obra_id, tipo, item_id)?;
+    #[cfg(target_os = "windows")]
+    {
+        let script = if tipo == "photo" {
+            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $img = [System.Drawing.Image]::FromFile($env:OBRA_CLIP_PATH); try { [System.Windows.Forms.Clipboard]::SetImage($img) } finally { $img.Dispose() }"
+        } else {
+            "Add-Type -AssemblyName System.Windows.Forms; $sc = New-Object System.Collections.Specialized.StringCollection; $null = $sc.Add($env:OBRA_CLIP_PATH); [System.Windows.Forms.Clipboard]::SetFileDropList($sc)"
+        };
+        let status = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", script])
+            .env("OBRA_CLIP_PATH", &caminho)
+            .status()
+            .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        if apagar_tmp {
+            let _ = std::fs::remove_file(&caminho);
+        }
+        if !status.success() {
+            return Err(ErroDesktop::Arquivo("Não foi possível copiar para a área de transferência.".into()));
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (caminho, apagar_tmp);
+        Err(ErroDesktop::Validacao("Cópia de arquivo disponível apenas no Windows.".into()))
+    }
+}
+
+#[tauri::command]
+pub fn copiar_arquivo_clipboard_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    tipo: String,
+    item_id: String,
+) -> Result<(), String> {
+    copiar_arquivo_clipboard_impl(&estado, &obra_id, &tipo, &item_id).map_err(err_str)
+}
+
+pub fn compartilhar_arquivo_windows_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    tipo: &str,
+    item_id: &str,
+    hwnd: Option<isize>,
+) -> Result<(), ErroDesktop> {
+    let (caminho, _tmp) = resolver_arquivo_original_temp(estado, obra_id, tipo, item_id)?;
+    #[cfg(target_os = "windows")]
+    {
+        let mut compartilhou = false;
+        if let Some(h) = hwnd.filter(|&v| v != 0) {
+            let script = r#"
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+
+public static class WinShare {
+    [ComImport, Guid("3A3DCD6C-3EAB-43DC-BCDE-45671CE800C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDataTransferManagerInterop {
+        IntPtr GetForWindow(IntPtr appWindow, [In] ref Guid riid);
+        void ShowShareUIForWindow(IntPtr appWindow);
+    }
+
+    public static void Share(long hwndVal, string filePath) {
+        IntPtr hwnd = new IntPtr(hwndVal);
+        var iid = new Guid("a5caee9b-8708-49d1-8d36-67d25a8da00c");
+        var interop = (IDataTransferManagerInterop)System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeMarshal.GetActivationFactory(typeof(DataTransferManager));
+        IntPtr dtmPtr = interop.GetForWindow(hwnd, ref iid);
+        var dtm = (DataTransferManager)Marshal.GetObjectForIUnknown(dtmPtr);
+        dtm.DataRequested += (s, args) => {
+            var def = args.Request.GetDeferral();
+            try {
+                var sf = StorageFile.GetFileFromPathAsync(filePath).AsTask().GetAwaiter().GetResult();
+                args.Request.Data.Properties.Title = sf.Name;
+                args.Request.Data.SetStorageItems(new List<IStorageItem> { sf });
+            } finally {
+                def.Complete();
+            }
+        };
+        interop.ShowShareUIForWindow(hwnd);
+    }
+}
+"@ -ReferencedAssemblies @("System.Runtime.WindowsRuntime")
+[WinShare]::Share([long]$env:OBRA_HWND, $env:OBRA_SHARE_PATH)
+"#;
+            if let Ok(out) = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", script])
+                .env("OBRA_HWND", h.to_string())
+                .env("OBRA_SHARE_PATH", &caminho)
+                .status()
+            {
+                compartilhou = out.success();
+            }
+        }
+        if !compartilhou {
+            let _ = std::process::Command::new("explorer.exe")
+                .arg(format!("/select,{}", caminho.display()))
+                .spawn();
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (caminho, hwnd);
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn compartilhar_arquivo_windows_cmd(
+    window: tauri::WebviewWindow,
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    tipo: String,
+    item_id: String,
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let hwnd = window.hwnd().ok().map(|h| h.0 as isize);
+    #[cfg(not(target_os = "windows"))]
+    let hwnd: Option<isize> = {
+        let _ = window;
+        None
+    };
+    compartilhar_arquivo_windows_impl(&estado, &obra_id, &tipo, &item_id, hwnd).map_err(err_str)
+}
+
+pub fn imprimir_arquivo_windows_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    tipo: &str,
+    item_id: &str,
+) -> Result<(), ErroDesktop> {
+    if tipo != "photo" {
+        return Err(ErroDesktop::Validacao("Impressão direta suportada apenas para fotos.".into()));
+    }
+    let (caminho, _tmp) = resolver_arquivo_original_temp(estado, obra_id, "photo", item_id)?;
+    #[cfg(target_os = "windows")]
+    {
+        let status = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                "Start-Process -FilePath $env:OBRA_PRINT_PATH -Verb Print",
+            ])
+            .env("OBRA_PRINT_PATH", &caminho)
+            .status()
+            .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        if !status.success() {
+            return Err(ErroDesktop::Arquivo("Não foi possível enviar para impressão.".into()));
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = caminho;
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn imprimir_arquivo_windows_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    tipo: String,
+    item_id: String,
+) -> Result<(), String> {
+    imprimir_arquivo_windows_impl(&estado, &obra_id, &tipo, &item_id).map_err(err_str)
 }

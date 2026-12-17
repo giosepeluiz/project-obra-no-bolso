@@ -1,17 +1,24 @@
-// Galeria única: miniaturas, detalhes ou lista, com seleção, download e Lixeira.
-import { useEffect, useState } from "react";
-import { Archive, CheckSquare, ChevronLeft, ChevronRight, Download, Image as ImagemIcone, LayoutGrid, List, Rows3, Square, Trash2, X } from "lucide-react";
-import type { Foto, IdiomaApp, Obra } from "../types";
+// Galeria única: miniaturas, detalhes ou lista, cache em memória, filtros, vídeos, arrasto e menu de contexto.
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Archive, CheckSquare, ChevronLeft, ChevronRight, Copy, Download, Image as ImagemIcone,
+  LayoutGrid, Link2, List, Printer, Rows3, Share2, Square, Trash2, X,
+} from "lucide-react";
+import type { CategoriaEquipamento, Foto, IdiomaApp, Obra, VideoAcesso } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { nomesDasFotos } from "../photoNames";
-import { BotaoIcone, DuplaConfirmacao, SeloDrive, estadoDriveFoto, type Pedido } from "./ui";
+import { carregarComCache, chaveFotoCache, obterMidiaCache } from "../photoCache";
+import { MenuContexto, type EstadoMenuContexto, type ItemMenuContexto } from "./ContextMenu";
+import { ListaVideos, type AcoesVideo } from "./VideoCard";
+import { BotaoIcone, DuplaConfirmacao, SeloDrive, campo, estadoDriveFoto, type Pedido } from "./ui";
 
 type Visao = "miniaturas" | "detalhes" | "lista";
 
-export interface AcoesFoto {
+export interface AcoesFoto extends AcoesVideo {
   onLerFotoUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
   onExportarFotos: (fotoIds: string[], emZip: boolean) => Promise<void>;
   onMoverFotoLixeira: (fotoId: string) => Promise<void>;
+  onImprimirFoto?: (fotoId: string) => Promise<void>;
 }
 
 const visaoInicial = (): Visao => {
@@ -19,29 +26,104 @@ const visaoInicial = (): Visao => {
   return v === "detalhes" || v === "lista" ? v : "miniaturas";
 };
 
-export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFotoUrl, onExportarFotos, onMoverFotoLixeira }: AcoesFoto & {
+export function Galeria({
+  obra,
+  fotos,
+  videos = [],
+  categorias = [],
+  mostrarFiltros = false,
+  filtroInicial = "todas",
+  idioma,
+  driveConectado = false,
+  onLerFotoUrl,
+  onExportarFotos,
+  onMoverFotoLixeira,
+  onLerVideoUrl,
+  onCopiarArquivo,
+  onCompartilharArquivo,
+  onImprimirFoto,
+  onCopiarEnderecoDrive,
+}: AcoesFoto & {
   obra: Obra;
   fotos: Foto[];
+  videos?: VideoAcesso[];
+  categorias?: CategoriaEquipamento[];
+  mostrarFiltros?: boolean;
+  filtroInicial?: string;
   idioma: IdiomaApp;
   driveConectado?: boolean;
 }) {
   const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
   const [visao, setVisao] = useState<Visao>(visaoInicial);
+  const [filtro, setFiltro] = useState<string>(filtroInicial || "todas");
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [aberta, setAberta] = useState<number | null>(null);
   const [grande, setGrande] = useState("");
   const [pedido, setPedido] = useState<Pedido | null>(null);
+  const [menuCtx, setMenuCtx] = useState<EstadoMenuContexto | null>(null);
+  const swipeX = useRef<number | null>(null);
+
+  useEffect(() => {
+    setFiltro(filtroInicial || "todas");
+  }, [obra.id, filtroInicial]);
+
+  const equipamentosAtivos = useMemo(
+    () => obra.appliances.filter((e) => !e.deletedAt),
+    [obra.appliances]
+  );
+
+  const opcoesEquipamento = useMemo(() => {
+    const mapa = new Map<string, string>();
+    for (const eq of equipamentosAtivos) {
+      const cat = categorias.find((c) => c.id === eq.category);
+      const rotulo = cat?.label || eq.label || eq.category;
+      if (!mapa.has(eq.category)) mapa.set(eq.category, rotulo);
+    }
+    return Array.from(mapa.entries()).map(([id, rotulo]) => ({ id, rotulo }));
+  }, [equipamentosAtivos, categorias]);
+
+  const fotosFiltradas = useMemo(() => {
+    if (!mostrarFiltros || filtro === "todas") return fotos;
+    if (filtro === "obra") {
+      return fotos.filter((f) => f.context === "job" || f.context === "facade" || f.context === "draft");
+    }
+    if (filtro === "acesso") {
+      return fotos.filter((f) => f.context === "access");
+    }
+    if (filtro === "videos") return [];
+    if (filtro.startsWith("eq:")) {
+      const catId = filtro.slice(3);
+      const idsFotosEq = new Set(
+        equipamentosAtivos
+          .filter((e) => e.category === catId)
+          .flatMap((e) => e.photos ?? [])
+      );
+      return fotos.filter((f) => idsFotosEq.has(f.id));
+    }
+    return fotos;
+  }, [fotos, mostrarFiltros, filtro, equipamentosAtivos]);
+
+  const videosVisiveis = useMemo(() => {
+    if (!mostrarFiltros) return videos;
+    if (filtro === "todas" || filtro === "acesso" || filtro === "videos") return videos;
+    return [];
+  }, [videos, mostrarFiltros, filtro]);
 
   const nomes = nomesDasFotos(obra);
-  const chave = fotos.map((f) => f.id).join(",");
-  const selecionadas = marcadas.filter((id) => fotos.some((f) => f.id === id));
-  const atual = aberta === null ? undefined : fotos[aberta];
+  const chave = fotosFiltradas.map((f) => f.id).join(",");
+  const selecionadas = marcadas.filter((id) => fotosFiltradas.some((f) => f.id === id));
+  const atual = aberta === null ? undefined : fotosFiltradas[aberta];
 
   useEffect(() => {
     let vivo = true;
+    // Miniaturas leves vêm da pasta `_thumbnails/` sem ocupar o cache de imagens em tela cheia.
     for (const id of chave ? chave.split(",") : []) {
-      void onLerFotoUrl(obra.id, id, true).then((u) => vivo && u && setUrls((a) => ({ ...a, [id]: u })));
+      if (urls[id]) continue;
+      void onLerFotoUrl(obra.id, id, true).then(
+        (u) => vivo && u && setUrls((a) => (a[id] === u ? a : { ...a, [id]: u })),
+        () => {}
+      );
     }
     return () => {
       vivo = false;
@@ -49,10 +131,22 @@ export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFoto
   }, [obra.id, chave]);
 
   useEffect(() => {
+    if (!atual) {
+      setGrande("");
+      return;
+    }
+    const cacheKey = chaveFotoCache(obra.id, atual.id, false);
+    const hit = obterMidiaCache(cacheKey);
+    if (hit) {
+      setGrande(hit);
+      return;
+    }
     setGrande("");
-    if (!atual) return;
     let vivo = true;
-    void onLerFotoUrl(obra.id, atual.id, false).then((u) => vivo && setGrande(u));
+    void carregarComCache(cacheKey, () => onLerFotoUrl(obra.id, atual.id, false)).then(
+      (u) => vivo && setGrande(u),
+      () => {}
+    );
     return () => {
       vivo = false;
     };
@@ -85,11 +179,11 @@ export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFoto
       if (pedido) return;
       if (aberta !== null) {
         if (e.key === "Escape") setAberta(null);
-        if (e.key === "ArrowRight") setAberta(Math.min(aberta + 1, fotos.length - 1));
+        if (e.key === "ArrowRight") setAberta(Math.min(aberta + 1, fotosFiltradas.length - 1));
         if (e.key === "ArrowLeft") setAberta(Math.max(aberta - 1, 0));
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
         e.preventDefault();
-        setMarcadas(fotos.map((f) => f.id));
+        setMarcadas(fotosFiltradas.map((f) => f.id));
       } else if (e.key === "Escape") {
         setMarcadas([]);
       } else if (e.key === "Delete") {
@@ -100,23 +194,50 @@ export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFoto
     return () => window.removeEventListener("keydown", tecla);
   });
 
-  if (fotos.length === 0) return null;
+  if (fotos.length === 0 && videos.length === 0) return null;
 
-  const todas = selecionadas.length === fotos.length;
+  const itensMenuFoto = (f: Foto): ItemMenuContexto[] => {
+    const itens: ItemMenuContexto[] = [];
+    if (onCopiarArquivo) {
+      itens.push({ rotulo: t("menu_ctx.copiar"), icone: Copy, agir: () => onCopiarArquivo("photo", f.id) });
+    }
+    if (onCopiarEnderecoDrive) {
+      itens.push({ rotulo: t("menu_ctx.copiar_endereco"), icone: Link2, agir: () => onCopiarEnderecoDrive(f.fileId) });
+    }
+    if (onCompartilharArquivo) {
+      itens.push({ rotulo: t("menu_ctx.compartilhar"), icone: Share2, agir: () => onCompartilharArquivo("photo", f.id) });
+    }
+    if (onImprimirFoto) {
+      itens.push({ rotulo: t("menu_ctx.imprimir"), icone: Printer, agir: () => onImprimirFoto(f.id) });
+    }
+    return itens;
+  };
+
+  const abrirMenuFoto = (e: React.MouseEvent, f: Foto) => {
+    const itens = itensMenuFoto(f);
+    if (itens.length === 0) return;
+    e.preventDefault();
+    setMenuCtx({ x: e.clientX, y: e.clientY, itens });
+  };
+
+  const todas = fotosFiltradas.length > 0 && selecionadas.length === fotosFiltradas.length;
   const detalhe = (f: Foto) =>
     `${formatarDataHora(f.capturedAt, idioma)} · ${Math.max(1, Math.round(f.bytes / 1024))} KB · ${f.format.toUpperCase()}`;
 
-  const miniatura = (f: Foto, i: number, classe: string) => (
-    <button type="button" onClick={() => setAberta(i)} aria-label={nomes[f.id]} className={`shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface-muted)] ${classe}`}>
-      {urls[f.id] ? (
-        <img src={urls[f.id]} alt="" loading="lazy" className="h-full w-full object-cover" />
-      ) : (
-        <span className="flex h-full w-full items-center justify-center">
-          <ImagemIcone className="h-5 w-5 text-[var(--color-muted-foreground)]" aria-hidden="true" />
-        </span>
-      )}
-    </button>
-  );
+  const miniatura = (f: Foto, i: number, classe: string) => {
+    const url = urls[f.id];
+    return (
+      <button type="button" onClick={() => setAberta(i)} aria-label={nomes[f.id]} className={`shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface-muted)] ${classe}`}>
+        {url ? (
+          <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center">
+            <ImagemIcone className="h-5 w-5 text-[var(--color-muted-foreground)]" aria-hidden="true" />
+          </span>
+        )}
+      </button>
+    );
+  };
 
   const caixa = (f: Foto) => (
     <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer" aria-label={`${t("fotos.selecionar")} ${nomes[f.id]}`} checked={selecionadas.includes(f.id)} onChange={() => marcar(f.id)} />
@@ -125,8 +246,30 @@ export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFoto
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <BotaoIcone rotulo={todas ? t("fotos.limpar_selecao") : t("fotos.selecionar_todas")} icone={todas ? CheckSquare : Square} onClick={() => setMarcadas(todas ? [] : fotos.map((f) => f.id))} />
+        <div className="flex flex-wrap items-center gap-2">
+          {fotosFiltradas.length > 0 && (
+            <BotaoIcone rotulo={todas ? t("fotos.limpar_selecao") : t("fotos.selecionar_todas")} icone={todas ? CheckSquare : Square} onClick={() => setMarcadas(todas ? [] : fotosFiltradas.map((f) => f.id))} />
+          )}
+          {mostrarFiltros && (
+            <select
+              aria-label={t("galeria.filtro_todas")}
+              value={filtro}
+              onChange={(e) => {
+                setFiltro(e.target.value);
+                setAberta(null);
+                setMarcadas([]);
+              }}
+              className={`${campo} !w-auto min-w-44`}
+            >
+              <option value="todas">{t("galeria.filtro_todas")}</option>
+              <option value="obra">{t("galeria.filtro_obra")}</option>
+              <option value="acesso">{t("galeria.filtro_acesso")}</option>
+              {videos.length > 0 && <option value="videos">{t("galeria.videos")}</option>}
+              {opcoesEquipamento.map((op) => (
+                <option key={op.id} value={`eq:${op.id}`}>{op.rotulo}</option>
+              ))}
+            </select>
+          )}
           {selecionadas.length > 0 && (
             <>
               <span role="status" className="px-1 text-xs font-semibold">{t("fotos.selecionadas_n", { n: selecionadas.length })}</span>
@@ -136,17 +279,24 @@ export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFoto
             </>
           )}
         </div>
-        <div className="flex items-center gap-1">
-          <BotaoIcone rotulo={t("fotos.vista_miniaturas")} icone={LayoutGrid} ativo={visao === "miniaturas"} onClick={() => trocarVisao("miniaturas")} />
-          <BotaoIcone rotulo={t("fotos.vista_detalhes")} icone={Rows3} ativo={visao === "detalhes"} onClick={() => trocarVisao("detalhes")} />
-          <BotaoIcone rotulo={t("fotos.vista_lista")} icone={List} ativo={visao === "lista"} onClick={() => trocarVisao("lista")} />
-        </div>
+        {fotosFiltradas.length > 0 && (
+          <div className="flex items-center gap-1">
+            <BotaoIcone rotulo={t("fotos.vista_miniaturas")} icone={LayoutGrid} ativo={visao === "miniaturas"} onClick={() => trocarVisao("miniaturas")} />
+            <BotaoIcone rotulo={t("fotos.vista_detalhes")} icone={Rows3} ativo={visao === "detalhes"} onClick={() => trocarVisao("detalhes")} />
+            <BotaoIcone rotulo={t("fotos.vista_lista")} icone={List} ativo={visao === "lista"} onClick={() => trocarVisao("lista")} />
+          </div>
+        )}
       </div>
 
-      {visao === "miniaturas" ? (
+      {fotosFiltradas.length > 0 && (visao === "miniaturas" ? (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
-          {fotos.map((f, i) => (
-            <li key={f.id} title={nomes[f.id]} className={`relative overflow-hidden rounded-lg border-2 ${selecionadas.includes(f.id) ? "border-[var(--color-primary)]" : "border-transparent"}`}>
+          {fotosFiltradas.map((f, i) => (
+            <li
+              key={f.id}
+              title={nomes[f.id]}
+              onContextMenu={(e) => abrirMenuFoto(e, f)}
+              className={`relative overflow-hidden rounded-lg border-2 ${selecionadas.includes(f.id) ? "border-[var(--color-primary)]" : "border-transparent"}`}
+            >
               {miniatura(f, i, "block aspect-square w-full")}
               <span className="absolute top-1.5 left-1.5 flex">{caixa(f)}</span>
               {driveConectado && (
@@ -159,8 +309,8 @@ export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFoto
         </ul>
       ) : (
         <ul className="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
-          {fotos.map((f, i) => (
-            <li key={f.id} className="flex items-center gap-3 px-3 py-2">
+          {fotosFiltradas.map((f, i) => (
+            <li key={f.id} onContextMenu={(e) => abrirMenuFoto(e, f)} className="flex items-center gap-3 px-3 py-2">
               {caixa(f)}
               {visao === "detalhes" && miniatura(f, i, "h-16 w-16 rounded-lg")}
               <button type="button" onClick={() => setAberta(i)} className="min-w-0 flex-1 cursor-pointer text-left">
@@ -172,6 +322,22 @@ export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFoto
             </li>
           ))}
         </ul>
+      ))}
+
+      {videosVisiveis.length > 0 && (
+        <section className="space-y-2 pt-2">
+          <h3 className="text-sm font-bold">{t("galeria.videos")}</h3>
+          <ListaVideos
+            obraId={obra.id}
+            videos={videosVisiveis}
+            idioma={idioma}
+            driveConectado={driveConectado}
+            onLerVideoUrl={onLerVideoUrl}
+            onCopiarArquivo={onCopiarArquivo}
+            onCompartilharArquivo={onCompartilharArquivo}
+            onCopiarEnderecoDrive={onCopiarEnderecoDrive}
+          />
+        </section>
       )}
 
       {atual && aberta !== null && (
@@ -184,15 +350,27 @@ export function Galeria({ obra, fotos, idioma, driveConectado = false, onLerFoto
               <BotaoIcone rotulo={t("comum.fechar")} icone={X} onClick={() => setAberta(null)} />
             </div>
           </div>
-          <div className="flex min-h-0 flex-1 items-center justify-center gap-3">
+          <div
+            className="flex min-h-0 flex-1 select-none items-center justify-center gap-3"
+            onContextMenu={(e) => abrirMenuFoto(e, atual)}
+            onPointerDown={(e) => { swipeX.current = e.clientX; }}
+            onPointerUp={(e) => {
+              if (swipeX.current === null) return;
+              const dx = e.clientX - swipeX.current;
+              swipeX.current = null;
+              if (dx <= -50 && aberta < fotosFiltradas.length - 1) setAberta(aberta + 1);
+              if (dx >= 50 && aberta > 0) setAberta(aberta - 1);
+            }}
+          >
             <BotaoIcone rotulo={t("fotos.anterior")} icone={ChevronLeft} disabled={aberta === 0} onClick={() => setAberta(aberta - 1)} />
             <div className="flex h-full min-w-0 flex-1 items-center justify-center">
-              {grande ? <img src={grande} alt={nomes[atual.id]} className="max-h-full max-w-full object-contain" /> : <span className="text-sm">{t("comum.carregando")}</span>}
+              {grande ? <img src={grande} alt={nomes[atual.id]} draggable={false} className="max-h-full max-w-full object-contain" /> : <span className="text-sm">{t("comum.carregando")}</span>}
             </div>
-            <BotaoIcone rotulo={t("fotos.proxima")} icone={ChevronRight} disabled={aberta === fotos.length - 1} onClick={() => setAberta(aberta + 1)} />
+            <BotaoIcone rotulo={t("fotos.proxima")} icone={ChevronRight} disabled={aberta === fotosFiltradas.length - 1} onClick={() => setAberta(aberta + 1)} />
           </div>
         </div>
       )}
+      <MenuContexto estado={menuCtx} onFechar={() => setMenuCtx(null)} />
       <DuplaConfirmacao pedido={pedido} t={t} onFechar={() => setPedido(null)} />
     </div>
   );

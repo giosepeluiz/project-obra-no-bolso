@@ -62,6 +62,9 @@ interface ObraDao {
     @Query("DELETE FROM obras WHERE id = :id")
     suspend fun removerDefinitivo(id: String)
 
+    @Query("DELETE FROM obras WHERE id = :id")
+    suspend fun removerPorId(id: String)
+
     @Query("SELECT * FROM fotos WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY capturadaEm DESC")
     fun observarFotos(obraId: String): Flow<List<FotoEntity>>
 
@@ -71,7 +74,7 @@ interface ObraDao {
     @Query("SELECT * FROM videos_acesso WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadoEm DESC")
     suspend fun listarVideosDaObra(obraId: String): List<VideoAcessoEntity>
 
-    @Query("SELECT * FROM notas WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadaEm DESC")
+    @Query("SELECT * FROM notas WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY ordem ASC, criadaEm DESC")
     suspend fun listarNotasDaObra(obraId: String): List<NotaEntity>
 
     @Query("SELECT * FROM equipamentos WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadoEm DESC")
@@ -108,7 +111,7 @@ interface ObraDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarVideo(video: VideoAcessoEntity)
 
-    @Query("SELECT * FROM notas WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadaEm DESC")
+    @Query("SELECT * FROM notas WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY ordem ASC, criadaEm DESC")
     fun observarNotas(obraId: String): Flow<List<NotaEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

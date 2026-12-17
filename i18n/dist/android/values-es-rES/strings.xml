@@ -7,7 +7,7 @@
     <string name="aba_desenho" formatted="false">Boceto</string>
     <string name="aba_detalhes" formatted="false">Detalles</string>
     <string name="aba_equipamentos" formatted="false">Equipos</string>
-    <string name="aba_fotos" formatted="false">Fotos</string>
+    <string name="aba_fotos" formatted="false">Fotos y vídeos</string>
     <string name="aba_informacoes" formatted="false">Información</string>
     <string name="aba_itens" formatted="false">Encimera y logística</string>
     <string name="aba_localizacao" formatted="false">Ubicación</string>
@@ -67,13 +67,18 @@
     <string name="camera_aviso_tempo_real" formatted="false">Cada foto se guarda al disparar · {no_drive} en Drive, {enviando} enviando</string>
     <string name="camera_exposicao" formatted="false">Exposición</string>
     <string name="camera_grade" formatted="false">Cuadrícula de encuadre</string>
+    <string name="camera_gravar_video" formatted="false">Grabar vídeo</string>
     <string name="camera_lanterna" formatted="false">Linterna encendida</string>
     <string name="camera_limite_atingido" formatted="false">Límite de {max} fotos alcanzado en esta sección.</string>
+    <string name="camera_modo_foto" formatted="false">Foto</string>
+    <string name="camera_modo_video" formatted="false">Vídeo</string>
+    <string name="camera_parar_video" formatted="false">Detener vídeo</string>
     <string name="camera_tirar_sequencia" formatted="false">Tomar fotos en secuencia</string>
     <string name="camera_titulo_obra" formatted="false">Fotos de la obra</string>
     <string name="camera_trocar" formatted="false">Cambiar cámara</string>
     <string name="camera_zoom" formatted="false">Zoom</string>
     <string name="campo_cliente" formatted="false">Cliente</string>
+    <string name="campo_codigo" formatted="false">Código</string>
     <string name="campo_contato" formatted="false">Contacto en obra</string>
     <string name="campo_data_visita" formatted="false">Fecha de visita</string>
     <string name="campo_dono_obra" formatted="false">Propietario</string>
@@ -125,6 +130,7 @@
     <string name="comum_excluir" formatted="false">Eliminar</string>
     <string name="comum_fechar" formatted="false">Cerrar</string>
     <string name="comum_fechar_sem_salvar" formatted="false">Cerrar sin guardar</string>
+    <string name="comum_inicio" formatted="false">Inicio</string>
     <string name="comum_nao" formatted="false">No</string>
     <string name="comum_restaurar" formatted="false">Restaurar</string>
     <string name="comum_salvar" formatted="false">Guardar</string>
@@ -162,6 +168,7 @@
     <string name="conferencia_grupo_bancada" formatted="false">Encimera y medidas</string>
     <string name="conferencia_grupo_cliente" formatted="false">Cliente</string>
     <string name="conferencia_grupo_logistica" formatted="false">Logística y acceso</string>
+    <string name="conferencia_grupo_outros" formatted="false">Otros</string>
     <string name="conferencia_medidas" formatted="false">Medidas</string>
     <string name="conferencia_modulos_moveis" formatted="false">Módulos de los muebles</string>
     <string name="conferencia_na" formatted="false">N/A</string>
@@ -173,6 +180,7 @@
     <string name="conferencia_solicitar" formatted="false">Solicitar al cliente</string>
     <string name="conferencia_titulo" formatted="false">Comprobación antes de salir</string>
     <string name="conferencia_tomadas" formatted="false">Enchufes</string>
+    <string name="config_aba_personalizar" formatted="false">Personalizar</string>
     <string name="config_acessibilidade" formatted="false">Accesibilidad</string>
     <string name="config_adicionar_planilha" formatted="false">Añadir hoja</string>
     <string name="config_animacoes" formatted="false">Animaciones</string>
@@ -271,6 +279,7 @@
     <string name="drive_status_planilha" formatted="false">Solo de la hoja (aún no guardada en el dispositivo ni en Drive)</string>
     <string name="equipamentos_adicionar" formatted="false">+ Añadir equipo</string>
     <string name="equipamentos_adicionar_categoria" formatted="false">+ Añadir categoría</string>
+    <string name="equipamentos_adicionar_informacoes" formatted="false">Añadir información</string>
     <string name="equipamentos_anexar_pdf" formatted="false">Adjuntar PDF</string>
     <string name="equipamentos_confirmar_excluir" formatted="false">¿Eliminar este equipo?</string>
     <string name="equipamentos_confirmar_excluir_cat" formatted="false">¿Eliminar la categoría seleccionada del catálogo? Los equipos ya guardados en esta obra se conservan.</string>
@@ -284,6 +293,7 @@
     <string name="equipamentos_fornecido_nos" formatted="false">Suministrado por nuestra empresa</string>
     <string name="equipamentos_fotos" formatted="false">Añadir fotos</string>
     <string name="equipamentos_fotos_n" formatted="false">Fotos</string>
+    <string name="equipamentos_fotos_qtd" formatted="false">{n} foto(s)</string>
     <string name="equipamentos_gerenciar_categorias" formatted="false">Gestionar categorías</string>
     <string name="equipamentos_grupo" formatted="false">Grupo</string>
     <string name="equipamentos_instalacao" formatted="false">Instalación</string>
@@ -309,6 +319,7 @@
     <string name="equipamentos_tipo" formatted="false">Tipo</string>
     <string name="equipamentos_titulo" formatted="false">Equipos</string>
     <string name="equipamentos_vazio" formatted="false">Aún no hay equipos registrados.</string>
+    <string name="equipamentos_ver_fotos" formatted="false">Ver fotos</string>
     <string name="erro_acesso_revogado" formatted="false">Se revocó el acceso a Drive. Inicia sesión con Google de nuevo.</string>
     <string name="erro_drive_cheio" formatted="false">Tu Google Drive está lleno. Libera espacio y pulsa Intentar de nuevo.</string>
     <string name="erro_planilha_invalida" formatted="false">Esta hoja de cálculo no tiene el formato esperado.</string>
@@ -338,7 +349,11 @@
     <string name="fotos_vista_miniaturas" formatted="false">Miniaturas</string>
     <string name="frentes_mais" formatted="false">Aumentar frentes</string>
     <string name="frentes_menos" formatted="false">Reducir frentes</string>
+    <string name="galeria_filtro_acesso" formatted="false">Acceso a la obra</string>
+    <string name="galeria_filtro_obra" formatted="false">Fotos de la obra</string>
+    <string name="galeria_filtro_todas" formatted="false">Todas</string>
     <string name="galeria_selecionar" formatted="false">Seleccionar</string>
+    <string name="galeria_videos" formatted="false">Vídeos</string>
     <string name="instalacao_opcao1" formatted="false">Bajo encimera</string>
     <string name="instalacao_opcao2" formatted="false">Sobre encimera</string>
     <string name="instalacao_opcao3" formatted="false">Enrasado</string>
@@ -403,6 +418,10 @@
     <string name="lista_grupo_anteriores" formatted="false">Fechas anteriores</string>
     <string name="lista_grupo_hoje" formatted="false">Hoy</string>
     <string name="lista_grupo_sem_data" formatted="false">Sin fecha</string>
+    <string name="lista_menu_acoes" formatted="false">Acciones de la obra</string>
+    <string name="lista_menu_arquivar" formatted="false">Archivar</string>
+    <string name="lista_menu_editar" formatted="false">Editar</string>
+    <string name="lista_menu_selecionar" formatted="false">Seleccionar</string>
     <string name="lista_obras_atendidas" formatted="false">Obras registradas</string>
     <string name="lista_ordenar" formatted="false">Ordenar por</string>
     <string name="lista_ordenar_data_asc" formatted="false">Fecha (próximas primero)</string>
@@ -454,6 +473,13 @@
     <string name="logo_remover" formatted="false">Volver al logotipo de la app</string>
     <string name="logo_trocar" formatted="false">Cambiar logotipo</string>
     <string name="material_dica" formatted="false">Escriba la marca o el color</string>
+    <string name="menu_ctx_aviso_privado" formatted="false">Enlace copiado. Atención: este enlace es privado y solo puede abrirse con la cuenta de Google propietaria.</string>
+    <string name="menu_ctx_compartilhar" formatted="false">Compartir</string>
+    <string name="menu_ctx_copiado" formatted="false">Copiado al portapapeles.</string>
+    <string name="menu_ctx_copiar" formatted="false">Copiar</string>
+    <string name="menu_ctx_copiar_endereco" formatted="false">Copiar enlace</string>
+    <string name="menu_ctx_imprimir" formatted="false">Imprimir</string>
+    <string name="menu_ctx_sem_link_drive" formatted="false">El archivo aún no se ha subido a Google Drive.</string>
     <string name="nav_arquivo" formatted="false">Archivo</string>
     <string name="nav_obras" formatted="false">Obras</string>
     <string name="notas_adicionar" formatted="false">+ Añadir nota</string>
@@ -487,6 +513,49 @@
     <string name="notas_ver_video" formatted="false">Ver vídeo</string>
     <string name="obra_origem_android" formatted="false">Creada en móvil</string>
     <string name="obra_origem_pc" formatted="false">Creada en PC</string>
+    <string name="personalizar_check_adicionar" formatted="false">Añadir elemento</string>
+    <string name="personalizar_check_desc" formatted="false">Elija qué se revisa antes de salir de la obra: renombre, oculte, reordene o añada elementos.</string>
+    <string name="personalizar_check_descer" formatted="false">Bajar</string>
+    <string name="personalizar_check_editar" formatted="false">Editar lista</string>
+    <string name="personalizar_check_grupo" formatted="false">Grupo</string>
+    <string name="personalizar_check_mostrar" formatted="false">Mostrar</string>
+    <string name="personalizar_check_novo_item" formatted="false">Texto del nuevo elemento</string>
+    <string name="personalizar_check_ocultar" formatted="false">Ocultar</string>
+    <string name="personalizar_check_oculto" formatted="false">Oculto</string>
+    <string name="personalizar_check_restaurar" formatted="false">Restaurar lista por defecto</string>
+    <string name="personalizar_check_restaurar_confirmar" formatted="false">¿Volver la lista al valor por defecto? Se quitarán sus elementos personalizados.</string>
+    <string name="personalizar_check_subir" formatted="false">Subir</string>
+    <string name="personalizar_check_texto_item" formatted="false">Texto del elemento</string>
+    <string name="personalizar_check_texto_padrao" formatted="false">Déjelo vacío para usar el texto por defecto</string>
+    <string name="personalizar_check_titulo" formatted="false">Lista de verificación</string>
+    <string name="personalizar_check_titulo_modal" formatted="false">Editar lista de verificación</string>
+    <string name="personalizar_codigo_desc" formatted="false">Nombre del código que aparece en las obras. Por defecto es FO; cámbielo por OT, Pedido o lo que prefiera, o déjelo vacío para mostrar solo el número.</string>
+    <string name="personalizar_codigo_exemplo" formatted="false">Aparecerá así: {exemplo}</string>
+    <string name="personalizar_codigo_restaurar" formatted="false">Volver al valor por defecto (FO)</string>
+    <string name="personalizar_codigo_rotulo" formatted="false">Nombre del código</string>
+    <string name="personalizar_codigo_titulo" formatted="false">Identificación de la obra</string>
+    <string name="personalizar_equip_desc" formatted="false">Sume sus equipos a la base de la aplicación. Lo que importe se suma, nunca sustituye la base oficial. Acepta JSON, CSV y Excel.</string>
+    <string name="personalizar_equip_exemplo_json" formatted="false">Descargar ejemplo JSON</string>
+    <string name="personalizar_equip_exemplo_xlsx" formatted="false">Descargar ejemplo Excel</string>
+    <string name="personalizar_equip_importado" formatted="false">{n} equipos leídos del archivo y sumados a su base.</string>
+    <string name="personalizar_equip_importar" formatted="false">Importar archivo</string>
+    <string name="personalizar_equip_remover" formatted="false">Quitar mi base</string>
+    <string name="personalizar_equip_remover_confirmar" formatted="false">¿Quitar los equipos que importó? La base oficial se mantiene.</string>
+    <string name="personalizar_equip_titulo" formatted="false">Mi base de equipos</string>
+    <string name="personalizar_equip_total" formatted="false">Equipos suyos: {n}</string>
+    <string name="personalizar_exemplo_erro" formatted="false">No se pudo guardar el archivo de ejemplo.</string>
+    <string name="personalizar_exemplo_salvo" formatted="false">Archivo de ejemplo guardado.</string>
+    <string name="personalizar_intro" formatted="false">Adapte la aplicación a su trabajo. Si no cambia nada, todo sigue como está.</string>
+    <string name="personalizar_planilha_baixar" formatted="false">Descargar hoja modelo (Excel)</string>
+    <string name="personalizar_planilha_desc" formatted="false">Descargue la hoja en blanco, solo con las columnas que lee la aplicación. Súbala a Google Sheets y vincúlela en Opciones.</string>
+    <string name="personalizar_planilha_titulo" formatted="false">Hoja de rectificaciones (modelo)</string>
+    <string name="personalizar_sync_desc" formatted="false">Elija cada cuánto tiempo la aplicación revisa Google Drive y la hoja de cálculo. Vale en los dos dispositivos.</string>
+    <string name="personalizar_sync_dia" formatted="false">1 vez al día, al abrir la aplicación</string>
+    <string name="personalizar_sync_hora" formatted="false">Cada hora</string>
+    <string name="personalizar_sync_manual" formatted="false">Solo cuando yo lo pida</string>
+    <string name="personalizar_sync_min" formatted="false">Cada {n} minutos</string>
+    <string name="personalizar_sync_padrao" formatted="false">Automático (por defecto)</string>
+    <string name="personalizar_sync_titulo" formatted="false">Sincronización con Drive y la hoja de cálculo</string>
     <string name="planilha_abrir_navegador" formatted="false">Abrir en navegador</string>
     <string name="planilha_escolha_tecnico" formatted="false">Indique el Técnico de la agenda arriba para filtrar e importar solo sus obras futuras.</string>
     <string name="planilha_ler_agora" formatted="false">Leer agenda de la hoja</string>
@@ -581,6 +650,7 @@
     <string name="toast_lixeira_restaurada" formatted="false">Elemento(s) restaurado(s) de la Papelera.</string>
     <string name="toast_nota_excluida" formatted="false">Nota eliminada.</string>
     <string name="toast_nota_salva" formatted="false">Nota guardada con éxito.</string>
+    <string name="toast_obra_arquivada" formatted="false">Obra archivada.</string>
     <string name="toast_obra_atualizada" formatted="false">Cambios guardados con éxito.</string>
     <string name="toast_obra_concluida" formatted="false">¡Medición completada con éxito!</string>
     <string name="toast_obra_criada" formatted="false">¡Obra creada con éxito!</string>

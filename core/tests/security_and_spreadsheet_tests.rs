@@ -135,6 +135,8 @@ fn filtra_agenda_estritamente_por_data_tecnico_e_estado() {
         link_pasta_planilha: None,
         placa_do_cliente: false,
         lava_loica_do_cliente: false,
+        placa_texto: String::new(),
+        lava_loica_texto: String::new(),
         instalacao: String::new(),
         medida_corte: String::new(),
         tomada: String::new(),
@@ -233,4 +235,96 @@ impl PlanilhaApiRespStub {
             }],
         }
     }
+}
+
+#[test]
+fn id_deterministico_planilha_normaliza_e_evita_duplicacao() {
+    use obra_core::spreadsheet::id_deterministico_planilha;
+    let id1 = id_deterministico_planilha("planilha-123", "1736", "Fragmento Rústico", "17/12/2026");
+    let id2 = id_deterministico_planilha(" planilha-123 ", " 1736 ", "  FRAGMENTO   RUSTICO ", "18/12/2026");
+    let id_outro = id_deterministico_planilha("planilha-123", "1745", "Fragmento Rústico", "17/12/2026");
+    let sem_fo1 = id_deterministico_planilha("planilha-123", "", "João Silva", "17-12-2026");
+    let sem_fo2 = id_deterministico_planilha("planilha-123", "", "JOAO SILVA", "17-12-2026");
+    let sem_fo_data = id_deterministico_planilha("planilha-123", "", "JOAO SILVA", "18-12-2026");
+
+    assert!(id1.starts_with("sheet-"));
+    assert_eq!(id1.len(), 30);
+    assert_eq!(id1, id2);
+    assert_ne!(id1, id_outro);
+    assert_eq!(sem_fo1, sem_fo2);
+    assert_ne!(sem_fo1, sem_fo_data);
+}
+
+#[test]
+fn otimiza_colunas_placa_lava_loica_tomada_localizacao_e_pormenores_como_nota() {
+    use obra_core::spreadsheet::interpretar_equipamento_planilha;
+
+    let cel = |t: &str| CellDataApi {
+        formatted_value: Some(t.to_string()),
+        ..Default::default()
+    };
+    let headers = [
+        "FO", "CLIENTE", "ORC / FP", "MATERIAL", "ESP", "OBS", "LINK", "PLACA",
+        "LAVA LOICA", "INSTALACAO", "MEDIDAS", "TOMADAS", "TECNICO", "ESTADO",
+        "TELEFONE", "MORADA", "LOCALIZACAO",
+    ];
+    let row = vec![
+        cel("1800"),
+        cel("Cliente Otimizado"),
+        cel("26C/99"),
+        cel("Dekton"),
+        cel("2"),
+        cel("Portão estreito, avisar porteiro"),
+        cel("Pasta"),
+        cel("Bosch PIE611 Nossa Empresa"),
+        cel("Franke Maris 50x40"),
+        cel("Por baixo"),
+        cel("56x49"),
+        cel("2 tomadas Pretas"),
+        cel("Giosepe"),
+        cel("Agendado com o Cliente"),
+        cel("912345678"),
+        cel("Rua das Flores 12, Lisboa"),
+        cel("https://maps.google.com/maps?q=38.768120,-9.165940"),
+    ];
+    let aba = AbaApi {
+        properties: AbaProps {
+            title: "SEMANA 50 • 14.12 A 19.12".into(),
+        },
+        data: vec![GridDataApi {
+            row_data: vec![
+                RowDataApi {
+                    values: headers.iter().map(|h| cel(h)).collect(),
+                },
+                RowDataApi { values: row },
+            ],
+        }],
+    };
+    let obras = extrair_obras_da_aba(&aba);
+    assert_eq!(obras.len(), 1);
+    let o = &obras[0];
+    assert_eq!(o.instalacao, "INFERIOR");
+    assert_eq!(o.morada, "Rua das Flores 12, Lisboa");
+    assert_eq!(
+        o.link_morada.as_deref(),
+        Some("https://maps.google.com/maps?q=38.768120,-9.165940")
+    );
+    assert_eq!(o.notas.len(), 1);
+    assert_eq!(o.notas[0].texto, "Portão estreito, avisar porteiro");
+
+    let p = interpretar_equipamento_planilha(&o.placa_texto, &o.instalacao, &o.medida_corte);
+    assert!(p.presente && p.fornecido_empresa);
+    assert_eq!(p.modelo, "Bosch PIE611 Nossa Empresa");
+    assert_eq!(p.medida_corte, "56×49");
+
+    let l = interpretar_equipamento_planilha(&o.lava_loica_texto, &o.instalacao, &o.medida_corte);
+    assert!(l.presente && !l.fornecido_empresa);
+    assert_eq!(l.medida_corte, "50×40");
+    assert_eq!(l.instalacao, "INFERIOR");
+
+    let t_nao = interpretar_equipamento_planilha("NÃO", "", "");
+    assert!(!t_nao.presente);
+    let t_sim = interpretar_equipamento_planilha(&o.tomada, "", "");
+    assert!(t_sim.presente);
+    assert_eq!(t_sim.modelo, "2 tomadas Pretas");
 }

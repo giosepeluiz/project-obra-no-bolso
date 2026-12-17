@@ -221,6 +221,7 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         desenho: None,
         midia: None,
         drive_midia_file_id: None,
+        ordem: 0,
         criada_em: "2026-12-12T10:00:00Z".into(),
         atualizado_em: "2026-12-12T10:05:00Z".into(),
         atualizado_por: "cel".into(),
@@ -258,6 +259,9 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         nome_raiz: ChaveConfig::nova("OBRA NO BOLSO".into(), "pc", agora),
         itens_checklist: None,
         tecnicos: None,
+        rotulo_fo: None,
+        itens_conferencia: None,
+        intervalo_sincronia_min: Some(ChaveConfig::nova(15, "pc", agora)),
         categorias_equipamento: ChaveConfig::nova(categorias_iniciais("pc", agora), "pc", agora),
     };
     let mut cfg_pc = base.clone();
@@ -267,6 +271,12 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         atualizado_por: "pc".into(),
         versao: 2,
     };
+    cfg_pc.rotulo_fo = Some(ChaveConfig {
+        valor: "OS".into(),
+        atualizado_em: "2026-12-12T10:06:00Z".into(),
+        atualizado_por: "pc".into(),
+        versao: 2,
+    });
     let mut cfg_cel = base;
     cfg_cel.logotipo_canto = ChaveConfig {
         valor: "inferior_esquerdo".into(),
@@ -274,9 +284,17 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         atualizado_por: "cel".into(),
         versao: 2,
     };
+    cfg_cel.intervalo_sincronia_min = Some(ChaveConfig {
+        valor: 30,
+        atualizado_em: "2026-12-12T10:07:00Z".into(),
+        atualizado_por: "cel".into(),
+        versao: 2,
+    });
     let merged = merge_config(&cfg_pc, &cfg_cel);
     assert_eq!(merged.tema.valor, "escuro");
     assert_eq!(merged.logotipo_canto.valor, "inferior_esquerdo");
+    assert_eq!(merged.rotulo_fo.as_ref().map(|c| c.valor.as_str()), Some("OS"));
+    assert_eq!(merged.intervalo_sincronia_min.as_ref().map(|c| c.valor), Some(30));
 
     // T-056 correção de relógio 2h adiantado
     let corrigido = timestamp_corrigido_ms("2026-12-12T12:00:00Z", -7_200_000);
@@ -469,6 +487,7 @@ fn merge_obra_combina_itens_entre_pc_e_android_sem_perdas() {
         desenho: None,
         midia: None,
         drive_midia_file_id: None,
+        ordem: 0,
         criada_em: "2026-12-16T08:02:00Z".into(),
         atualizado_em: "2026-12-16T08:02:00Z".into(),
         atualizado_por: "android-1".into(),

@@ -1,0 +1,29 @@
+[
+  {
+    "categoria": "hobs",
+    "instalacao": "superior",
+    "marca": "Bosch",
+    "medida": "56x49",
+    "modelo": "PIE631FB1E",
+    "observacao": "Ejemplo de placa de inducción (medidas en cm)",
+    "referencia": "EJ-001"
+  },
+  {
+    "categoria": "sinks",
+    "instalacao": "inferior",
+    "marca": "Franke",
+    "medida": "50x40",
+    "modelo": "MRX 210-50",
+    "observacao": "Ejemplo de fregadero bajo encimera",
+    "referencia": "EJ-002"
+  },
+  {
+    "categoria": "sockets",
+    "instalacao": "à face",
+    "marca": "Evoline",
+    "medida": "21.5x8.8",
+    "modelo": "BackFlip USB-C",
+    "observacao": "Ejemplo de enchufe enrasado de encimera",
+    "referencia": "EJ-003"
+  }
+]

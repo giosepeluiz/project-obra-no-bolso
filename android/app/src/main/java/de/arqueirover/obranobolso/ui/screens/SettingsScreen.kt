@@ -99,6 +99,7 @@ import de.arqueirover.obranobolso.ui.common.SecaoLogotipo
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.rounded.Business
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -372,6 +373,7 @@ fun ConfiguracoesScreen(
         TabRow(selectedTabIndex = aba) {
             listOf(
                 Icons.Rounded.Palette to R.string.config_aparencia,
+                Icons.Rounded.Edit to R.string.config_aba_personalizar,
                 Icons.Rounded.Tune to R.string.config_opcoes_app,
                 Icons.Rounded.PrivacyTip to R.string.config_privacidade,
                 Icons.Rounded.Info to R.string.config_sobre,
@@ -385,7 +387,7 @@ fun ConfiguracoesScreen(
             }
         }
 
-        if (aba == 3) {
+        if (aba == 4) {
             SobreScreen()
             return@Column
         }
@@ -468,15 +470,13 @@ fun ConfiguracoesScreen(
                         }
                     }
                 }
-
-                Spacer(Modifier.height(4.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(4.dp))
-                Titulo(Icons.Rounded.Business, stringResource(R.string.logo_empresa))
-                SecaoLogotipo(config.logotipoEmpresa, prefs, scope)
             }
 
             if (aba == 1) {
+                PersonalizarAba(config, prefs, scope, config.idioma)
+            }
+
+            if (aba == 2) {
                 Titulo(Icons.Rounded.Storage, stringResource(R.string.espaco_titulo))
                 EspacoEmDisco()
                 Spacer(Modifier.height(4.dp))
@@ -794,7 +794,7 @@ fun ConfiguracoesScreen(
                 }
             }
 
-            if (aba == 2) {
+            if (aba == 3) {
                 Text(stringResource(R.string.privacidade_resumo), style = MaterialTheme.typography.bodyMedium)
                 HorizontalDivider()
                 SecaoAtualizacoesAndroid(config = config, prefs = prefs, scope = scope)

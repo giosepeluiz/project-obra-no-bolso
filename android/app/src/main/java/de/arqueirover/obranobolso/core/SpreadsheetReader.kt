@@ -3,6 +3,7 @@ package de.arqueirover.obranobolso.core
 import android.content.Context
 import de.arqueirover.obranobolso.data.AppDatabase
 import de.arqueirover.obranobolso.data.EquipamentoEntity
+import de.arqueirover.obranobolso.data.ItensObra
 import de.arqueirover.obranobolso.data.NotaEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,6 +42,8 @@ data class LinhaObraPlanilha(
     val pormenores: String,
     val placaCliente: Boolean,
     val lavaLoicaCliente: Boolean,
+    val placaTexto: String = "",
+    val lavaLoicaTexto: String = "",
     val instalacao: String,
     val medidaCorte: String,
     val tomada: String,
@@ -85,6 +88,7 @@ object LeitorPlanilha {
         "ESTADO",
         "TELEFONE",
         "MORADA",
+        "LOCALIZACAO",
         "PREVISAO DE ENTREGA",
         "NOTA 1",
         "NOTA 2",
@@ -105,6 +109,38 @@ object LeitorPlanilha {
             .replace(Regex("\\p{M}+"), "")
             .uppercase(Locale.ROOT)
         return norm.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
+    /** Chave canônica compartilhada com o app PC para evitar duplicatas de planilha no Drive. */
+    fun chaveCanonicaPlanilha(
+        spreadsheetId: String,
+        fo: String,
+        cliente: String,
+        dataVisita: String,
+    ): String {
+        val sp = spreadsheetId.trim()
+        val foN = removerAcentosMaiusculo(fo)
+        val cliN = removerAcentosMaiusculo(cliente)
+        return if (foN.isNotEmpty()) {
+            "$sp|$foN|$cliN"
+        } else {
+            val dataN = removerAcentosMaiusculo(dataVisita)
+            "$sp||$cliN|$dataN"
+        }
+    }
+
+    /** ID determinístico (`sheet-<24 hex SHA-256>`) idêntico ao gerado no app PC. */
+    fun idDeterministicoPlanilha(
+        spreadsheetId: String,
+        fo: String,
+        cliente: String,
+        dataVisita: String,
+    ): String {
+        val chave = chaveCanonicaPlanilha(spreadsheetId, fo, cliente, dataVisita)
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(chave.toByteArray(Charsets.UTF_8))
+        val hex = digest.take(12).joinToString("") { "%02x".format(it) }
+        return "sheet-$hex"
     }
 
     fun extrairIdPlanilha(entrada: String): String? {
@@ -128,13 +164,108 @@ object LeitorPlanilha {
         return when (compact) {
             "OBRA" -> "FO"
             "PEDRA" -> "MATERIAL"
+            "ESPESSURA" -> "ESP"
             "CONTACTO TELEFONICO", "CONTATO TELEFONICO" -> "TELEFONE"
+            "ENDERECO", "MORADA / LOCALIZACAO" -> "MORADA"
+            "LOCALIZACAO GPS", "GPS", "MAPA", "COORDENADAS" -> "LOCALIZACAO"
             "MENSAGEM 1" -> "NOTA 1"
             "MENSAGEM 2" -> "NOTA 2"
-            "OBS" -> "PORMENORES"
-            "LAVA-LOICA", "LAVA LOICA", "LAVA LOICAS" -> "LAVA-LOICAS"
+            "OBS", "OBS.", "OBSERVACAO", "OBSERVACOES", "DETALHES" -> "PORMENORES"
+            "PLACAS", "FOGAO" -> "PLACA"
+            "LAVA-LOICA", "LAVA LOICA", "LAVA LOICAS", "CUBA" -> "LAVA-LOICAS"
+            "MEDIDAS", "MEDIDA CORTE", "ENCASTRE", "MEDIDA DE ENCASTRE" -> "MEDIDA DE CORTE"
+            "TOMADAS", "TOMADA DE BANCADA" -> "TOMADA"
             else -> compact
         }
+    }
+
+    data class EquipamentoPlanilhaInfo(
+        val presente: Boolean,
+        val fornecidoEmpresa: Boolean,
+        val modelo: String,
+        val medidaCorte: String,
+        val instalacao: String,
+    )
+
+    fun normalizarInstalacao(bruto: String): String {
+        val norm = removerAcentosMaiusculo(bruto)
+        if (norm.isEmpty()) return ""
+        return when {
+            norm.contains("BAIXO") || norm.contains("INFERIOR") || norm.contains("SUBMONT") || norm.contains("UNDERMOUNT") -> "INFERIOR"
+            norm.contains("CIMA") || norm.contains("SUPERIOR") || norm.contains("SOBREPOST") || norm.contains("OVERMOUNT") -> "SUPERIOR"
+            norm.contains("FACE") || norm.contains("FLUSH") || norm == "RAS" -> "À FACE"
+            norm.contains("POUS") -> "POUSADO"
+            norm.contains("PEDRA") -> "EM PEDRA"
+            else -> ""
+        }
+    }
+
+    fun interpretarEquipamentoPlanilha(
+        valor: String,
+        instalacaoCol: String,
+        medidaCol: String,
+    ): EquipamentoPlanilhaInfo {
+        val limpo = valor.trim()
+        val norm = removerAcentosMaiusculo(limpo)
+        val instDaCelula = normalizarInstalacao(limpo)
+        val instFinal = instDaCelula.ifEmpty { normalizarInstalacao(instalacaoCol) }
+        val negativos = setOf("", "-", "--", "NAO", "N/A", "NA", "NENHUM", "NENHUMA", "SEM", "0", "FALSE", "NO")
+        if (norm in negativos) {
+            return EquipamentoPlanilhaInfo(false, false, "", "", instFinal)
+        }
+        val tokens = norm.split(Regex("[^A-Z0-9]+")).filter { it.isNotEmpty() }
+        val fornecidoEmpresa = tokens.any { it in setOf("NOSSA", "NOSSO", "EMPRESA", "FORNECIDO", "FORNECIDA", "FABRICA", "STOCK") }
+
+        val reMed = Regex("\\b(\\d{2,3}(?:[.,]\\d{1,2})?)\\s*[xX×]\\s*(\\d{2,3}(?:[.,]\\d{1,2})?)\\b")
+        val medCel = reMed.find(limpo)?.let { m ->
+            "${m.groupValues[1].replace(',', '.')}×${m.groupValues[2].replace(',', '.')}"
+        }
+        val medidaFinal = medCel ?: run {
+            val mCol = medidaCol.trim().replace(',', '.')
+            reMed.find(mCol)?.let { m -> "${m.groupValues[1]}×${m.groupValues[2]}" } ?: mCol
+        }
+
+        val genericos = setOf(
+            "OBRA", "SIM", "S", "X", "OK", "TRUE", "CLIENTE", "DO CLIENTE", "NO CLIENTE",
+            "NOSSA", "NOSSA EMPRESA", "EMPRESA", "FORNECIDO", "FORNECIDA", "FORNECIDO PELA EMPRESA",
+            "1", "2",
+        )
+        val modelo = if (norm in genericos) "" else limpo
+        return EquipamentoPlanilhaInfo(true, fornecidoEmpresa, modelo, medidaFinal, instFinal)
+    }
+
+    private fun extrairLinkOuCoordNoTexto(bruto: String): Pair<String, String?> {
+        val mUrl = Regex("https?://\\S+").find(bruto)
+        if (mUrl != null) {
+            val url = mUrl.value.trimEnd(',', ';', ')')
+            val limpo = (bruto.substring(0, mUrl.range.first) + bruto.substring(mUrl.range.last + 1))
+                .trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+            return limpo to url
+        }
+        val mCoord = Regex("(-?\\d{1,2}\\.\\d{3,})\\s*,\\s*(-?\\d{1,3}\\.\\d{3,})").find(bruto)
+        if (mCoord != null) {
+            val lat = mCoord.groupValues[1].toDoubleOrNull()
+            val lon = mCoord.groupValues[2].toDoubleOrNull()
+            if (lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0) {
+                val url = String.format(Locale.US, "https://coordenadas.arqueirover.de/?c=%.6f,%.6f", lat, lon)
+                val limpo = (bruto.substring(0, mCoord.range.first) + bruto.substring(mCoord.range.last + 1))
+                    .trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+                return limpo to url
+            }
+        }
+        return bruto.trim() to null
+    }
+
+    private fun linkPareceMapa(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val low = url.lowercase(Locale.ROOT)
+        return low.contains("coordenadas.arqueirover") ||
+            low.contains("maps.google") ||
+            low.contains("goo.gl") ||
+            low.contains("waze.com") ||
+            low.contains("maps.apple") ||
+            low.contains("tomtom") ||
+            low.contains("openstreetmap")
     }
 
     private fun mapearCabecalho(linha: List<CelulaPlanilha>): Map<String, Int> {
@@ -280,7 +411,18 @@ object LeitorPlanilha {
             val telefone = telLinhas.firstOrNull().orEmpty()
             val contato = telLinhas.drop(1).joinToString(" ")
             val moradaCell = mapa["MORADA"]?.let { row.getOrNull(it) }
+            val locCell = mapa["LOCALIZACAO"]?.let { row.getOrNull(it) }
+            val linkCell = mapa["LINK"]?.let { row.getOrNull(it) }
+            val (moradaLimpa, linkTextoMorada) = extrairLinkOuCoordNoTexto(ler("MORADA"))
+            val (_, linkTextoLoc) = extrairLinkOuCoordNoTexto(ler("LOCALIZACAO"))
+            val linkColMapa = linkCell?.hiperlink?.takeIf(::linkPareceMapa)
+            val linkMoradaFinal = locCell?.hiperlink
+                ?: moradaCell?.hiperlink
+                ?: linkTextoLoc
+                ?: linkTextoMorada
+                ?: linkColMapa
 
+            val pormenoresTexto = ler("PORMENORES")
             val notas = buildList {
                 for (colNota in listOf("NOTA 1", "NOTA 2")) {
                     val cel = mapa[colNota]?.let { row.getOrNull(it) } ?: continue
@@ -293,7 +435,18 @@ object LeitorPlanilha {
                     }
                     add(NotaPlanilha(tipo, txt))
                 }
+                if (pormenoresTexto.isNotEmpty() && none { it.texto.equals(pormenoresTexto, ignoreCase = true) }) {
+                    add(NotaPlanilha("nota", pormenoresTexto))
+                }
             }
+
+            val instRaw = ler("INSTALACAO")
+            val instFinal = normalizarInstalacao(instRaw).ifEmpty { instRaw }
+            val placaRaw = ler("PLACA")
+            val lavaRaw = ler("LAVA-LOICAS")
+            val medRaw = ler("MEDIDA DE CORTE")
+            val placaInfo = interpretarEquipamentoPlanilha(placaRaw, "", "")
+            val lavaInfo = interpretarEquipamentoPlanilha(lavaRaw, instFinal, medRaw)
 
             saida.add(
                 LinhaObraPlanilha(
@@ -305,19 +458,21 @@ object LeitorPlanilha {
                     orc = ler("ORC / FP"),
                     material = ler("MATERIAL"),
                     espessura = ler("ESP"),
-                    pormenores = ler("PORMENORES"),
-                    placaCliente = ler("PLACA").equals("OBRA", ignoreCase = true),
-                    lavaLoicaCliente = ler("LAVA-LOICAS").equals("OBRA", ignoreCase = true),
-                    instalacao = ler("INSTALACAO"),
-                    medidaCorte = ler("MEDIDA DE CORTE"),
+                    pormenores = pormenoresTexto,
+                    placaCliente = placaInfo.presente,
+                    lavaLoicaCliente = lavaInfo.presente,
+                    placaTexto = placaRaw,
+                    lavaLoicaTexto = lavaRaw,
+                    instalacao = instFinal,
+                    medidaCorte = medRaw,
                     tomada = ler("TOMADA"),
                     tecnico = ler("TECNICO"),
                     estado = ler("ESTADO"),
                     telefone = telefone,
                     contato = contato,
-                    morada = ler("MORADA"),
+                    morada = moradaLimpa,
                     apartamentoNegrito = moradaCell?.negritoTrecho,
-                    linkMorada = moradaCell?.hiperlink,
+                    linkMorada = linkMoradaFinal,
                     notas = notas,
                 ),
             )
@@ -552,11 +707,13 @@ object LeitorPlanilha {
         var importadas = 0
 
         for (linha in filtradas) {
+            val idDet = idDeterministicoPlanilha(spreadsheetId, linha.fo, linha.cliente, linha.diaBloco)
             val foNorm = removerAcentosMaiusculo(linha.fo)
             val cliNorm = removerAcentosMaiusculo(linha.cliente)
             val dataNorm = removerAcentosMaiusculo(linha.diaBloco)
             val jaExiste = existentes.any { o ->
-                (foNorm.isNotEmpty() && removerAcentosMaiusculo(o.fo) == foNorm && removerAcentosMaiusculo(o.cliente) == cliNorm) ||
+                o.id == idDet ||
+                    (foNorm.isNotEmpty() && removerAcentosMaiusculo(o.fo) == foNorm && removerAcentosMaiusculo(o.cliente) == cliNorm) ||
                     (cliNorm.isNotEmpty() && dataNorm.isNotEmpty() && removerAcentosMaiusculo(o.cliente) == cliNorm && removerAcentosMaiusculo(o.dataVisita) == dataNorm)
             }
             if (jaExiste) continue
@@ -585,6 +742,7 @@ object LeitorPlanilha {
                     observacoes = linha.pormenores,
                 ),
                 soPlanilha = true,
+                idFixo = idDet,
             )
             val agora = RegrasLocal.agoraIsoUtc()
             for (np in linha.notas) {
@@ -605,7 +763,12 @@ object LeitorPlanilha {
                     ),
                 )
             }
-            if (linha.placaCliente) {
+            val placaInfo = interpretarEquipamentoPlanilha(
+                linha.placaTexto.ifBlank { if (linha.placaCliente) "OBRA" else "" },
+                "",
+                "",
+            )
+            if (placaInfo.presente) {
                 db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
                         id = CoreBridgeNativo.novoId(),
@@ -614,19 +777,25 @@ object LeitorPlanilha {
                         categoriaId = "placa",
                         rotulo = "Placa",
                         marca = "",
-                        modelo = "",
+                        modelo = placaInfo.modelo,
                         referencia = "",
-                        origem = "cliente",
-                        medidaCorteCm = "",
+                        origem = if (placaInfo.fornecidoEmpresa) "fornecido" else "cliente",
+                        medidaCorteCm = placaInfo.medidaCorte,
                         observacao = "",
                         criadoEm = agora,
                         atualizadoEm = agora,
                         versao = 1L,
                         excluidoEm = null,
+                        instalacao = placaInfo.instalacao,
                     ),
                 )
             }
-            if (linha.lavaLoicaCliente) {
+            val lavaInfo = interpretarEquipamentoPlanilha(
+                linha.lavaLoicaTexto.ifBlank { if (linha.lavaLoicaCliente) "OBRA" else "" },
+                linha.instalacao,
+                linha.medidaCorte,
+            )
+            if (lavaInfo.presente) {
                 db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
                         id = CoreBridgeNativo.novoId(),
@@ -635,20 +804,21 @@ object LeitorPlanilha {
                         categoriaId = "lava-loica",
                         rotulo = "Lava-loiça",
                         marca = "",
-                        modelo = "",
+                        modelo = lavaInfo.modelo,
                         referencia = "",
-                        origem = "cliente",
-                        medidaCorteCm = linha.medidaCorte,
+                        origem = if (lavaInfo.fornecidoEmpresa) "fornecido" else "cliente",
+                        medidaCorteCm = lavaInfo.medidaCorte,
                         observacao = "",
                         criadoEm = agora,
                         atualizadoEm = agora,
                         versao = 1L,
                         excluidoEm = null,
-                        instalacao = linha.instalacao,
+                        instalacao = lavaInfo.instalacao,
                     ),
                 )
             }
-            if (linha.tomada.isNotBlank()) {
+            val tomadaInfo = interpretarEquipamentoPlanilha(linha.tomada, "", "")
+            if (tomadaInfo.presente) {
                 db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
                         id = CoreBridgeNativo.novoId(),
@@ -657,17 +827,23 @@ object LeitorPlanilha {
                         categoriaId = "tomada-bancada",
                         rotulo = "Tomada de bancada",
                         marca = "",
-                        modelo = "",
+                        modelo = tomadaInfo.modelo,
                         referencia = "",
-                        origem = "cliente",
-                        medidaCorteCm = "",
+                        origem = if (tomadaInfo.fornecidoEmpresa) "fornecido" else "cliente",
+                        medidaCorteCm = tomadaInfo.medidaCorte,
                         observacao = "",
                         criadoEm = agora,
                         atualizadoEm = agora,
                         versao = 1L,
                         excluidoEm = null,
+                        instalacao = tomadaInfo.instalacao,
                     ),
                 )
+                val itensAtualizado = ItensObra(criada.itensJson).let { itens ->
+                    val resp = itens.resposta("tomada-bancada")
+                    itens.responder("tomada-bancada", resp.copy(tem = true))
+                }
+                db.obraDao().salvar(criada.copy(itensJson = itensAtualizado))
             }
             importadas++
         }

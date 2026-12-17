@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { NovaObraPayload } from "../api/tauri";
 import { App } from "../App";
@@ -152,6 +152,11 @@ function criarMockApi(): ApiDesktop {
     lerMidiaNota: async () => { throw new Error("sem mock"); },
     sugerirEquipamentos: async () => [],
     importarCatalogo: async () => 0,
+    totalCatalogoProprio: async () => 0,
+    limparCatalogoProprio: async () => {},
+    exportarExemploCatalogo: async () => {},
+    exportarExemploPlanilha: async () => {},
+    arquivarObra: async () => {},
     listarEquipamentos: async () => [],
     salvarDigitalizacao: async () => { throw new Error("sem câmara"); },
     infoBase: async () => ({ total: 0, updatedAt: null }),
@@ -633,5 +638,99 @@ describe("Obra no Bolso Desktop UI", () => {
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
 
     await waitFor(() => expect(lixo).toHaveBeenCalledTimes(1));
+  });
+
+  it("botão direito na obra abre Editar, Selecionar, Arquivar e Excluir, e cada ação funciona", async () => {
+    const user = userEvent.setup();
+    const api = criarMockApi();
+    const arquivar = vi.spyOn(api, "arquivarObra");
+    const lixo = vi.spyOn(api, "moverObraLixeira");
+    render(<App api={api} />);
+
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+    const item = screen.getByRole("button", { name: /COZINHA SILVA/ });
+
+    fireEvent.contextMenu(item);
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Editar", "Selecionar", "Arquivar", "Excluir"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Arquivar" }));
+    await waitFor(() => expect(arquivar).toHaveBeenCalledWith("obra-1"));
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /COZINHA SILVA/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Selecionar" }));
+    expect(screen.getByRole("button", { name: /Excluir \(1\)/ })).toBeInTheDocument();
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /COZINHA SILVA/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(lixo).toHaveBeenCalledTimes(1));
+  });
+
+  it("Personalizar: troca o código FO por OS, deixa vazio, volta ao padrão e muda a sincronia", async () => {
+    const user = userEvent.setup();
+    const api = criarMockApi();
+    const salvar = vi.spyOn(api, "salvarConfig");
+    render(<App api={api} />);
+
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+    await user.click(screen.getByRole("button", { name: /Configurações/i }));
+    await user.click(screen.getByRole("button", { name: "Personalizar" }));
+
+    const campoCodigo = screen.getByLabelText("Nome do código");
+    expect(campoCodigo).toHaveValue("FO");
+    expect(screen.queryByRole("button", { name: /Voltar ao padrão/ })).not.toBeInTheDocument();
+
+    await user.clear(campoCodigo);
+    await user.type(campoCodigo, "OS");
+    await user.tab();
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ jobCodeLabel: expect.objectContaining({ value: "OS", version: 1 }) })));
+    expect(screen.getByText("Aparece assim: OS 1280")).toBeInTheDocument();
+
+    await user.clear(campoCodigo);
+    await user.tab();
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ jobCodeLabel: expect.objectContaining({ value: "", version: 2 }) })));
+    expect(screen.getByText("Aparece assim: 1280")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Voltar ao padrão/ }));
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ jobCodeLabel: null })));
+    expect(screen.getByLabelText("Nome do código")).toHaveValue("FO");
+
+    const sync = screen.getByLabelText("Sincronização com o Drive e a planilha");
+    expect(sync).toHaveValue("padrao");
+    await user.selectOptions(sync, "1440");
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ syncIntervalMinutes: expect.objectContaining({ value: 1440 }) })));
+    await user.selectOptions(sync, "0");
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ syncIntervalMinutes: expect.objectContaining({ value: 0 }) })));
+    await user.selectOptions(sync, "padrao");
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ syncIntervalMinutes: null })));
+  });
+
+  it("Personalizar: o checklist de conferência pode ocultar e adicionar itens, e a aba Conferência obedece", async () => {
+    const user = userEvent.setup();
+    const api = criarMockApi();
+    render(<App api={api} />);
+
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+    await user.click(screen.getByRole("tab", { name: "Conferência" }));
+    expect(screen.getByText("Estacionamento")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Configurações/i }));
+    await user.click(screen.getByRole("button", { name: "Personalizar" }));
+    await user.click(screen.getByRole("button", { name: "Editar checklist" }));
+    const dlg = screen.getByRole("dialog", { name: "Editar checklist de conferência" });
+
+    // Oculta "Estacionamento" (último item) e cria um item novo.
+    const linhas = within(dlg).getAllByRole("listitem");
+    await user.click(within(linhas[linhas.length - 1]).getByRole("button", { name: "Ocultar" }));
+    await user.type(within(dlg).getByLabelText("Texto do novo item"), "Água e luz ligadas");
+    await user.click(within(dlg).getByRole("button", { name: "Adicionar item" }));
+    await user.click(within(dlg).getByRole("button", { name: "Salvar" }));
+
+    await user.click(screen.getAllByRole("button", { name: "Fechar" })[0]);
+    await user.click(screen.getByRole("tab", { name: "Conferência" }));
+    expect(screen.queryByText("Estacionamento")).not.toBeInTheDocument();
+    expect(screen.getByText("Água e luz ligadas")).toBeInTheDocument();
+    expect(screen.getByText("Medidas")).toBeInTheDocument();
   });
 });

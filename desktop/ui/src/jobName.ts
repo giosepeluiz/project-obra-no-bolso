@@ -1,10 +1,14 @@
-// Nome automático da retificação (espelha core/src/regras/nome.rs).
+// Nome automático da retificação (espelha core/src/rules/name.rs).
+import { codigoComRotulo, limparCodigo, ROTULO_PADRAO } from "./jobLabel";
+
 export const MAX_FO = 5;
 
-export const limparFo = (fo: string) => fo.replace(/\D/g, "").slice(0, MAX_FO);
+/** No padrão "FO" o código é só número (até 5 algarismos); com outro nome, aceita letras e símbolos simples. */
+export const limparFo = (fo: string, rotulo: string = ROTULO_PADRAO) =>
+  rotulo === ROTULO_PADRAO ? fo.replace(/\D/g, "").slice(0, MAX_FO) : limparCodigo(fo);
 
-export function nomeAutomatico(fo: string, cliente: string, dono: string): string {
-  const numero = fo.trim().replace(/^fo/i, "").trim();
+export function nomeAutomatico(fo: string, cliente: string, dono: string, rotulo: string = ROTULO_PADRAO): string {
+  const codigo = codigoComRotulo(fo, rotulo);
   const pessoas = [cliente.trim(), dono.trim()].filter(Boolean).join(" / ");
-  return [numero && `FO ${numero}`, pessoas].filter(Boolean).join(" – ").toUpperCase();
+  return [codigo, pessoas].filter(Boolean).join(" – ").toUpperCase();
 }

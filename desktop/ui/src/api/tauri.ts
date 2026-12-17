@@ -60,6 +60,7 @@ export interface EquipamentoPayload {
   providedByCompany: boolean;
   cutoutSize: string;
   notes: string;
+  noteId?: string | null;
 }
 
 export interface NotaDesenhoPayload {
@@ -81,6 +82,7 @@ export interface ApiDesktop {
   adicionarNota: (obraId: string, tipo: TipoNota, texto: string, comoAcesso: boolean) => Promise<Obra>;
   editarNota: (obraId: string, notaId: string, novoTexto: string) => Promise<Obra>;
   excluirNota: (obraId: string, notaId: string) => Promise<Obra>;
+  reordenarNotas?: (obraId: string, notaIds: string[]) => Promise<Obra>;
   salvarEquipamento: (input: EquipamentoPayload) => Promise<Obra>;
   excluirEquipamento: (obraId: string, equipamentoId: string) => Promise<Obra>;
   adicionarCategoria: (rotulo: string, grupo: string) => Promise<CategoriaEquipamento[]>;
@@ -95,6 +97,10 @@ export interface ApiDesktop {
     mutarAudioVideo: boolean
   ) => Promise<{ job: Obra; warnings: string[]; filesAdded: number }>;
   lerFotoDataUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
+  lerVideoAcesso?: (obraId: string, videoId: string) => Promise<string>;
+  copiarArquivoClipboard?: (obraId: string, tipo: "photo" | "video", itemId: string) => Promise<void>;
+  compartilharArquivoWindows?: (obraId: string, tipo: "photo" | "video", itemId: string) => Promise<void>;
+  imprimirArquivoWindows?: (obraId: string, tipo: "photo", itemId: string) => Promise<void>;
   lerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
   exportarFotosSelecionadas: (
     obraId: string,
@@ -125,6 +131,11 @@ export interface ApiDesktop {
   lerMidiaNota: (obraId: string, notaId: string) => Promise<string>;
   sugerirEquipamentos: (consulta: string) => Promise<ItemCatalogo[]>;
   importarCatalogo: (origem: string) => Promise<number>;
+  totalCatalogoProprio: () => Promise<number>;
+  limparCatalogoProprio: () => Promise<void>;
+  exportarExemploCatalogo: (formato: "json" | "xlsx", idioma: string, destino: string) => Promise<void>;
+  exportarExemploPlanilha: (destino: string) => Promise<void>;
+  arquivarObra: (obraId: string) => Promise<void>;
   listarEquipamentos: () => Promise<ItemCatalogo[]>;
   infoBase: () => Promise<import("../types").InfoBase>;
   atualizarBase: (forcar: boolean) => Promise<import("../types").InfoBase>;
@@ -173,6 +184,7 @@ export const apiTauri: ApiDesktop = {
     invoke("adicionar_nota_cmd", { obraId, tipo, texto, comoAcesso }),
   editarNota: (obraId, notaId, novoTexto) => invoke("editar_nota_cmd", { obraId, notaId, novoTexto }),
   excluirNota: (obraId, notaId) => invoke("excluir_nota_cmd", { obraId, notaId }),
+  reordenarNotas: (obraId, notaIds) => invoke("reordenar_notas_cmd", { obraId, notaIds }),
   salvarEquipamento: (input) => invoke("salvar_equipamento_cmd", { input }),
   excluirEquipamento: (obraId, equipamentoId) =>
     invoke("excluir_equipamento_cmd", { obraId, equipamentoId }),
@@ -187,6 +199,13 @@ export const apiTauri: ApiDesktop = {
   lerMiniaturaAnexo: (obraId, anexoId) => invoke("ler_miniatura_anexo_cmd", { obraId, anexoId }),
   lerFotoDataUrl: (obraId, fotoId, miniatura) =>
     invoke("ler_foto_data_url_cmd", { obraId, fotoId, miniatura }),
+  lerVideoAcesso: (obraId, videoId) => invoke("ler_video_acesso_cmd", { obraId, videoId }),
+  copiarArquivoClipboard: (obraId, tipo, itemId) =>
+    invoke("copiar_arquivo_clipboard_cmd", { obraId, tipo, itemId }),
+  compartilharArquivoWindows: (obraId, tipo, itemId) =>
+    invoke("compartilhar_arquivo_windows_cmd", { obraId, tipo, itemId }),
+  imprimirArquivoWindows: (obraId, tipo, itemId) =>
+    invoke("imprimir_arquivo_windows_cmd", { obraId, tipo, itemId }),
   exportarFotosSelecionadas: (obraId, fotoIds, destino, emZip) =>
     invoke("exportar_fotos_selecionadas_cmd", { obraId, fotoIds, destino, emZip }),
   exportarPastaObraPc: (obraId, pastaDestinoRaiz) =>
@@ -217,6 +236,11 @@ export const apiTauri: ApiDesktop = {
   lerMidiaNota: (obraId, notaId) => invoke("ler_midia_nota_cmd", { obraId, notaId }),
   sugerirEquipamentos: (consulta) => invoke("sugerir_equipamentos_cmd", { consulta }),
   importarCatalogo: (origem) => invoke("importar_catalogo_cmd", { origem }),
+  totalCatalogoProprio: () => invoke("total_catalogo_proprio_cmd"),
+  limparCatalogoProprio: () => invoke("limpar_catalogo_proprio_cmd"),
+  exportarExemploCatalogo: (formato, idioma, destino) => invoke("exportar_exemplo_catalogo_cmd", { formato, idioma, destino }),
+  exportarExemploPlanilha: (destino) => invoke("exportar_exemplo_planilha_cmd", { destino }),
+  arquivarObra: (obraId) => invoke("arquivar_obra_cmd", { obraId }),
   listarEquipamentos: () => invoke("listar_equipamentos_cmd"),
   infoBase: () => invoke("info_base_cmd"),
   atualizarBase: (forcar) => invoke("atualizar_base_cmd", { forcar }),

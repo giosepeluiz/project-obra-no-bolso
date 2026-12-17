@@ -5,7 +5,7 @@
     <string name="aba_dados_historico" formatted="false">Data &amp; History</string>
     <string name="aba_desenho" formatted="false">Sketch</string>
     <string name="aba_equipamentos" formatted="false">Appliances</string>
-    <string name="aba_fotos" formatted="false">Photos</string>
+    <string name="aba_fotos" formatted="false">Photos &amp; videos</string>
     <string name="aba_localizacao" formatted="false">Location</string>
     <string name="aba_notas" formatted="false">Notes</string>
     <string name="aba_predio" formatted="false">Apartments</string>
@@ -163,14 +163,14 @@
     <string name="lista_tipo_obra" formatted="false">Single job</string>
     <string name="lista_tipo_predio" formatted="false">Building (multiple apartments)</string>
     <string name="lista_titulo" formatted="false">Jobs</string>
-    <string name="lista_vazio" formatted="false">No rectification has been added yet.</string>
+    <string name="lista_vazio" formatted="false">No jobs yet. Tap + Add Measurement.</string>
     <string name="lixeira_col_data" formatted="false">Moved at</string>
     <string name="lixeira_col_item" formatted="false">Item</string>
     <string name="lixeira_col_obra" formatted="false">Job</string>
     <string name="lixeira_col_tipo" formatted="false">Type</string>
     <string name="lixeira_confirmar_limpar" formatted="false">Type LIMPAR to confirm permanent deletion.</string>
     <string name="lixeira_limpar" formatted="false">Empty bin</string>
-    <string name="lixeira_restaurar_selecionados">Restore selected</string>
+    <string name="lixeira_restaurar_selecionados" formatted="false">Restore selected</string>
     <string name="lixeira_titulo" formatted="false">Bin</string>
     <string name="lixeira_vazia" formatted="false">The Bin is empty.</string>
     <string name="localizacao_abrir_mapa" formatted="false">Open in browser</string>
@@ -195,13 +195,13 @@
     <string name="notas_tipo_nota" formatted="false">Note</string>
     <string name="notas_tipo_solicitar" formatted="false">Request from client</string>
     <string name="notas_titulo" formatted="false">Notes</string>
-    <string name="notas_vazio" formatted="false">No notes yet.</string>
+    <string name="notas_vazio" formatted="false">No notes recorded.</string>
     <string name="predio_adicionar_apartamento" formatted="false">+ Add apartment</string>
     <string name="predio_apartamento_placeholder" formatted="false">e.g. 2nd Left, Ground Right</string>
     <string name="predio_modo_equipamentos" formatted="false">Appliances scope</string>
     <string name="predio_no_predio" formatted="false">Whole building</string>
     <string name="predio_por_apartamento" formatted="false">Per apartment</string>
-    <string name="privacidade_resumo" formatted="false">Obra no Bolso has no backend server and collects no personal data, telemetry or ads. Everything stays stored locally on this device. If you choose to connect your Google account, files are uploaded straight to your own Google Drive using the minimal drive.file scope. You can export or delete local data in Settings.</string>
+    <string name="privacidade_resumo" formatted="false">Obra no Bolso has no backend server and collects no personal data, telemetry or ads. Everything stays stored locally on this device. If you choose to connect your Google account, files are uploaded straight to your own Google Drive using the minimal drive.file scope. You can export or delete local data in Settings. The cut-out list is downloaded from Google Drive once a day, without sending any of your data.</string>
     <string name="retificacao_concluir" formatted="false">Complete measurement</string>
     <string name="retificacao_enviar_arquivos_pc" formatted="false">Upload files</string>
     <string name="retificacao_estado_concluida" formatted="false">Completed</string>
@@ -252,7 +252,7 @@
     <string name="itens_tipo_resposta" formatted="false">Answer type</string>
     <string name="itens_tipo_simNao" formatted="false">Yes or no</string>
     <string name="itens_tipo_lado" formatted="false">Yes or no, with side</string>
-    <string name="itens_tipo_nivel" formatted="false">Yes or no, with a note</string>
+    <string name="itens_tipo_nivel" formatted="false">Difficulty and note</string>
     <string name="itens_f_rodatampos" formatted="false">Upstands</string>
     <string name="itens_f_rasgos" formatted="false">Drainer grooves</string>
     <string name="itens_f_rebaixo" formatted="false">Recessed drainer</string>
@@ -265,32 +265,32 @@
     <string name="itens_f_grua" formatted="false">Needs a crane or lifting platform</string>
     <string name="itens_f_elevador" formatted="false">Fits in the lift</string>
     <string name="itens_f_escadas" formatted="false">Fits up the stairs</string>
-    <string name="itens_editar">Edit item</string>
-    <string name="itens_excluir">Delete item</string>
-    <string name="itens_confirmar_excluir">Delete this item? Answers already given on jobs are kept.</string>
-    <string name="notas_gravar_audio">Record audio</string>
-    <string name="notas_gravar_video">Record video</string>
-    <string name="notas_parar">Stop and keep</string>
-    <string name="notas_gravando">Recording</string>
-    <string name="notas_ouvir">Listen</string>
-    <string name="notas_ver_video">Watch video</string>
-    <string name="notas_erro_midia">Could not use the microphone or camera. Check the permission.</string>
-    <string name="notas_confirmar_excluir_gravacao">Delete this recording?</string>
-    <string name="notas_gravacao_audio">Audio</string>
-    <string name="notas_gravacao_video">Video</string>
-    <string name="notas_parar_ouvir">Stop</string>
-    <string name="itens_restaurar">Restore default items</string>
-    <string name="catalogo_nome">Appliance (brand and model)</string>
-    <string name="catalogo_ler_foto">Read from a photo</string>
-    <string name="catalogo_lendo">Reading the photo…</string>
-    <string name="catalogo_importar">Import list</string>
-    <string name="catalogo_importada">Appliances in the list</string>
-    <string name="catalogo_nao_reconhecido">Could not recognise the model in this photo.</string>
-    <string name="catalogo_lido">Read in the photo</string>
-    <string name="catalogo_usar">Use</string>
-    <string name="catalogo_invalida">The file has no valid list (brand;model).</string>
+    <string name="itens_editar" formatted="false">Edit item</string>
+    <string name="itens_excluir" formatted="false">Delete item</string>
+    <string name="itens_confirmar_excluir" formatted="false">Delete this item? Answers already given on jobs are kept.</string>
+    <string name="notas_gravar_audio" formatted="false">Record audio</string>
+    <string name="notas_gravar_video" formatted="false">Record video</string>
+    <string name="notas_parar" formatted="false">Stop and keep</string>
+    <string name="notas_gravando" formatted="false">Recording</string>
+    <string name="notas_ouvir" formatted="false">Listen</string>
+    <string name="notas_ver_video" formatted="false">Watch video</string>
+    <string name="notas_erro_midia" formatted="false">Could not use the microphone or camera. Check the permission.</string>
+    <string name="notas_confirmar_excluir_gravacao" formatted="false">Delete this recording?</string>
+    <string name="notas_gravacao_audio" formatted="false">Audio</string>
+    <string name="notas_gravacao_video" formatted="false">Video</string>
+    <string name="notas_parar_ouvir" formatted="false">Stop</string>
+    <string name="itens_restaurar" formatted="false">Restore default items</string>
+    <string name="catalogo_nome" formatted="false">Appliance (brand and model)</string>
+    <string name="catalogo_ler_foto" formatted="false">Read from a photo</string>
+    <string name="catalogo_lendo" formatted="false">Reading the photo…</string>
+    <string name="catalogo_importar" formatted="false">Import list</string>
+    <string name="catalogo_importada" formatted="false">Appliances in the list</string>
+    <string name="catalogo_nao_reconhecido" formatted="false">Could not recognise the model in this photo.</string>
+    <string name="catalogo_lido" formatted="false">Read in the photo</string>
+    <string name="catalogo_usar" formatted="false">Use</string>
+    <string name="catalogo_invalida" formatted="false">The file has no valid list (brand;model).</string>
     <string name="arquivo_titulo" formatted="false">Archive</string>
-    <string name="arquivo_vazio">No archived jobs.</string>
+    <string name="arquivo_vazio" formatted="false">No archived jobs.</string>
     <string name="config_titulo_curto" formatted="false">Settings</string>
     <string name="config_dados_moveis" formatted="false">Upload over mobile data</string>
     <string name="comum_mais" formatted="false">More options</string>
@@ -330,17 +330,17 @@
     <string name="predio_vazio" formatted="false">No apartments yet.</string>
     <string name="whatsapp_enviar">Send to WhatsApp</string>
     <string name="whatsapp_erro">Could not prepare the file to send.</string>
-    <string name="campo_tipologia">Job type</string>
-    <string name="campo_predio">Building</string>
-    <string name="campo_telefone_dono">Owner phone</string>
-    <string name="campo_nome_automatico">Fill in FO, client or owner</string>
-    <string name="frentes_menos">Decrease fronts</string>
-    <string name="frentes_mais">Increase fronts</string>
-    <string name="tecnicos_gerenciar">Manage technicians</string>
-    <string name="tecnicos_nome">Technician name</string>
-    <string name="tecnicos_vazio">No technicians yet.</string>
-    <string name="tecnicos_confirmar_editar">Rename this technician? Existing jobs are not changed.</string>
-    <string name="tecnicos_confirmar_excluir">Remove this technician from the list? Existing jobs are not changed.</string>
+    <string name="campo_tipologia" formatted="false">Job type</string>
+    <string name="campo_predio" formatted="false">Building</string>
+    <string name="campo_telefone_dono" formatted="false">Owner phone</string>
+    <string name="campo_nome_automatico" formatted="false">Fill in FO, client or owner</string>
+    <string name="frentes_menos" formatted="false">Decrease fronts</string>
+    <string name="frentes_mais" formatted="false">Increase fronts</string>
+    <string name="tecnicos_gerenciar" formatted="false">Manage technicians</string>
+    <string name="tecnicos_nome" formatted="false">Technician name</string>
+    <string name="tecnicos_vazio" formatted="false">No technicians yet.</string>
+    <string name="tecnicos_confirmar_editar" formatted="false">Rename this technician? Existing jobs are not changed.</string>
+    <string name="tecnicos_confirmar_excluir" formatted="false">Remove this technician from the list? Existing jobs are not changed.</string>
     <string-array name="instalacao_opcoes">
         <item>Undermount</item>
         <item>Top mount</item>
@@ -354,14 +354,14 @@
     <string name="secao_visita">Visit and location</string>
     <string name="retificacao_descartar">Discard what you filled in?</string>
     <string name="comum_descartar">Discard</string>
-    <string name="logo_empresa">Company logo</string>
-    <string name="logo_apoio">Shown instead of the app logo. PNG or JPG up to 5 MB.</string>
-    <string name="logo_enviar">Upload logo</string>
-    <string name="logo_trocar">Change logo</string>
-    <string name="logo_remover">Use the app logo again</string>
-    <string name="logo_recusado">Image not accepted. Use PNG or JPG up to 5 MB.</string>
-    <string name="logo_confirmar_trocar">Replace the company logo?</string>
-    <string name="logo_confirmar_remover">Remove the company logo and use the app logo?</string>
+    <string name="logo_empresa" formatted="false">Company logo</string>
+    <string name="logo_apoio" formatted="false">Shown instead of the app logo. PNG or JPG up to 5 MB.</string>
+    <string name="logo_enviar" formatted="false">Upload logo</string>
+    <string name="logo_trocar" formatted="false">Change logo</string>
+    <string name="logo_remover" formatted="false">Use the app logo again</string>
+    <string name="logo_recusado" formatted="false">Image not accepted. Use PNG or JPG up to 5 MB.</string>
+    <string name="logo_confirmar_trocar" formatted="false">Replace the company logo?</string>
+    <string name="logo_confirmar_remover" formatted="false">Remove the company logo and use the app logo?</string>
     <string name="dados_titulo">Use mobile data?</string>
     <string name="dados_pergunta">You are on mobile data and there are uploads to Drive waiting. Do you really want to use mobile data?</string>
     <string name="dados_sim">Yes, use it</string>
@@ -377,181 +377,181 @@
     <string name="equip_sem_texto">No text was recognised.</string>
     <string name="equip_sem_digitalizador">Scanner unavailable. It needs Google Play services and, the first time, an internet connection.</string>
     <string name="equip_enviar">Send PDF</string>
-    <string name="galeria_selecionar">Select</string>
-    <string name="itens_f_dificuldade_escadas">Trouble with the stairs</string>
-    <string name="desenho_ferramenta">Pen type</string>
-    <string name="desenho_cor">Colour</string>
-    <string name="desenho_espessura">Line width</string>
-    <string name="desenho_confirmar_limpar">Clear the whole drawing?</string>
-    <string name="desenho_f_lapis">Pencil</string>
-    <string name="desenho_f_caneta">Pen</string>
-    <string name="desenho_f_giz">Chalk</string>
-    <string name="desenho_f_pincel">Brush</string>
-    <string name="desenho_f_canetao">Marker</string>
-    <string name="desenho_f_borracha">Eraser</string>
-    <string name="desenho_f_texto">Text</string>
-    <string name="desenho_cor_preto">Black</string>
-    <string name="desenho_cor_marinho">Navy</string>
-    <string name="desenho_cor_azul">Blue</string>
-    <string name="desenho_cor_verde">Green</string>
-    <string name="desenho_cor_vermelho">Red</string>
-    <string name="desenho_cor_laranja">Orange</string>
-    <string name="desenho_cor_amarelo">Yellow</string>
-    <string name="desenho_cor_roxo">Purple</string>
-    <string name="desenho_cor_castanho">Brown</string>
-    <string name="desenho_cor_cinza">Grey</string>
-    <string name="arquivo_explicacao">Jobs arrive here 2 days after being created and go to the Bin after 15 days.</string>
-    <string name="arquivo_desarquivar">Unarchive</string>
+    <string name="galeria_selecionar" formatted="false">Select</string>
+    <string name="itens_f_dificuldade_escadas" formatted="false">Trouble with the stairs</string>
+    <string name="desenho_ferramenta" formatted="false">Pen type</string>
+    <string name="desenho_cor" formatted="false">Colour</string>
+    <string name="desenho_espessura" formatted="false">Line width</string>
+    <string name="desenho_confirmar_limpar" formatted="false">Clear the whole drawing?</string>
+    <string name="desenho_f_lapis" formatted="false">Pencil</string>
+    <string name="desenho_f_caneta" formatted="false">Pen</string>
+    <string name="desenho_f_giz" formatted="false">Chalk</string>
+    <string name="desenho_f_pincel" formatted="false">Brush</string>
+    <string name="desenho_f_canetao" formatted="false">Marker</string>
+    <string name="desenho_f_borracha" formatted="false">Eraser</string>
+    <string name="desenho_f_texto" formatted="false">Text</string>
+    <string name="desenho_cor_preto" formatted="false">Black</string>
+    <string name="desenho_cor_marinho" formatted="false">Navy</string>
+    <string name="desenho_cor_azul" formatted="false">Blue</string>
+    <string name="desenho_cor_verde" formatted="false">Green</string>
+    <string name="desenho_cor_vermelho" formatted="false">Red</string>
+    <string name="desenho_cor_laranja" formatted="false">Orange</string>
+    <string name="desenho_cor_amarelo" formatted="false">Yellow</string>
+    <string name="desenho_cor_roxo" formatted="false">Purple</string>
+    <string name="desenho_cor_castanho" formatted="false">Brown</string>
+    <string name="desenho_cor_cinza" formatted="false">Grey</string>
+    <string name="arquivo_explicacao" formatted="false">Jobs arrive here 2 days after being created and go to the Bin after 15 days.</string>
+    <string name="arquivo_desarquivar" formatted="false">Unarchive</string>
     <string name="arquivo_vai_para_lixeira">Moves to the Bin in %1$d day(s)</string>
     <string name="arquivo_confirmar">Unarchive %1$s? The day count starts again.</string>
-    <string name="lixeira_apagar">Delete forever</string>
-    <string name="lixeira_apagar_selecionados">Delete selected</string>
-    <string name="lixeira_selecionar_todos">Select all</string>
+    <string name="lixeira_apagar" formatted="false">Delete forever</string>
+    <string name="lixeira_apagar_selecionados" formatted="false">Delete selected</string>
+    <string name="lixeira_selecionar_todos" formatted="false">Select all</string>
     <string name="lixeira_confirmar_restaurar">Restore %1$d item(s)?</string>
     <string name="lixeira_confirmar_apagar">Delete %1$d item(s) forever, with data, photos and notes? This frees %2$s. It cannot be undone.</string>
     <string name="lixeira_espaco">This frees %1$s.</string>
-    <string name="espaco_titulo">Disk space</string>
+    <string name="espaco_titulo" formatted="false">Disk space</string>
     <string name="espaco_neste_aparelho">Obra no Bolso uses %1$s on this device.</string>
     <string name="espaco_livre">%1$s free of %2$s</string>
-    <string name="nav_obras">Jobs</string>
-    <string name="nav_arquivo">Archive</string>
-    <string name="arquivo_em_breve">Reserved for an upcoming feature.</string>
-    <string name="lista_sem_retificacoes">No rectification added yet.</string>
-    <string name="fotos_vista_miniaturas">Thumbnails</string>
-    <string name="fotos_vista_detalhes">Details</string>
-    <string name="fotos_vista_lista">List</string>
-    <string name="fotos_selecionar">Select</string>
+    <string name="nav_obras" formatted="false">Jobs</string>
+    <string name="nav_arquivo" formatted="false">Archive</string>
+    <string name="arquivo_em_breve" formatted="false">Reserved for an upcoming feature.</string>
+    <string name="lista_sem_retificacoes" formatted="false">No rectification added yet.</string>
+    <string name="fotos_vista_miniaturas" formatted="false">Thumbnails</string>
+    <string name="fotos_vista_detalhes" formatted="false">Details</string>
+    <string name="fotos_vista_lista" formatted="false">List</string>
+    <string name="fotos_selecionar" formatted="false">Select</string>
     <string name="fotos_confirmar_lixeira">Permanently delete %1$d photo(s)?</string>
-    <string name="notas_adicionar_botao">Add note</string>
-    <string name="notas_menu_texto">Text</string>
-    <string name="notas_menu_foto">Photo</string>
-    <string name="notas_confirmar_excluir">Delete this note?</string>
-    <string name="notas_confirmar_editar">Change this note? The previous version is kept in history.</string>
-    <string name="acesso_menu_nota">Access note</string>
-    <string name="acesso_menu_video">Video</string>
-    <string name="equipamentos_confirmar_excluir">Delete this equipment?</string>
-    <string name="dados_confirmar_editar">Change this field? The previous value is kept in history.</string>
-    <string name="lista_filtrar">Filter jobs</string>
-    <string name="lista_redimensionar">Drag to resize (double-click resets)</string>
-    <string name="material_dica">Type a brand or colour</string>
-    <string name="localizacao_precisao">Approximate accuracy</string>
-    <string name="instalacao_opcao1">Undermount</string>
-    <string name="instalacao_opcao2">Top mount</string>
-    <string name="instalacao_opcao3">Flush</string>
-    <string name="instalacao_opcao3_flush">Flush</string>
-    <string name="instalacao_opcao4">Countertop</string>
-    <string name="instalacao_opcao5">Stone bowl</string>
-    <string name="equipamentos_nome">Appliance</string>
-    <string name="equipamentos_tipo">Type</string>
-    <string name="equipamentos_ler_nome">Read the name from a photo</string>
-    <string name="equipamentos_fotos">Add photos</string>
-    <string name="equipamentos_anexar_pdf">Attach PDF</string>
-    <string name="equipamentos_fotos_n">Photos</string>
-    <string name="equipamentos_escolher_texto">Which text to keep?</string>
-    <string name="equipamentos_sem_texto">No text was recognised.</string>
-    <string name="equipamentos_secao_cozinha">Kitchen</string>
-    <string name="equipamentos_secao_wc">Bathroom</string>
-    <string name="equipamentos_secao_lavandaria">Laundry</string>
-    <string name="equipamentos_secao_outros">Other</string>
-    <string name="aba_relatorio">Report</string>
-    <string name="dados_editar">Edit details</string>
-    <string name="relatorio_imprimir">Print</string>
-    <string name="relatorio_exportar_pdf">Export PDF</string>
-    <string name="relatorio_emitido">Issued on</string>
-    <string name="relatorio_identificacao">Job details</string>
-    <string name="relatorio_cliente">Client and site</string>
-    <string name="relatorio_anexos">Attachments</string>
-    <string name="relatorio_nao_se_aplica">Not applicable</string>
-    <string name="espaco_neste_pc">Obra no Bolso uses {espaco} on this computer.</string>
-    <string name="espaco_midia">Photos, videos and attachments: {espaco}</string>
-    <string name="base_titulo">Cut-out database</string>
-    <string name="base_nunca">Not downloaded yet.</string>
+    <string name="notas_adicionar_botao" formatted="false">Add note</string>
+    <string name="notas_menu_texto" formatted="false">Text</string>
+    <string name="notas_menu_foto" formatted="false">Photo</string>
+    <string name="notas_confirmar_excluir" formatted="false">Delete this note?</string>
+    <string name="notas_confirmar_editar" formatted="false">Change this note? The previous version is kept in history.</string>
+    <string name="acesso_menu_nota" formatted="false">Access note</string>
+    <string name="acesso_menu_video" formatted="false">Video</string>
+    <string name="equipamentos_confirmar_excluir" formatted="false">Delete this equipment?</string>
+    <string name="dados_confirmar_editar" formatted="false">Change this field? The previous value is kept in history.</string>
+    <string name="lista_filtrar" formatted="false">Filter jobs</string>
+    <string name="lista_redimensionar" formatted="false">Drag to resize (double-click resets)</string>
+    <string name="material_dica" formatted="false">Type a brand or colour</string>
+    <string name="localizacao_precisao" formatted="false">Approximate accuracy</string>
+    <string name="instalacao_opcao1" formatted="false">Undermount</string>
+    <string name="instalacao_opcao2" formatted="false">Top mount</string>
+    <string name="instalacao_opcao3" formatted="false">Flush</string>
+    <string name="instalacao_opcao3_flush" formatted="false">Flush</string>
+    <string name="instalacao_opcao4" formatted="false">Countertop</string>
+    <string name="instalacao_opcao5" formatted="false">Stone bowl</string>
+    <string name="equipamentos_nome" formatted="false">Appliance</string>
+    <string name="equipamentos_tipo" formatted="false">Type</string>
+    <string name="equipamentos_ler_nome" formatted="false">Read the name from a photo</string>
+    <string name="equipamentos_fotos" formatted="false">Add photos</string>
+    <string name="equipamentos_anexar_pdf" formatted="false">Attach PDF</string>
+    <string name="equipamentos_fotos_n" formatted="false">Photos</string>
+    <string name="equipamentos_escolher_texto" formatted="false">Which text to keep?</string>
+    <string name="equipamentos_sem_texto" formatted="false">No text was recognised.</string>
+    <string name="equipamentos_secao_cozinha" formatted="false">Kitchen</string>
+    <string name="equipamentos_secao_wc" formatted="false">Bathroom</string>
+    <string name="equipamentos_secao_lavandaria" formatted="false">Laundry</string>
+    <string name="equipamentos_secao_outros" formatted="false">Other</string>
+    <string name="aba_relatorio" formatted="false">Report</string>
+    <string name="dados_editar" formatted="false">Edit details</string>
+    <string name="relatorio_imprimir" formatted="false">Print</string>
+    <string name="relatorio_exportar_pdf" formatted="false">Export PDF</string>
+    <string name="relatorio_emitido" formatted="false">Issued on</string>
+    <string name="relatorio_identificacao" formatted="false">Job details</string>
+    <string name="relatorio_cliente" formatted="false">Client and site</string>
+    <string name="relatorio_anexos" formatted="false">Attachments</string>
+    <string name="relatorio_nao_se_aplica" formatted="false">Not applicable</string>
+    <string name="espaco_neste_pc" formatted="false">Obra no Bolso uses {espaco} on this computer.</string>
+    <string name="espaco_midia" formatted="false">Photos, videos and attachments: {espaco}</string>
+    <string name="base_titulo" formatted="false">Cut-out database</string>
+    <string name="base_nunca" formatted="false">Not downloaded yet.</string>
     <string name="base_estado">%1$d models · updated %2$s</string>
-    <string name="base_explicacao">Downloaded from the workshop\'s Google Drive once a day. None of your data is sent.</string>
-    <string name="base_atualizar">Update databases</string>
-    <string name="base_atualizada">Database updated.</string>
-    <string name="equipamentos_quem_fornece">Who supplies the appliance?</string>
-    <string name="equipamentos_fornece_cliente">Customer</string>
-    <string name="equipamentos_fornece_nos">Our company</string>
-    <string name="equipamentos_fornecido_cliente">Supplied by the customer</string>
-    <string name="equipamentos_fornecido_nos">Supplied by our company</string>
-    <string name="comum_descartar_pergunta">You have unsaved changes. Close without saving?</string>
-    <string name="comum_continuar_editando">Keep editing</string>
-    <string name="comum_fechar_sem_salvar">Close without saving</string>
-    <string name="config_acessibilidade">Accessibility</string>
-    <string name="config_animacoes">Animations</string>
-    <string name="desenho_tecnico_titulo">Technical drawing</string>
-    <string name="desenho_tecnico_enviar">Upload photo</string>
-    <string name="desenho_tecnico_digitalizar">Scan</string>
-    <string name="desenho_tecnico_cor">Colour</string>
-    <string name="desenho_tecnico_pb">Black and white</string>
-    <string name="desenho_tecnico_capturar">Capture</string>
-    <string name="desenho_tecnico_sem_camera">Could not open the camera. Use Upload photo.</string>
-    <string name="desenho_tecnico_falha">Could not save the image.</string>
-    <string name="catalogo_titulo">Available appliances</string>
-    <string name="catalogo_procurar">Browse appliances</string>
-    <string name="catalogo_pesquisar">Brand, model or reference</string>
-    <string name="catalogo_todas_categorias">All categories</string>
-    <string name="catalogo_todas_marcas">All brands</string>
-    <string name="catalogo_nada">No appliances found.</string>
+    <string name="base_explicacao" formatted="false">Downloaded from the workshop\'s Google Drive once a day. None of your data is sent.</string>
+    <string name="base_atualizar" formatted="false">Update databases</string>
+    <string name="base_atualizada" formatted="false">Database updated.</string>
+    <string name="equipamentos_quem_fornece" formatted="false">Who supplies the appliance?</string>
+    <string name="equipamentos_fornece_cliente" formatted="false">Customer</string>
+    <string name="equipamentos_fornece_nos" formatted="false">Our company</string>
+    <string name="equipamentos_fornecido_cliente" formatted="false">Supplied by the customer</string>
+    <string name="equipamentos_fornecido_nos" formatted="false">Supplied by our company</string>
+    <string name="comum_descartar_pergunta" formatted="false">You have unsaved changes. Close without saving?</string>
+    <string name="comum_continuar_editando" formatted="false">Keep editing</string>
+    <string name="comum_fechar_sem_salvar" formatted="false">Close without saving</string>
+    <string name="config_acessibilidade" formatted="false">Accessibility</string>
+    <string name="config_animacoes" formatted="false">Animations</string>
+    <string name="desenho_tecnico_titulo" formatted="false">Technical drawing</string>
+    <string name="desenho_tecnico_enviar" formatted="false">Upload photo</string>
+    <string name="desenho_tecnico_digitalizar" formatted="false">Scan</string>
+    <string name="desenho_tecnico_cor" formatted="false">Colour</string>
+    <string name="desenho_tecnico_pb" formatted="false">Black and white</string>
+    <string name="desenho_tecnico_capturar" formatted="false">Capture</string>
+    <string name="desenho_tecnico_sem_camera" formatted="false">Could not open the camera. Use Upload photo.</string>
+    <string name="desenho_tecnico_falha" formatted="false">Could not save the image.</string>
+    <string name="catalogo_titulo" formatted="false">Available appliances</string>
+    <string name="catalogo_procurar" formatted="false">Browse appliances</string>
+    <string name="catalogo_pesquisar" formatted="false">Brand, model or reference</string>
+    <string name="catalogo_todas_categorias" formatted="false">All categories</string>
+    <string name="catalogo_todas_marcas" formatted="false">All brands</string>
+    <string name="catalogo_nada" formatted="false">No appliances found.</string>
     <string name="catalogo_total">%1$d appliances</string>
-    <string name="anexo_anexar">Attach</string>
-    <string name="anexo_tirar_fotos">Take photos</string>
-    <string name="anexo_fotos">Photos</string>
-    <string name="anexo_digitalizar">Scan</string>
-    <string name="anexo_pdf">Attach PDF</string>
-    <string name="desenho_tecnico_enviar_fotos">Upload photos</string>
-    <string name="desenho_tecnico_digitalizar_pb">Scan in black and white</string>
-    <string name="desenho_tecnico_digitalizar_cor">Scan in colour</string>
-    <string name="desenho_tecnico_digitalizar_camera">Scan with camera</string>
+    <string name="anexo_anexar" formatted="false">Attach</string>
+    <string name="anexo_tirar_fotos" formatted="false">Take photos</string>
+    <string name="anexo_fotos" formatted="false">Photos</string>
+    <string name="anexo_digitalizar" formatted="false">Scan</string>
+    <string name="anexo_pdf" formatted="false">Attach PDF</string>
+    <string name="desenho_tecnico_enviar_fotos" formatted="false">Upload photos</string>
+    <string name="desenho_tecnico_digitalizar_pb" formatted="false">Scan in black and white</string>
+    <string name="desenho_tecnico_digitalizar_cor" formatted="false">Scan in colour</string>
+    <string name="desenho_tecnico_digitalizar_camera" formatted="false">Scan with camera</string>
     <string name="base_falha">Could not update the database. Check your internet connection.</string>
-    <string name="itens_f_filtro_agua">Water filter</string>
-    <string name="itens_adicionar_tomada">Add worktop socket</string>
-    <string name="itens_tomada_adicionada">Worktop socket added</string>
-    <string name="conferencia_aviso_checklist">Checked items only indicate what was verified during the visit — they do not mean the job will or will not include each item.</string>
-    <string name="conferencia_grupo_bancada">Worktop and measurements</string>
-    <string name="conferencia_grupo_acabamentos">Finishes and appliances</string>
-    <string name="conferencia_grupo_logistica">Logistics and access</string>
-    <string name="conferencia_grupo_cliente">Client</string>
-    <string name="conferencia_medidas">Measurements</string>
-    <string name="conferencia_modulos_moveis">Cabinet modules</string>
-    <string name="conferencia_centro_padrao">Sink and hob centre</string>
+    <string name="itens_f_filtro_agua" formatted="false">Water filter</string>
+    <string name="itens_adicionar_tomada" formatted="false">Add worktop socket</string>
+    <string name="itens_tomada_adicionada" formatted="false">Worktop socket added</string>
+    <string name="conferencia_aviso_checklist" formatted="false">Checked items only indicate what was verified during the visit — they do not mean the job will or will not include each item.</string>
+    <string name="conferencia_grupo_bancada" formatted="false">Worktop and measurements</string>
+    <string name="conferencia_grupo_acabamentos" formatted="false">Finishes and appliances</string>
+    <string name="conferencia_grupo_logistica" formatted="false">Logistics and access</string>
+    <string name="conferencia_grupo_cliente" formatted="false">Client</string>
+    <string name="conferencia_medidas" formatted="false">Measurements</string>
+    <string name="conferencia_modulos_moveis" formatted="false">Cabinet modules</string>
+    <string name="conferencia_centro_padrao" formatted="false">Sink and hob centre</string>
     <string name="conferencia_centro_prefixo">Centre of %1$s</string>
     <string name="conferencia_centro_conector">" and "</string>
-    <string name="conferencia_centro_lava_loica">sink</string>
-    <string name="conferencia_centro_tanque">utility sink</string>
-    <string name="conferencia_centro_lavatorio">basin</string>
-    <string name="conferencia_centro_placa">hob</string>
-    <string name="conferencia_rodatampos_forras">Upstands and cladding</string>
-    <string name="conferencia_rasgos_rebaixo">Drainer grooves and recess</string>
-    <string name="conferencia_acessorios_bancada">Dispenser, waste disposal and water filter</string>
-    <string name="conferencia_tomadas">Sockets</string>
-    <string name="conferencia_acesso_obra">Site access</string>
-    <string name="conferencia_elevadores_escadas">Lifts and stairs</string>
-    <string name="conferencia_estacionamento">Parking</string>
-    <string name="conferencia_cliente_acompanhou">Client attended the templating</string>
-    <string name="conferencia_cliente_aprovou_medidas">Client approved all measurements</string>
-    <string name="conferencia_cliente_forneceu_projeto">Client provided project drawings</string>
-    <string name="conferencia_assinatura_titulo">Client signature</string>
-    <string name="conferencia_assinar_cliente">Client signature</string>
-    <string name="conferencia_assinatura_instrucao">Sign on the line</string>
-    <string name="conferencia_assinatura_limpar">Clear</string>
-    <string name="conferencia_assinatura_confirmada">Signed</string>
-    <string name="conferencia_assinatura_refazer">Re-sign</string>
-    <string name="config_google_nao_configurado">Google sign-in is not configured in this build yet. Copy config/google.example.toml to config/google.local.toml, fill it in and rebuild.</string>
-    <string name="config_google_conectando">Waiting for browser authorisation…</string>
-    <string name="config_google_desconectar">Disconnect account</string>
-    <string name="config_google_confirmar_desconectar">Disconnect Google account? Your local jobs remain saved on this device.</string>
+    <string name="conferencia_centro_lava_loica" formatted="false">sink</string>
+    <string name="conferencia_centro_tanque" formatted="false">utility sink</string>
+    <string name="conferencia_centro_lavatorio" formatted="false">basin</string>
+    <string name="conferencia_centro_placa" formatted="false">hob</string>
+    <string name="conferencia_rodatampos_forras" formatted="false">Upstands and cladding</string>
+    <string name="conferencia_rasgos_rebaixo" formatted="false">Drainer grooves and recess</string>
+    <string name="conferencia_acessorios_bancada" formatted="false">Dispenser, waste disposal and water filter</string>
+    <string name="conferencia_tomadas" formatted="false">Sockets</string>
+    <string name="conferencia_acesso_obra" formatted="false">Site access</string>
+    <string name="conferencia_elevadores_escadas" formatted="false">Lifts and stairs</string>
+    <string name="conferencia_estacionamento" formatted="false">Parking</string>
+    <string name="conferencia_cliente_acompanhou" formatted="false">Client attended the templating</string>
+    <string name="conferencia_cliente_aprovou_medidas" formatted="false">Client approved all measurements</string>
+    <string name="conferencia_cliente_forneceu_projeto" formatted="false">Client provided project drawings</string>
+    <string name="conferencia_assinatura_titulo" formatted="false">Client signature</string>
+    <string name="conferencia_assinar_cliente" formatted="false">Client signature</string>
+    <string name="conferencia_assinatura_instrucao" formatted="false">Sign on the line</string>
+    <string name="conferencia_assinatura_limpar" formatted="false">Clear</string>
+    <string name="conferencia_assinatura_confirmada" formatted="false">Signed</string>
+    <string name="conferencia_assinatura_refazer" formatted="false">Re-sign</string>
+    <string name="config_google_nao_configurado" formatted="false">Google sign-in is not configured in this build yet. Copy config/google.example.toml to config/google.local.toml, fill it in and rebuild.</string>
+    <string name="config_google_conectando" formatted="false">Waiting for browser authorisation…</string>
+    <string name="config_google_desconectar" formatted="false">Disconnect account</string>
+    <string name="config_google_confirmar_desconectar" formatted="false">Disconnect Google account? Your local jobs remain saved on this device.</string>
     <string name="config_google_pasta_associada">Linked Drive folder: %1$s</string>
-    <string name="config_google_buscar_planilhas">Browse Google account</string>
-    <string name="config_google_nenhuma_planilha">No authorised spreadsheets found in this account yet.</string>
-    <string name="drive_status_enviado">Uploaded to Google Drive</string>
-    <string name="drive_status_enviando">Uploading to Google Drive…</string>
-    <string name="drive_status_pendente">Waiting to upload to Drive</string>
-    <string name="drive_sincronizar_agora">Sync now</string>
-    <string name="drive_sincronizando">Syncing…</string>
-    <string name="drive_picker_sem_chave">Configure the Google Picker API key (picker.api_key in config/google.local.toml) to browse Drive files.</string>
-    <string name="drive_picker_cancelado">No spreadsheet selected.</string>
+    <string name="config_google_buscar_planilhas" formatted="false">Browse Google account</string>
+    <string name="config_google_nenhuma_planilha" formatted="false">No authorised spreadsheets found in this account yet.</string>
+    <string name="drive_status_enviado" formatted="false">Uploaded to Google Drive</string>
+    <string name="drive_status_enviando" formatted="false">Uploading to Google Drive…</string>
+    <string name="drive_status_pendente" formatted="false">Waiting to upload to Drive</string>
+    <string name="drive_sincronizar_agora" formatted="false">Sync now</string>
+    <string name="drive_sincronizando" formatted="false">Syncing…</string>
+    <string name="drive_picker_sem_chave" formatted="false">Configure the Google Picker API key (picker.api_key in config/google.local.toml) to browse Drive files.</string>
+    <string name="drive_picker_cancelado" formatted="false">No spreadsheet selected.</string>
     <string name="aba_anexos" formatted="false">Attachments</string>
     <string name="aba_informacoes" formatted="false">Info</string>
     <string name="aba_detalhes" formatted="false">Details</string>
@@ -617,4 +617,117 @@
     <string name="camera_lanterna" formatted="false">Torch on</string>
     <string name="camera_trocar" formatted="false">Switch camera</string>
     <string name="camera_zoom" formatted="false">Zoom</string>
+    <string name="camera_gravar_video" formatted="false">Record video</string>
+    <string name="camera_modo_foto" formatted="false">Photo</string>
+    <string name="camera_modo_video" formatted="false">Video</string>
+    <string name="camera_parar_video" formatted="false">Stop video</string>
+    <string name="comum_inicio" formatted="false">Home</string>
+    <string name="desenho_tecnico_anexar" formatted="false">Attach technical drawing</string>
+    <string name="desenho_tecnico_digitalizando_scanner" formatted="false">Waiting for scanner…</string>
+    <string name="desenho_tecnico_sem_scanner" formatted="false">No scanner found on this computer. Connect your scanner or use Upload photo.</string>
+    <string name="equipamentos_adicionar_informacoes" formatted="false">Add information</string>
+    <string name="equipamentos_fotos_qtd" formatted="false">{n} photo(s)</string>
+    <string name="equipamentos_ver_fotos" formatted="false">View photos</string>
+    <string name="galeria_filtro_acesso" formatted="false">Site access</string>
+    <string name="galeria_filtro_obra" formatted="false">Job photos</string>
+    <string name="galeria_filtro_todas" formatted="false">All</string>
+    <string name="galeria_videos" formatted="false">Videos</string>
+    <string name="menu_ctx_aviso_privado" formatted="false">Link copied. Note: this link is private and can only be opened by the owning Google account.</string>
+    <string name="menu_ctx_compartilhar" formatted="false">Share</string>
+    <string name="menu_ctx_copiado" formatted="false">Copied to clipboard.</string>
+    <string name="menu_ctx_copiar" formatted="false">Copy</string>
+    <string name="menu_ctx_copiar_endereco" formatted="false">Copy link</string>
+    <string name="menu_ctx_imprimir" formatted="false">Print</string>
+    <string name="menu_ctx_sem_link_drive" formatted="false">File has not been uploaded to Google Drive yet.</string>
+    <string name="scanner_brilho" formatted="false">Brightness</string>
+    <string name="scanner_contraste" formatted="false">Contrast</string>
+    <string name="scanner_copiar" formatted="false">Copy image</string>
+    <string name="scanner_detectando" formatted="false">Searching for scanners…</string>
+    <string name="scanner_detectar" formatted="false">Detect</string>
+    <string name="scanner_digitalizando" formatted="false">Scanning page…</string>
+    <string name="scanner_digitalizar_btn" formatted="false">Scan</string>
+    <string name="scanner_dispositivo" formatted="false">Scanner</string>
+    <string name="scanner_dpi" formatted="false">Resolution (DPI)</string>
+    <string name="scanner_edicao_rapida" formatted="false">Quick edit</string>
+    <string name="scanner_fonte" formatted="false">Source</string>
+    <string name="scanner_fonte_vidro" formatted="false">Flatbed glass</string>
+    <string name="scanner_girar_dir" formatted="false">Rotate +90°</string>
+    <string name="scanner_girar_esq" formatted="false">Rotate -90°</string>
+    <string name="scanner_inclinacao" formatted="false">Straighten</string>
+    <string name="scanner_limiar" formatted="false">B&amp;W threshold</string>
+    <string name="scanner_limite_paginas" formatted="false">{n} technical drawing slot(s) remaining on this job.</string>
+    <string name="scanner_limpar_recorte" formatted="false">Reset crop</string>
+    <string name="scanner_modo" formatted="false">Colour mode</string>
+    <string name="scanner_modo_cinza" formatted="false">Greyscale</string>
+    <string name="scanner_modo_cor" formatted="false">Colour</string>
+    <string name="scanner_modo_pb" formatted="false">Black &amp; white</string>
+    <string name="scanner_nenhum" formatted="false">No scanner found</string>
+    <string name="scanner_otimizar" formatted="false">Optimise (trim dark edges)</string>
+    <string name="scanner_previa_vazia" formatted="false">The preview appears here after scanning.</string>
+    <string name="scanner_recortar" formatted="false">Crop</string>
+    <string name="scanner_redefinir" formatted="false">Reset adjustments</string>
+    <string name="scanner_salvando" formatted="false">Saving…</string>
+    <string name="scanner_salvar_obra" formatted="false">Save to Technical Drawing</string>
+    <string name="scanner_tamanho" formatted="false">Document size</string>
+    <string name="scanner_tamanho_maximo" formatted="false">Maximum flatbed area</string>
+    <string name="scanner_titulo" formatted="false">Scan technical drawing</string>
+    <string name="toast_arquivos_enviados" formatted="false">{n} file(s) added successfully.</string>
+    <string name="toast_backup_exportado" formatted="false">Local backup saved ({n} job(s)) to {destino}</string>
+    <string name="toast_backup_importado" formatted="false">Backup imported successfully ({n} job(s)).</string>
+    <string name="toast_fotos_baixadas" formatted="false">{n} file(s) downloaded successfully to {destino}</string>
+    <string name="toast_obras_lixeira" formatted="false">{n} job(s) moved to Bin.</string>
+    <string name="toast_pasta_obra_exportada" formatted="false">Job folder exported ({n} file(s)) to {destino}</string>
+    <string name="toast_pdf_salvo" formatted="false">PDF report saved successfully to {destino}</string>
+    <string name="toast_zip_baixado" formatted="false">ZIP archive with {n} photo(s) saved to {destino}</string>
+    <string name="config_aba_personalizar" formatted="false">Customise</string>
+    <string name="personalizar_intro" formatted="false">Adapt the app to the way you work. If you change nothing, everything stays as it is.</string>
+    <string name="campo_codigo" formatted="false">Code</string>
+    <string name="personalizar_codigo_titulo" formatted="false">Job identifier</string>
+    <string name="personalizar_codigo_desc" formatted="false">Name of the code shown on jobs. The default is FO; change it to WO, Order or anything that suits you, or leave it empty to show only the number.</string>
+    <string name="personalizar_codigo_rotulo" formatted="false">Code name</string>
+    <string name="personalizar_codigo_exemplo" formatted="false">It will look like this: {exemplo}</string>
+    <string name="personalizar_codigo_restaurar" formatted="false">Back to default (FO)</string>
+    <string name="personalizar_sync_titulo" formatted="false">Drive and spreadsheet sync</string>
+    <string name="personalizar_sync_desc" formatted="false">Choose how often the app checks Google Drive and the spreadsheet. It applies on both devices.</string>
+    <string name="personalizar_sync_padrao" formatted="false">Automatic (default)</string>
+    <string name="personalizar_sync_min" formatted="false">Every {n} minutes</string>
+    <string name="personalizar_sync_hora" formatted="false">Every hour</string>
+    <string name="personalizar_sync_dia" formatted="false">Once a day, when the app opens</string>
+    <string name="personalizar_sync_manual" formatted="false">Only when I ask</string>
+    <string name="personalizar_equip_titulo" formatted="false">My equipment database</string>
+    <string name="personalizar_equip_desc" formatted="false">Add your own equipment to the app\'s database. What you import is added, it never replaces the official database. Accepts JSON, CSV and Excel.</string>
+    <string name="personalizar_equip_total" formatted="false">Your equipment: {n}</string>
+    <string name="personalizar_equip_importar" formatted="false">Import file</string>
+    <string name="personalizar_equip_exemplo_json" formatted="false">Download JSON example</string>
+    <string name="personalizar_equip_exemplo_xlsx" formatted="false">Download Excel example</string>
+    <string name="personalizar_equip_remover" formatted="false">Remove my database</string>
+    <string name="personalizar_equip_remover_confirmar" formatted="false">Remove the equipment you imported? The official database stays.</string>
+    <string name="personalizar_equip_importado" formatted="false">{n} items read from the file and added to your database.</string>
+    <string name="personalizar_exemplo_salvo" formatted="false">Example file saved.</string>
+    <string name="personalizar_check_titulo" formatted="false">Review checklist</string>
+    <string name="personalizar_check_desc" formatted="false">Choose what is checked before leaving the job: rename, hide, reorder or add items.</string>
+    <string name="personalizar_check_editar" formatted="false">Edit checklist</string>
+    <string name="personalizar_check_titulo_modal" formatted="false">Edit review checklist</string>
+    <string name="personalizar_check_grupo" formatted="false">Group</string>
+    <string name="personalizar_check_novo_item" formatted="false">New item text</string>
+    <string name="personalizar_check_adicionar" formatted="false">Add item</string>
+    <string name="personalizar_check_restaurar" formatted="false">Restore default list</string>
+    <string name="personalizar_check_restaurar_confirmar" formatted="false">Restore the default checklist? Your custom items will be removed.</string>
+    <string name="personalizar_check_oculto" formatted="false">Hidden</string>
+    <string name="personalizar_check_ocultar" formatted="false">Hide</string>
+    <string name="personalizar_check_mostrar" formatted="false">Show</string>
+    <string name="personalizar_check_subir" formatted="false">Move up</string>
+    <string name="personalizar_check_descer" formatted="false">Move down</string>
+    <string name="personalizar_check_texto_item" formatted="false">Item text</string>
+    <string name="personalizar_check_texto_padrao" formatted="false">Leave empty to use the default text</string>
+    <string name="conferencia_grupo_outros" formatted="false">Other</string>
+    <string name="personalizar_planilha_titulo" formatted="false">Rectifications spreadsheet (template)</string>
+    <string name="personalizar_planilha_desc" formatted="false">Download the blank spreadsheet with only the columns the app reads. Upload it to Google Sheets and link it under Options.</string>
+    <string name="personalizar_planilha_baixar" formatted="false">Download template spreadsheet (Excel)</string>
+    <string name="lista_menu_arquivar" formatted="false">Archive</string>
+    <string name="lista_menu_editar" formatted="false">Edit</string>
+    <string name="lista_menu_selecionar" formatted="false">Select</string>
+    <string name="lista_menu_acoes" formatted="false">Job actions</string>
+    <string name="toast_obra_arquivada" formatted="false">Job archived.</string>
+    <string name="personalizar_exemplo_erro" formatted="false">Could not save the example file.</string>
 </resources>

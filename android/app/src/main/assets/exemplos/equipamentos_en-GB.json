@@ -1,0 +1,29 @@
+[
+  {
+    "brand": "Bosch",
+    "category": "hobs",
+    "cutout": "56x49",
+    "info": "Induction hob example (dimensions in cm)",
+    "model": "PIE631FB1E",
+    "reference": "EX-001",
+    "type": "superior"
+  },
+  {
+    "brand": "Franke",
+    "category": "sinks",
+    "cutout": "50x40",
+    "info": "Undermount sink example",
+    "model": "MRX 210-50",
+    "reference": "EX-002",
+    "type": "inferior"
+  },
+  {
+    "brand": "Evoline",
+    "category": "sockets",
+    "cutout": "21.5x8.8",
+    "info": "Flush worktop socket example",
+    "model": "BackFlip USB-C",
+    "reference": "EX-003",
+    "type": "à face"
+  }
+]

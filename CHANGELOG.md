@@ -2,6 +2,32 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.14.0] - 2026-12-17
+
+### Adicionado — Personalizar (PC e Android)
+Nova aba **Personalizar** nas Configurações: a pessoa ou a empresa adapta o app ao próprio trabalho. **Quem não mudar nada continua com o comportamento de sempre.**
+- **Nome do código da obra:** o "FO" pode virar OS, Pedido ou qualquer outro nome de até 16 caracteres, ou ficar vazio (aparece só o número). Com outro nome, o código aceita letras e `. - / _` (até 12 caracteres); no padrão "FO" continua só número. Vale no nome automático da obra, nos formulários, na lista, no relatório e na legenda da assinatura.
+- **Base própria de equipamentos:** importe JSON, CSV ou Excel (.xlsx). O que for importado é **somado** à base oficial, nunca a substitui (se repetir categoria, marca e modelo, vale o importado). Há download de **exemplo em JSON e em Excel, no idioma do app**, e um botão para remover só a base própria.
+- **Checklist de conferência editável:** renomear, ocultar/mostrar, reordenar, adicionar itens e grupos próprios e restaurar a lista padrão. A aba Conferência e o relatório seguem a lista escolhida.
+- **Tempo de sincronização:** automático (padrão), 5, 15, 30 ou 60 minutos, **1 vez por dia ao abrir o app** ou só quando a pessoa pedir.
+- **Planilha modelo para baixar:** a planilha de retificações crua (semanas, dias, colunas e aba MODELO), com o logotipo do app, sem scripts e sem nomes de técnicos.
+- **Logotipo da empresa** passou da aba Aparência para a aba Personalizar.
+- **Botão direito na lista de obras (PC):** Editar, Selecionar, Arquivar e Excluir (com dupla confirmação); em seleção múltipla vale para todas as marcadas.
+
+### Adicionado
+- **Galeria unificada "Fotos e vídeos" com filtros dinâmicos (PC e Android):** filtro padrão **Todas** com seletor para **Fotos da obra**, **Acesso à obra**, **Vídeos** (quando houver) e filtros dinâmicos por categoria de equipamento adicionada (ex.: Lava-loiça, Placa).
+- **Vídeos na galeria e gravação direta pela câmera:** alternância **Foto | Vídeo** na câmera do Android (com timer e controle de áudio) e miniaturas grandes com player integrado dentro do programa no PC.
+- **Câmera Android aprimorada:** som ao capturar foto (`SHUTTER_CLICK`), contador de fotos maior e destacado com miniatura deslocada, e adaptação por `WindowInsets.safeDrawing` removendo o diálogo modal da câmera de equipamentos (corrige controles ocultos na borda inferior).
+- **Tela dedicada de Equipamentos no Android e melhorias em PC/Android:** formulário em tela cheia no Android; campo **Equipamento** editável com sugestões da base; seção colapsável **Adicionar informações** agrupando Marca, Modelo e Referência; **Observação** convertida em Nota vinculada em **Notas**; indicador de quantidade de fotos nos cartões e até 4 miniaturas clicáveis (a 4ª exibindo `+N` e abrindo a galeria filtrada na categoria).
+- **Navegação aprimorada no Android:** seta **Voltar** retorna à tela anterior (pilha de histórico de seções), novo ícone **Início** na barra superior volta à lista de obras e título longo exibe reticências (`...`) em uma linha.
+- **Swipe na galeria e reordenação de Notas (PC e Android):** arrastar para os lados navega entre fotos no visor e arrastar blocos de notas permite reordenar sem poluição visual (sincronizado via campo `order`).
+- **Menu de contexto no PC (botão direito):** opções personalizadas para **Copiar** (imagem original, arquivo de vídeo ou texto da nota), **Copiar endereço** do Drive (com aviso de acesso privado), **Compartilhar** via Windows e **Imprimir** (fotos e notas), além de conversão interna de miniaturas na pasta `_thumbnails` (320px/360px) e cache em memória apenas das imagens abertas unitariamente.
+- **Detecção otimizada nas colunas da planilha (PC e Android):** reconhecimento ampliado de colunas/aliases (`OBS`/`OBSERVAÇÕES`, `LOCALIZAÇÃO`/`GPS`, `ENDEREÇO`, `LAVA LOICA`/`CUBA`, `TOMADAS`, `MEDIDAS`, `ESPESSURA`), pré-preenchimento inteligente de **Placa**, **Lava-loiça** e **Tomada de bancada** (modelo, origem cliente/empresa, medida de corte, instalação normalizada e ativação automática do item Tomada), extração de URLs/coordenadas do texto da morada e envio automático de observações/pormenores para **Notas**.
+
+### Corrigido
+- **Textos do Android:** recuperados os textos próprios do Android que a geração automática de idiomas tinha trocado por textos do PC (`localização do Windows`, espaços do conector "e") e os marcadores `%1$d` que tinham virado `{n}` e apareciam literalmente na tela.
+- **Deduplicação de obras vindas da planilha entre dispositivos:** PC e Android passaram a gerar ID canônico determinístico (`sheet-<hash>`) e a remover rascunhos locais duplicados (`soPlanilha`) quando outro aparelho edita e envia a obra para o Google Drive (Room v11 com migração automática `10 -> 11`).
+
 ## [0.13.1] - 2026-12-17
 
 ### Segurança

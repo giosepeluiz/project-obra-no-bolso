@@ -12,6 +12,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
 import de.arqueirover.obranobolso.core.BaseEncastres
+import de.arqueirover.obranobolso.core.IntervaloSincronia
 import de.arqueirover.obranobolso.core.SincronizadorDrive
 import kotlinx.coroutines.delay
 import de.arqueirover.obranobolso.ui.screens.ArquivoScreen
@@ -124,19 +125,42 @@ class MainActivity : ComponentActivity() {
                 runCatching { repository.garantirCategoriasIniciais() }
             }
 
-            LaunchedEffect(config.contaGoogleEmail) {
-                if (!config.contaGoogleEmail.isNullOrBlank()) {
-                    while (true) {
+            // Intervalo escolhido em Personalizar: ausente = automático (o de sempre), 0 = só manual,
+            // 1440 = uma vez por dia ao abrir, outro valor = de N em N minutos.
+            val relogioSync = remember { applicationContext.getSharedPreferences("sync_auto", MODE_PRIVATE) }
+            LaunchedEffect(config.contaGoogleEmail, config.intervaloSincMin) {
+                SincronizadorDrive.intervaloMin = config.intervaloSincMin
+                if (config.contaGoogleEmail.isNullOrBlank()) return@LaunchedEffect
+                when (val min = config.intervaloSincMin) {
+                    IntervaloSincronia.AUTOMATICO -> while (true) {
                         SincronizadorDrive.agendarAgora(applicationContext)
+                        delay(60_000)
+                    }
+                    IntervaloSincronia.MANUAL -> Unit
+                    IntervaloSincronia.UMA_VEZ_POR_DIA -> {
+                        val hoje = java.time.LocalDate.now().toString()
+                        if (relogioSync.getString("dia", "") != hoje) {
+                            relogioSync.edit().putString("dia", hoje).apply()
+                            SincronizadorDrive.agendarAgora(applicationContext, forcar = true)
+                        }
+                    }
+                    else -> while (true) {
+                        val agora = System.currentTimeMillis()
+                        if (agora - relogioSync.getLong("ultima", 0L) >= min * 60_000L) {
+                            relogioSync.edit().putLong("ultima", agora).apply()
+                            SincronizadorDrive.agendarAgora(applicationContext, forcar = true)
+                        }
                         delay(60_000)
                     }
                 }
             }
 
             val lifecycleOwner = LocalLifecycleOwner.current
-            DisposableEffect(lifecycleOwner, config.contaGoogleEmail) {
+            DisposableEffect(lifecycleOwner, config.contaGoogleEmail, config.intervaloSincMin) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME && !config.contaGoogleEmail.isNullOrBlank()) {
+                    if (event == Lifecycle.Event.ON_RESUME && !config.contaGoogleEmail.isNullOrBlank() &&
+                        config.intervaloSincMin == IntervaloSincronia.AUTOMATICO
+                    ) {
                         SincronizadorDrive.agendarAgora(applicationContext)
                     }
                 }
@@ -165,6 +189,7 @@ class MainActivity : ComponentActivity() {
             var abaPrincipal by remember { mutableIntStateOf(0) }
             var obraAbertaId by remember { mutableStateOf<String?>(null) }
             var cameraContexto by remember { mutableStateOf<String?>(null) }
+            var cameraEquipamentoId by remember { mutableStateOf<String?>(null) }
             var mostrarNovaObra by remember { mutableStateOf(false) }
             var obraEditando by remember { mutableStateOf<de.arqueirover.obranobolso.data.ObraEntity?>(null) }
             var gerirCategorias by remember { mutableStateOf(false) }
@@ -181,9 +206,13 @@ class MainActivity : ComponentActivity() {
                         CameraSequenciaScreen(
                             obraId = obraIdAtual,
                             contextoFoto = camCtx,
+                            equipamentoId = cameraEquipamentoId,
                             usarJxl = config.usarJpegXl,
                             repository = repository,
-                            onVoltar = { cameraContexto = null },
+                            onVoltar = {
+                                cameraContexto = null
+                                cameraEquipamentoId = null
+                            },
                         )
                     } else if (obraIdAtual != null) {
                         estadoTelas.SaveableStateProvider(obraIdAtual) {
@@ -192,7 +221,10 @@ class MainActivity : ComponentActivity() {
                                 db = db,
                                 repository = repository,
                                 onVoltar = { obraAbertaId = null },
-                                onAbrirCamera = { ctx -> cameraContexto = ctx },
+                                onAbrirCamera = { ctx, eqId ->
+                                    cameraEquipamentoId = eqId
+                                    cameraContexto = ctx
+                                },
                                 usarJxl = config.usarJpegXl,
                                 visaoGaleria = config.visaoGaleria,
                                 onVisaoGaleria = { scope.launch { prefs.atualizarVisaoGaleria(it) } },

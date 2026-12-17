@@ -211,6 +211,7 @@ class JsonCompatTest {
                 atualizadoEm = t,
                 versao = 1L,
                 excluidoEm = null,
+                ordem = 3,
             ),
         )
         val equips = listOf(
@@ -231,7 +232,27 @@ class JsonCompatTest {
                 versao = 1L,
                 excluidoEm = null,
                 instalacao = "SUPERIOR",
+                notaId = "n1",
             ),
+        )
+        val fotosComEquip = fotos + FotoEntity(
+            id = "f2",
+            obraId = "job-1",
+            apartamentoId = null,
+            contexto = "equipamento",
+            caminhoLocal = "/tmp/f2.jpg",
+            caminhoMiniatura = null,
+            formato = "jpg",
+            sha256 = "sha2",
+            md5 = "md2",
+            bytes = 200L,
+            bytesOriginal = null,
+            estadoEnvio = "CONFIRMADO",
+            capturadaEm = t,
+            atualizadoEm = t,
+            excluidoEm = null,
+            legendaJson = "",
+            equipamentoId = "e1",
         )
         val docs = listOf(
             DocumentoEntity(
@@ -244,7 +265,7 @@ class JsonCompatTest {
             ),
         )
 
-        val json = SincronizadorDrive.montarObraJson(obra, "drv-folder", fotos, videos, notas, equips, docs)
+        val json = SincronizadorDrive.montarObraJson(obra, "drv-folder", fotosComEquip, videos, notas, equips, docs)
         for (chave in chavesLegadasProibidas) {
             assertFalse("Chave legada '$chave' encontrada em: $json", json.contains("\"$chave\":"))
         }
@@ -257,7 +278,10 @@ class JsonCompatTest {
         assertEquals("technical_drawing", root.getJSONArray("photos").getJSONObject(0).getString("context"))
         assertEquals("request_client", root.getJSONArray("notes").getJSONObject(0).getString("type"))
         assertEquals("access", root.getJSONArray("notes").getJSONObject(0).getString("origin"))
+        assertEquals(3, root.getJSONArray("notes").getJSONObject(0).getInt("order"))
         assertEquals("company", root.getJSONArray("appliances").getJSONObject(0).getString("origin"))
+        assertEquals("n1", root.getJSONArray("appliances").getJSONObject(0).getString("noteId"))
+        assertEquals("f2", root.getJSONArray("appliances").getJSONObject(0).getJSONArray("photos").getString(0))
         assertEquals("yes", root.getJSONObject("review").getString("ruler"))
         assertEquals("missing", root.getJSONObject("review").getString("centers"))
         assertEquals("left", root.getJSONObject("items").getJSONObject("answers").getJSONObject("doseador").getString("side"))

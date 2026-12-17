@@ -1,7 +1,10 @@
-// Equipamentos da obra e o formulário para adicionar um.
-import { useState, useEffect } from "react";
-import { Check, Copy, Pencil, Settings, Trash2, Wrench, Paperclip, Image, FileText } from "lucide-react";
-import type { CategoriaEquipamento, Equipamento, IdiomaApp, Obra, ItemCatalogo } from "../types";
+// Equipamentos da obra: lista com indicador de fotos, edição com base editável, grupo colapsável e nota vinculada.
+import { useEffect, useState } from "react";
+import {
+  Camera, Check, ChevronDown, ChevronRight, Copy, FileText, Image,
+  Paperclip, Pencil, Settings, StickyNote, Trash2, Wrench,
+} from "lucide-react";
+import type { CategoriaEquipamento, Equipamento, IdiomaApp, ItemCatalogo, Obra, TipoNota } from "../types";
 import type { EquipamentoPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
 import { INSTALACOES, chaveInstalacaoCategoria, instalacoesDaCategoria } from "./jobFields";
@@ -12,7 +15,10 @@ import { filtrar, marcasDe, normalizar, unicos } from "./catalogSearch";
 import { CATEGORIA_APP, camposDoItem, nomeEquipamento } from "./applianceName";
 import { Anexos } from "./Attachments";
 import { SECOES, secaoDe } from "./applianceGroups";
-import { BotaoIcone, DuplaConfirmacao, SeloDrive, estadoDriveEquipamento, Modal, Vazio, botaoPrimario, campo, cartao, type Pedido, MenuAcao } from "./ui";
+import {
+  BotaoIcone, DuplaConfirmacao, MenuAcao, Modal, SeloDrive, Vazio,
+  botaoPrimario, botaoSecundario, campo, campoArea, cartao, estadoDriveEquipamento, type Pedido,
+} from "./ui";
 
 interface Props {
   obra: Obra;
@@ -24,6 +30,10 @@ interface Props {
   nova: string | null;
   onNova: (categoria: string | null) => void;
   onSalvarEquipamento: (payload: EquipamentoPayload, fotos?: string[]) => Promise<void>;
+  onLerFotoUrl?: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
+  onVerFotosCategoria?: (categoriaId: string) => void;
+  onAdicionarNota?: (tipo: TipoNota, texto: string, comoAcesso: boolean) => Promise<Obra | void>;
+  onEditarNota?: (notaId: string, texto: string) => Promise<void>;
   onLerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
   catalogo: ApiCatalogo;
   onExcluirEquipamento: (eqId: string) => Promise<void>;
@@ -31,31 +41,69 @@ interface Props {
   ocultarLista?: boolean;
 }
 
-const VAZIO = { nome: "", marca: "", modelo: "", referencia: "", medida: "", obs: "", fotos: [] as string[], instalacao: "", fornecido: false };
+const VAZIO = {
+  nome: "",
+  marca: "",
+  modelo: "",
+  referencia: "",
+  medida: "",
+  obs: "",
+  notaId: "" as string,
+  fotos: [] as string[],
+  instalacao: "",
+  fornecido: false,
+};
 
 export function EquipamentosPainel(props: Props) {
   const { obra, idioma, nova, onNova, driveConectado = false } = props;
-  const t = (k: string) => traduzir(idioma, k);
+  const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
   const [f, setF] = useState(VAZIO);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [base, setBase] = useState<ItemCatalogo[]>([]);
   const [procurando, setProcurando] = useState(false);
+  const [infoAberta, setInfoAberta] = useState(false);
+  const [modalNota, setModalNota] = useState(false);
+  const [textoNota, setTextoNota] = useState("");
   const [pdfs, setPdfs] = useState(0);
   const [avisoAnexo, setAvisoAnexo] = useState("");
-  // A base é lida uma vez ao abrir a janela; escrever só filtra o que está em memória.
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+
   useEffect(() => {
     if (nova === null) {
       setF(VAZIO);
       setEditandoId(null);
       setProcurando(false);
+      setInfoAberta(false);
+      setModalNota(false);
+      setTextoNota("");
       setPdfs(0);
       setAvisoAnexo("");
       return;
     }
     void props.catalogo.listar().then((l) => setBase(unicos(l)), () => {});
   }, [nova === null]);
+
+  const equipAtual = editandoId ? obra.appliances.find((e) => e.id === editandoId && !e.deletedAt) : undefined;
+  const fotosDoEquipamento = (equipAtual?.photos ?? []).filter((pid) =>
+    obra.photos.some((p) => p.id === pid && !p.deletedAt)
+  );
+
+  useEffect(() => {
+    if (!props.onLerFotoUrl || fotosDoEquipamento.length === 0) return;
+    let vivo = true;
+    for (const pid of fotosDoEquipamento.slice(0, 4)) {
+      void props.onLerFotoUrl(obra.id, pid, true).then(
+        (u) => vivo && u && setThumbs((prev) => ({ ...prev, [pid]: u })),
+        () => {}
+      );
+    }
+    return () => {
+      vivo = false;
+    };
+  }, [obra.id, fotosDoEquipamento.join(",")]);
+
   const anexar = async (acao: () => Promise<void>) => {
     setAvisoAnexo("");
     try {
@@ -68,7 +116,6 @@ export function EquipamentosPainel(props: Props) {
 
   const lista = obra.appliances.filter((e) => !e.deletedAt);
   const categoriasAtivas = props.categorias.filter((c) => !c.deletedAt);
-  // Se "tomada-bancada" tiver sido removida das categorias mas for aberta pelo atalho, garante a opção selecionada.
   const categorias =
     nova === "tomada-bancada" && !categoriasAtivas.some((c) => c.id === "tomada-bancada")
       ? [
@@ -87,21 +134,33 @@ export function EquipamentosPainel(props: Props) {
           },
         ]
       : categoriasAtivas;
-  // Dentro de cada secção, as mais usadas primeiro.
-  // Os 5 tipos mais adicionados. Sem equipamentos ainda, não há atalhos.
+
   const maisUsadas = categorias
     .filter((c) => props.usoCategorias[c.id])
     .sort((a, b) => props.usoCategorias[b.id] - props.usoCategorias[a.id])
     .slice(0, 5);
   const categoria = categorias.find((c) => c.id === nova);
-  const nomeMostrado = nomeEquipamento(f.marca, f.modelo, f.medida, f.referencia, categoria?.id ?? "") || f.nome;
+  const nomeBaseCalculado = nomeEquipamento(f.marca, f.modelo, f.medida, f.referencia, categoria?.id ?? "");
+  const nomeMostrado = f.nome || nomeBaseCalculado;
 
-  // A escolha de uma sugestão preenche tudo o que a base sabe, incluindo o tipo.
   const escolher = (item: ItemCatalogo) => {
-    mudar(camposDoItem(item));
+    const campos = camposDoItem(item);
+    mudar({
+      ...campos,
+      nome: nomeEquipamento(campos.marca, campos.modelo, campos.medida, campos.referencia, CATEGORIA_APP[item.category ?? ""] ?? categoria?.id ?? ""),
+    });
     const id = CATEGORIA_APP[item.category ?? ""];
     if (id && categorias.some((c) => c.id === id)) onNova(id);
   };
+
+  const opcoesNomeBase = !nomeMostrado.trim()
+    ? []
+    : filtrar(base, nomeMostrado, "").slice(0, 10).map((item) => ({
+        id: `${item.brand}|${item.model}|${item.reference}`,
+        titulo: `${item.brand} ${item.model}`.trim(),
+        detalhe: [item.cutout, item.reference].filter(Boolean).join(" · "),
+        item,
+      }));
 
   const copiar = async () => {
     await navigator.clipboard
@@ -113,7 +172,7 @@ export function EquipamentosPainel(props: Props) {
 
   const opcoesMarca = marcasDe(base)
     .filter((m) => normalizar(m).startsWith(normalizar(f.marca)))
-    .map((m) => ({ id: m, titulo: m, escolher: () => mudar({ marca: m }) }));
+    .map((m) => ({ id: m, titulo: m, escolher: () => mudar({ marca: m, nome: "" }) }));
   const opcoesItem = (consulta: string, marca: string, porReferencia = false) =>
     !consulta && !marca
       ? []
@@ -128,22 +187,46 @@ export function EquipamentosPainel(props: Props) {
   const nomeCategoria = (id: string) => categorias.find((c) => c.id === CATEGORIA_APP[id])?.label ?? id;
 
   const abrirEdicao = (e: Equipamento) => {
+    const notaVinculada = e.noteId ? obra.notes.find((n) => n.id === e.noteId && !n.deletedAt) : undefined;
     setEditandoId(e.id);
     setF({
-      nome: "",
+      nome: nomeEquipamento(e.brand, e.model, e.cutoutSize, e.reference, e.category),
       marca: e.brand,
       modelo: e.model,
       referencia: e.reference,
       medida: e.cutoutSize,
-      obs: e.notes,
+      obs: notaVinculada?.text ?? e.notes,
+      notaId: e.noteId ?? "",
       fotos: [],
       instalacao: e.installation,
       fornecido: e.origin === "company",
     });
+    setInfoAberta(Boolean(e.brand || e.model || e.reference));
     onNova(e.category);
   };
 
   const opcoesInstalacao = instalacoesDaCategoria(categoria?.id ?? "");
+
+  async function salvarNotaEquipamento() {
+    const limpo = textoNota.trim();
+    if (!limpo) return;
+    if (f.notaId && props.onEditarNota) {
+      await props.onEditarNota(f.notaId, limpo);
+      mudar({ obs: limpo });
+    } else if (props.onAdicionarNota) {
+      const prefixo = categoria?.label || nomeMostrado || t("equipamentos.titulo");
+      const textoFinal = limpo.startsWith(prefixo) ? limpo : `${prefixo}: ${limpo}`;
+      const obraAtualizada = await props.onAdicionarNota("note", textoFinal, false);
+      const novaNota = obraAtualizada?.notes
+        .filter((n) => !n.deletedAt)
+        .slice()
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      mudar({ obs: limpo, notaId: novaNota?.id ?? f.notaId });
+    } else {
+      mudar({ obs: limpo });
+    }
+    setModalNota(false);
+  }
 
   async function salvarAgora() {
     await props.onSalvarEquipamento(
@@ -153,13 +236,13 @@ export function EquipamentosPainel(props: Props) {
         category: categoria?.id ?? "",
         label: categoria?.label ?? "",
         brand: f.marca,
-        // Texto livre fora do catálogo não se perde: vira o modelo.
         model: f.modelo.trim() || (f.nome.startsWith(f.marca) ? f.nome.slice(f.marca.length) : f.nome).trim(),
         reference: f.referencia,
         installation: f.instalacao,
         providedByCompany: f.fornecido,
         cutoutSize: f.medida,
         notes: f.obs,
+        noteId: f.notaId || undefined,
       },
       f.fotos.length > 0 ? f.fotos : undefined
     );
@@ -204,34 +287,45 @@ export function EquipamentosPainel(props: Props) {
             return (
               <section key={secao} aria-label={t(`equipamentos.secao_${secao}`)} className="space-y-2">
                 <h3 className="border-b border-[var(--color-border)] pb-1.5 text-sm font-bold">{t(`equipamentos.secao_${secao}`)}</h3>
-                {daSecao.length > 0 && (
-                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
-                    {daSecao.map((e) => (
-                    <li key={e.id} className={`${cartao} flex items-start justify-between gap-2`}>
-                      <div className="min-w-0 text-sm">
-                        <p className="text-xs font-semibold text-[var(--color-muted-foreground)]">{e.label}</p>
-                        <p className="font-bold break-words">{nomeEquipamento(e.brand, e.model, e.cutoutSize, e.reference, e.category) || "—"}</p>
-                        {e.installation && <p>{INSTALACOES.includes(e.installation) ? t(chaveInstalacaoCategoria(e.installation, e.category)) : e.installation}</p>}
-                        <p>{t(e.origin === "company" ? "equipamentos.fornecido_nos" : "equipamentos.fornecido_cliente")}</p>
-                        {e.notes && <p className="text-[var(--color-muted-foreground)]">{e.notes}</p>}
-                        <div className="mt-1 flex items-center gap-1.5">
-                          <span className="text-[11px] text-[var(--color-muted-foreground)]">{formatarDataHora(e.createdAt, idioma)}</span>
-                          {driveConectado && <SeloDrive estado={estadoDriveEquipamento(e)} t={t} />}
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+                  {daSecao.map((e) => {
+                    const qtdFotos = (e.photos ?? []).filter((pid) => obra.photos.some((p) => p.id === pid && !p.deletedAt)).length;
+                    return (
+                      <li key={e.id} className={`${cartao} flex items-start justify-between gap-2`}>
+                        <div className="min-w-0 text-sm">
+                          <p className="text-xs font-semibold text-[var(--color-muted-foreground)]">{e.label}</p>
+                          <p className="font-bold break-words">{nomeEquipamento(e.brand, e.model, e.cutoutSize, e.reference, e.category) || "—"}</p>
+                          {e.installation && <p>{INSTALACOES.includes(e.installation) ? t(chaveInstalacaoCategoria(e.installation, e.category)) : e.installation}</p>}
+                          <p>{t(e.origin === "company" ? "equipamentos.fornecido_nos" : "equipamentos.fornecido_cliente")}</p>
+                          {e.notes && <p className="text-[var(--color-muted-foreground)]">{e.notes}</p>}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] text-[var(--color-muted-foreground)]">{formatarDataHora(e.createdAt, idioma)}</span>
+                            {qtdFotos > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => props.onVerFotosCategoria?.(e.category)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[var(--status-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)] hover:opacity-90"
+                              >
+                                <Camera className="h-3 w-3" aria-hidden="true" />
+                                <span>{t("equipamentos.fotos_qtd", { n: qtdFotos })}</span>
+                              </button>
+                            )}
+                            {driveConectado && <SeloDrive estado={estadoDriveEquipamento(e)} t={t} />}
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex shrink-0 items-center">
-                        <BotaoIcone rotulo={t("comum.editar")} icone={Pencil} onClick={() => abrirEdicao(e)} />
-                        <BotaoIcone
-                          rotulo={t("comum.excluir")}
-                          icone={Trash2}
-                          perigo
-                          onClick={() => setPedido({ pergunta: t("equipamentos.confirmar_excluir"), agir: () => props.onExcluirEquipamento(e.id) })}
-                        />
-                      </div>
-                    </li>
-                    ))}
-                  </ul>
-                )}
+                        <div className="flex shrink-0 items-center">
+                          <BotaoIcone rotulo={t("comum.editar")} icone={Pencil} onClick={() => abrirEdicao(e)} />
+                          <BotaoIcone
+                            rotulo={t("comum.excluir")}
+                            icone={Trash2}
+                            perigo
+                            onClick={() => setPedido({ pergunta: t("equipamentos.confirmar_excluir"), agir: () => props.onExcluirEquipamento(e.id) })}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               </section>
             );
           })}
@@ -266,20 +360,41 @@ export function EquipamentosPainel(props: Props) {
                 </optgroup>
               ))}
             </select>
+
             <CampoEquipamento
               idioma={idioma}
               api={props.catalogo}
               nome={nomeMostrado}
+              opcoes={opcoesNomeBase}
+              onMudarNome={(nome) => mudar({ nome })}
+              onEscolherBase={(item) => escolher(item)}
               onProcurar={() => setProcurando(true)}
               onNomeLido={(nome) => mudar({ nome })}
               onReconhecido={(item) => (f.marca || f.modelo ? undefined : escolher(item))}
               onFotos={(caminhos) => setF((a) => ({ ...a, fotos: [...a.fotos, ...caminhos] }))}
             />
-            <div className="grid grid-cols-2 gap-3">
-              <CampoSugestoes rotulo={t("equipamentos.marca")} valor={f.marca} onMudar={(marca) => mudar({ marca })} opcoes={opcoesMarca} />
-              <CampoSugestoes rotulo={t("equipamentos.modelo")} valor={f.modelo} onMudar={(modelo) => mudar({ modelo })} opcoes={opcoesItem(f.modelo, f.marca)} />
+
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]/35">
+              <button
+                type="button"
+                aria-expanded={infoAberta}
+                onClick={() => setInfoAberta((v) => !v)}
+                className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-xs font-semibold text-[var(--color-foreground)]"
+              >
+                <span>{t("equipamentos.adicionar_informacoes")}</span>
+                {infoAberta ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+              </button>
+              {infoAberta && (
+                <div className="space-y-3 border-t border-[var(--color-border)] p-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <CampoSugestoes rotulo={t("equipamentos.marca")} valor={f.marca} onMudar={(marca) => mudar({ marca, nome: "" })} opcoes={opcoesMarca} />
+                    <CampoSugestoes rotulo={t("equipamentos.modelo")} valor={f.modelo} onMudar={(modelo) => mudar({ modelo, nome: "" })} opcoes={opcoesItem(f.modelo, f.marca)} />
+                  </div>
+                  <CampoSugestoes rotulo={t("equipamentos.referencia")} valor={f.referencia} onMudar={(referencia) => mudar({ referencia, nome: "" })} opcoes={opcoesItem(f.referencia, "", true)} />
+                </div>
+              )}
             </div>
-            <CampoSugestoes rotulo={t("equipamentos.referencia")} valor={f.referencia} onMudar={(referencia) => mudar({ referencia })} opcoes={opcoesItem(f.referencia, "", true)} />
+
             <input aria-label={t("equipamentos.medida_corte_cm")} placeholder={t("equipamentos.medida_corte_cm")} value={f.medida} onChange={(e) => mudar({ medida: e.target.value })} className={campo} />
             <select aria-label={t("campo.instalacao")} value={f.instalacao} onChange={(e) => mudar({ instalacao: e.target.value })} className={campo}>
               <option value="">{t("campo.instalacao")}</option>
@@ -290,7 +405,24 @@ export function EquipamentosPainel(props: Props) {
                 <option key={i} value={i}>{t(chaveInstalacaoCategoria(i, categoria?.id ?? ""))}</option>
               ))}
             </select>
-            <input aria-label={t("equipamentos.observacao")} placeholder={t("equipamentos.observacao")} value={f.obs} onChange={(e) => mudar({ obs: e.target.value })} className={campo} />
+
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-[var(--color-muted-foreground)]">{t("notas.tipo_nota")}</p>
+                <p className="truncate text-sm">{f.obs || t("notas.placeholder")}</p>
+              </div>
+              <BotaoIcone
+                suave
+                ativo={Boolean(f.obs)}
+                rotulo={t("notas.tipo_nota")}
+                icone={StickyNote}
+                onClick={() => {
+                  setTextoNota(f.obs);
+                  setModalNota(true);
+                }}
+              />
+            </div>
+
             <fieldset className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm">
               <legend className="mb-2 font-semibold">{t("equipamentos.quem_fornece")}</legend>
               {[false, true].map((nos) => (
@@ -300,6 +432,51 @@ export function EquipamentosPainel(props: Props) {
                 </label>
               ))}
             </fieldset>
+
+            {fotosDoEquipamento.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-[var(--color-muted-foreground)]">
+                  <span>{t("equipamentos.fotos_qtd", { n: fotosDoEquipamento.length })}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const catId = categoria?.id ?? equipAtual?.category ?? "";
+                      onNova(null);
+                      if (catId) props.onVerFotosCategoria?.(catId);
+                    }}
+                    className="cursor-pointer font-semibold text-[var(--color-primary)] hover:underline"
+                  >
+                    {t("equipamentos.ver_fotos")}
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {fotosDoEquipamento.slice(0, 4).map((pid, idx) => {
+                    const extras = idx === 3 ? fotosDoEquipamento.length - 4 : 0;
+                    const thumb = thumbs[pid];
+                    return (
+                      <button
+                        key={pid}
+                        type="button"
+                        onClick={() => {
+                          const catId = categoria?.id ?? equipAtual?.category ?? "";
+                          onNova(null);
+                          if (catId) props.onVerFotosCategoria?.(catId);
+                        }}
+                        className="relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)]"
+                      >
+                        {thumb && <img src={thumb} alt="" className="h-full w-full object-cover" />}
+                        {extras > 0 && (
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-sm font-bold text-white">
+                            +{extras}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {(f.fotos.length > 0 || pdfs > 0) && (
               <p className="text-xs text-[var(--color-muted-foreground)]">
                 {f.fotos.length > 0 && `${t("equipamentos.fotos_n")}: ${f.fotos.length} `}
@@ -324,6 +501,26 @@ export function EquipamentosPainel(props: Props) {
           </div>
         </Modal>
       )}
+
+      {modalNota && (
+        <Modal titulo={t("notas.tipo_nota")} fechar={t("comum.fechar")} onFechar={() => setModalNota(false)}>
+          <textarea
+            autoFocus
+            rows={4}
+            maxLength={2000}
+            aria-label={t("notas.tipo_nota")}
+            placeholder={t("notas.placeholder")}
+            value={textoNota}
+            onChange={(e) => setTextoNota(e.target.value)}
+            className={campoArea}
+          />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setModalNota(false)} className={botaoSecundario}>{t("comum.cancelar")}</button>
+            <button type="button" disabled={!textoNota.trim()} onClick={() => void salvarNotaEquipamento()} className={botaoPrimario}>{t("comum.salvar")}</button>
+          </div>
+        </Modal>
+      )}
+
       {nova !== null && procurando && (
         <CatalogoJanela
           idioma={idioma}

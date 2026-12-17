@@ -17,10 +17,10 @@ use obra_no_bolso_desktop_lib::commands::{
     exportar_fotos_selecionadas_impl, exportar_pasta_obra_pc_impl, importar_dados_locais_impl,
     interpretar_coordenadas_com_banco, ler_desenho_data_url_impl, ler_foto_data_url_impl,
     ler_logotipo_empresa_data_url_impl, limpar_lixeira_definitivo_impl, listar_lixeira_impl,
-    mover_foto_lixeira_impl, mover_obra_lixeira_impl, obter_bootstrap_impl, restaurar_categorias_padrao_impl,
-    restaurar_itens_lixeira_impl, salvar_equipamento_impl, salvar_logotipo_empresa_impl,
-    salvar_nota_desenho_impl, vincular_equipamento_apartamento_impl, AtualizacaoObraInput,
-    EquipamentoInput, NotaDesenhoInput, NovaObraInput,
+    mover_foto_lixeira_impl, mover_obra_lixeira_impl, obter_bootstrap_impl, reordenar_notas_impl,
+    restaurar_categorias_padrao_impl, restaurar_itens_lixeira_impl, salvar_equipamento_impl,
+    salvar_logotipo_empresa_impl, salvar_nota_desenho_impl, vincular_equipamento_apartamento_impl,
+    AtualizacaoObraInput, EquipamentoInput, NotaDesenhoInput, NovaObraInput,
 };
 use obra_no_bolso_desktop_lib::state::EstadoApp;
 use sha2::{Digest, Sha256};
@@ -121,6 +121,7 @@ fn fluxo_completo_fases_1_2_3_e_regras_de_ouro() {
             origem_fornecido: false,
             medida_corte: "56,0 x 49,5".into(),
             observacao: "".into(),
+            nota_id: None,
         },
     )
     .unwrap();
@@ -400,4 +401,81 @@ fn t033_coordenadas_pc_e_atualizacao_anti_downgrade() {
     assert!(!validar_atualizacao_segura("0.3.0", "0.3.0", &sha, pacote).pode_atualizar);
     assert!(!validar_atualizacao_segura("0.3.0", "0.4.0", "0000", pacote).pode_atualizar);
     assert!(validar_atualizacao_segura("0.3.0", "0.4.0", &sha, pacote).pode_atualizar);
+}
+
+#[test]
+fn reordenar_notas_persiste_ordem_e_versao() {
+    let dir = tempdir().unwrap();
+    let estado = EstadoApp::abrir_em(dir.path(), false).unwrap();
+    let obra = criar_obra_impl(
+        &estado,
+        NovaObraInput {
+            nome: "TESTE ORDEM".into(),
+            eh_predio: false,
+            fo: "808".into(),
+            orc: "".into(),
+            cliente: "Cliente Ordem".into(),
+            dono_da_obra: "".into(),
+            telefone: "".into(),
+            telefone_dono: "".into(),
+            contato: "".into(),
+            material: "".into(),
+            espessura: "".into(),
+            frentes: "".into(),
+            instalacao: "".into(),
+            pormenores: "".into(),
+            data_visita: "2026-12-17".into(),
+            tecnico: "Giosepe".into(),
+            morada: "".into(),
+            coordenada_ou_link: "".into(),
+        },
+    )
+    .unwrap()
+    .obra;
+
+    let o1 = adicionar_nota_impl(&estado, &obra.id, TipoNota::Nota, "Primeira".into(), false).unwrap();
+    let o2 = adicionar_nota_impl(&estado, &obra.id, TipoNota::Nota, "Segunda".into(), false).unwrap();
+    let o3 = adicionar_nota_impl(&estado, &obra.id, TipoNota::Nota, "Terceira".into(), false).unwrap();
+    let ids_originais: Vec<String> = o3.notas.iter().map(|n| n.id.clone()).collect();
+    assert_eq!(ids_originais.len(), 3);
+    assert_eq!(o1.notas.len(), 1);
+    assert_eq!(o2.notas.len(), 2);
+
+    let invertida = vec![
+        ids_originais[2].clone(),
+        ids_originais[0].clone(),
+        ids_originais[1].clone(),
+    ];
+    let reordenada = reordenar_notas_impl(&estado, &obra.id, &invertida).unwrap();
+    assert_eq!(reordenada.notas[0].texto, "Terceira");
+    assert_eq!(reordenada.notas[0].ordem, 0);
+    assert_eq!(reordenada.notas[1].texto, "Primeira");
+    assert_eq!(reordenada.notas[1].ordem, 1);
+    assert_eq!(reordenada.notas[2].texto, "Segunda");
+    assert_eq!(reordenada.notas[2].ordem, 2);
+
+    // Miniatura usa pasta _thumbnails e recria sob demanda quando ausente
+    let png_path = dir.path().join("foto_teste.png");
+    std::fs::write(&png_path, gerar_png_1x1_bytes()).unwrap();
+    let up = enviar_arquivos_obra_impl(
+        &estado,
+        &obra.id,
+        ContextoFoto::Obra,
+        vec![png_path.to_string_lossy().into_owned()],
+        false,
+    )
+    .unwrap();
+    let foto_id = up.obra.fotos[0].id.clone();
+    let thumb_path = estado
+        .dir_midia
+        .join(&obra.id)
+        .join("_thumbnails")
+        .join(format!("{foto_id}.jpg"));
+    assert!(thumb_path.exists());
+    std::fs::remove_file(&thumb_path).unwrap();
+    assert!(!thumb_path.exists());
+
+    let thumb_url = ler_foto_data_url_impl(&estado, &obra.id, &foto_id, true).unwrap();
+    assert!(thumb_url.starts_with("data:image/jpeg;base64,"));
+    assert!(thumb_path.exists());
 }

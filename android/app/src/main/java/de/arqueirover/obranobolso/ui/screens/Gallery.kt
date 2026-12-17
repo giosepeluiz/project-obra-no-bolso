@@ -8,22 +8,29 @@ import de.arqueirover.obranobolso.ui.common.ToastBus
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -34,11 +41,20 @@ import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewList
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import de.arqueirover.obranobolso.data.CategoriaEquipamentoEntity
+import de.arqueirover.obranobolso.data.EquipamentoEntity
+import de.arqueirover.obranobolso.data.VideoAcessoEntity
+import de.arqueirover.obranobolso.ui.theme.FormaBotao
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,14 +119,70 @@ private fun Miniatura(foto: FotoEntity, modifier: Modifier) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGaleria) {
+fun Galeria(
+    fotos: List<FotoEntity>,
+    nomes: Map<String, String>,
+    acoes: AcoesGaleria,
+    videos: List<VideoAcessoEntity> = emptyList(),
+    equipamentos: List<EquipamentoEntity> = emptyList(),
+    categorias: List<CategoriaEquipamentoEntity> = emptyList(),
+    filtroInicial: String = "todas",
+    onFiltroMudou: (String) -> Unit = {},
+    mostrarFiltro: Boolean = false,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var filtroAtual by rememberSaveable(filtroInicial) { mutableStateOf(filtroInicial) }
+    var menuFiltroAberto by remember { mutableStateOf(false) }
+
+    LaunchedEffect(filtroInicial) {
+        if (filtroInicial != filtroAtual) filtroAtual = filtroInicial
+    }
+
+    val opcoesFiltro = remember(equipamentos, categorias, videos.size) {
+        buildList {
+            add("todas" to null as String?)
+            add("obra" to null as String?)
+            add("acesso" to null as String?)
+            if (videos.isNotEmpty()) add("videos" to null as String?)
+            val catsEquip = equipamentos.map { it.categoriaId }.distinct()
+            catsEquip.forEach { catId ->
+                val rotulo = categorias.firstOrNull { it.id == catId }?.rotulo
+                    ?: equipamentos.firstOrNull { it.categoriaId == catId }?.rotulo
+                    ?: catId
+                add("eq:$catId" to rotulo)
+            }
+        }
+    }
+
+    val fotosFiltradas = remember(fotos, filtroAtual, equipamentos) {
+        when {
+            filtroAtual == "todas" -> fotos
+            filtroAtual == "obra" -> fotos.filter {
+                it.contexto != "acesso_obra" && it.contexto != "equipamento" && it.equipamentoId == null
+            }
+            filtroAtual == "acesso" -> fotos.filter { it.contexto == "acesso_obra" }
+            filtroAtual == "videos" -> emptyList()
+            filtroAtual.startsWith("eq:") -> {
+                val catId = filtroAtual.removePrefix("eq:")
+                val idsCat = equipamentos.filter { it.categoriaId == catId }.map { it.id }.toSet()
+                val unicaCategoria = equipamentos.map { it.categoriaId }.distinct().size == 1
+                fotos.filter { f ->
+                    f.equipamentoId in idsCat || (f.equipamentoId == null && f.contexto == "equipamento" && unicaCategoria)
+                }
+            }
+            else -> fotos
+        }
+    }
+    val videosFiltrados = remember(videos, filtroAtual) {
+        if (filtroAtual == "todas" || filtroAtual == "acesso" || filtroAtual == "videos") videos else emptyList()
+    }
+
     var marcadas by rememberSaveable { mutableStateOf(listOf<String>()) }
     var aberta by rememberSaveable { mutableStateOf<String?>(null) }
     var excluir by remember { mutableStateOf<List<FotoEntity>>(emptyList()) }
     var aBaixar by remember { mutableStateOf<List<FotoEntity>>(emptyList()) }
-    val selecao = fotos.filter { it.id in marcadas }
+    val selecao = fotosFiltradas.filter { it.id in marcadas }
     var escolhendo by rememberSaveable { mutableStateOf(false) }
     val selecionando = escolhendo || selecao.isNotEmpty()
     fun sair() {
@@ -148,13 +220,60 @@ fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGal
     BackHandler(enabled = selecionando) { sair() }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (mostrarFiltro && opcoesFiltro.size > 1) {
+            @Composable
+            fun rotuloDoFiltro(chave: String, custom: String?): String = when (chave) {
+                "todas" -> stringResource(R.string.galeria_filtro_todas)
+                "obra" -> stringResource(R.string.galeria_filtro_obra)
+                "acesso" -> stringResource(R.string.galeria_filtro_acesso)
+                "videos" -> stringResource(R.string.galeria_videos)
+                else -> custom ?: chave
+            }
+            val atualPar = opcoesFiltro.firstOrNull { it.first == filtroAtual } ?: opcoesFiltro.first()
+            Box(Modifier.fillMaxWidth()) {
+                Surface(
+                    shape = FormaBotao,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth().clickable { menuFiltroAberto = true },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            rotuloDoFiltro(atualPar.first, atualPar.second),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                    }
+                }
+                DropdownMenu(
+                    expanded = menuFiltroAberto,
+                    onDismissRequest = { menuFiltroAberto = false },
+                ) {
+                    opcoesFiltro.forEach { (chave, rotuloCustom) ->
+                        DropdownMenuItem(
+                            text = { Text(rotuloDoFiltro(chave, rotuloCustom)) },
+                            onClick = {
+                                filtroAtual = chave
+                                onFiltroMudou(chave)
+                                menuFiltroAberto = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (selecionando) {
                 IconButton(onClick = { sair() }) {
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.fotos_limpar_selecao))
                 }
                 Text(stringResource(R.string.fotos_selecionadas_n).replace("{n}", "${selecao.size}"), Modifier.weight(1f))
-                IconButton(onClick = { marcadas = fotos.map { it.id } }) {
+                IconButton(onClick = { marcadas = fotosFiltradas.map { it.id } }) {
                     Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.fotos_selecionar_todas))
                 }
                 if (selecao.isNotEmpty()) BotaoWhatsApp { Compartilhar.copiasDeFotos(it, selecao, nomes) }
@@ -165,7 +284,7 @@ fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGal
                     Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.fotos_mover_lixeira))
                 }
             } else {
-                TextButton(onClick = { escolhendo = true }, enabled = fotos.isNotEmpty()) {
+                TextButton(onClick = { escolhendo = true }, enabled = fotosFiltradas.isNotEmpty()) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null)
                     Text(" ${stringResource(R.string.galeria_selecionar)}")
                 }
@@ -186,8 +305,38 @@ fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGal
             }
         }
 
+        if (videosFiltrados.isNotEmpty()) {
+            videosFiltrados.forEach { v ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                "${dataLegivel(v.criadoEm)} · ${v.bytes / 1024} KB" +
+                                    if (v.audioMutado) " · ${stringResource(R.string.acesso_sem_audio)}" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (acoes.driveLigado) {
+                                SeloDrive(estadoDrivePorStatus(v.estadoEnvio))
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { TocadorNota("video", v.caminhoLocal) }
+                            BotaoWhatsApp {
+                                listOfNotNull(Compartilhar.copiaDeArquivo(it, v.caminhoLocal, "video_${v.id.take(6)}"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (acoes.visao == "miniaturas") {
-            fotos.chunked(3).forEach { linha ->
+            fotosFiltradas.chunked(3).forEach { linha ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     linha.forEach { f ->
                         Box(
@@ -210,7 +359,7 @@ fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGal
             }
         } else {
             val detalhes = acoes.visao == "detalhes"
-            fotos.forEach { f ->
+            fotosFiltradas.forEach { f ->
                 Row(
                     Modifier.fillMaxWidth()
                         .combinedClickable(onClick = { tocar(f) }, onLongClick = { alternar(f.id) })
@@ -248,14 +397,15 @@ fun Galeria(fotos: List<FotoEntity>, nomes: Map<String, String>, acoes: AcoesGal
         }
     }
 
-    fotos.firstOrNull { it.id == aberta }?.let { foto ->
-        Visor(
-            foto = foto,
-            nome = nomes[foto.id].orEmpty(),
+    if (aberta != null && fotosFiltradas.any { it.id == aberta }) {
+        VisorPager(
+            fotos = fotosFiltradas,
+            fotoInicialId = aberta!!,
+            nomes = nomes,
             onFechar = { aberta = null },
-            onBaixar = { baixar(listOf(foto)) },
-            onExcluir = { excluir = listOf(foto) },
-            onLegenda = { acoes.onLegenda(foto, it) },
+            onBaixar = { f -> baixar(listOf(f)) },
+            onExcluir = { f -> excluir = listOf(f) },
+            onLegenda = { f, leg -> acoes.onLegenda(f, leg) },
         )
     }
 
@@ -283,58 +433,88 @@ private fun Marca(marcada: Boolean, modifier: Modifier) {
     )
 }
 
-/** Foto em tela cheia, já com a legenda como ela sairá no download. */
+/** Visor em tela cheia com navegação horizontal por arrasto (swipe). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Visor(
-    foto: FotoEntity,
-    nome: String,
+private fun VisorPager(
+    fotos: List<FotoEntity>,
+    fotoInicialId: String,
+    nomes: Map<String, String>,
     onFechar: () -> Unit,
-    onBaixar: () -> Unit,
-    onExcluir: () -> Unit,
-    onLegenda: (Legenda) -> Unit,
+    onBaixar: (FotoEntity) -> Unit,
+    onExcluir: (FotoEntity) -> Unit,
+    onLegenda: (FotoEntity, Legenda) -> Unit,
 ) {
     val context = LocalContext.current
-    var editar by remember { mutableStateOf(false) }
-    var mudanca by remember { mutableStateOf<Legenda?>(null) }
-    val legenda = Legenda.ler(foto.legendaJson)
-    var imagem by remember(foto.id) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(foto.id, foto.legendaJson) {
-        imagem = withContext(Dispatchers.IO) {
-            runCatching {
-                val bmp = Midia.jpegDaFoto(context, foto)?.let { Midia.decodificar(it, 1600) }
-                if (bmp != null && legenda.texto.isNotBlank()) Midia.desenharLegenda(bmp, legenda) else bmp
-            }.getOrNull()
-        }
+    val idxInicial = remember(fotoInicialId, fotos) {
+        fotos.indexOfFirst { it.id == fotoInicialId }.coerceAtLeast(0)
     }
+    val pagerState = rememberPagerState(initialPage = idxInicial, pageCount = { fotos.size })
+    val fotoAtual = fotos.getOrNull(pagerState.currentPage) ?: fotos.firstOrNull() ?: return
+    var editar by remember(fotoAtual.id) { mutableStateOf(false) }
+    var mudanca by remember(fotoAtual.id) { mutableStateOf<Legenda?>(null) }
+    val legenda = Legenda.ler(fotoAtual.legendaJson)
+    val nomeAtual = nomes[fotoAtual.id].orEmpty()
+
     Dialog(onDismissRequest = onFechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onFechar) {
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.comum_fechar), tint = Color.White)
                 }
-                Text(nome, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f)) {
+                    Text(nomeAtual, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (fotos.size > 1) {
+                        Text(
+                            "${pagerState.currentPage + 1} / ${fotos.size}",
+                            color = Color.White.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
                 IconButton(onClick = { editar = true }) {
                     Icon(Icons.Rounded.TextFields, contentDescription = stringResource(R.string.legenda_titulo), tint = Color.White)
                 }
-                BotaoWhatsApp(cor = Color.White) { Compartilhar.copiasDeFotos(it, listOf(foto), mapOf(foto.id to nome)) }
-                IconButton(onClick = onBaixar) {
+                BotaoWhatsApp(cor = Color.White) { Compartilhar.copiasDeFotos(it, listOf(fotoAtual), mapOf(fotoAtual.id to nomeAtual)) }
+                IconButton(onClick = { onBaixar(fotoAtual) }) {
                     Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.comum_baixar), tint = Color.White)
                 }
-                IconButton(onClick = onExcluir) {
+                IconButton(onClick = { onExcluir(fotoAtual) }) {
                     Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.comum_excluir), tint = Color.White)
                 }
             }
-            imagem?.let {
-                Image(it.asImageBitmap(), contentDescription = nome, modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
-            } ?: Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.comum_carregando), color = Color.White)
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) { pagina ->
+                val f = fotos[pagina]
+                val leg = Legenda.ler(f.legendaJson)
+                var imagem by remember(f.id, f.legendaJson) { mutableStateOf<Bitmap?>(null) }
+                LaunchedEffect(f.id, f.legendaJson) {
+                    imagem = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val bmp = Midia.jpegDaFoto(context, f)?.let { Midia.decodificar(it, 1600) }
+                            if (bmp != null && leg.texto.isNotBlank()) Midia.desenharLegenda(bmp, leg) else bmp
+                        }.getOrNull()
+                    }
+                }
+                imagem?.let {
+                    Image(
+                        it.asImageBitmap(),
+                        contentDescription = nomes[f.id].orEmpty(),
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.comum_carregando), color = Color.White)
+                }
             }
         }
     }
     if (editar) {
         LegendaEditor(
             inicial = legenda,
-            onAplicar = { nova -> if (legenda.texto.isEmpty()) onLegenda(nova) else if (nova != legenda) mudanca = nova },
+            onAplicar = { nova -> if (legenda.texto.isEmpty()) onLegenda(fotoAtual, nova) else if (nova != legenda) mudanca = nova },
             onFechar = { editar = false },
         )
     }
@@ -342,7 +522,7 @@ private fun Visor(
     mudanca?.let { nova ->
         DuplaConfirmacao(
             pergunta = stringResource(R.string.legenda_confirmar),
-            onConfirmar = { onLegenda(nova) },
+            onConfirmar = { onLegenda(fotoAtual, nova) },
             onFechar = { mudanca = null },
         )
     }

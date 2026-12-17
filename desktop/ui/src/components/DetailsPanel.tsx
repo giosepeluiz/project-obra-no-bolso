@@ -5,6 +5,7 @@ import type { IdiomaApp, Obra } from "../types";
 import type { NovaObraPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
 import { limparFo } from "../jobName";
+import { nomeDoCampo, useRotuloCodigo } from "../jobLabel";
 import { CampoFrentes, CampoMaterial, SeletorEspessura, SeletorTecnico, ajustarFrentes, type ListaTecnicos } from "./jobFields";
 import { BotaoIcone, DuplaConfirmacao, Modal, botaoPrimario, campo as classeCampo, cartao, type Pedido } from "./ui";
 
@@ -15,13 +16,14 @@ export function DadosPainel({ obra, idioma, tecnicos, onAtualizarDados }: {
   onAtualizarDados: (patch: Partial<NovaObraPayload>) => Promise<void>;
 }) {
   const t = (k: string) => traduzir(idioma, k);
+  const rotuloCodigo = useRotuloCodigo();
   const [editando, setEditando] = useState<{ chave: string; rotulo: string; valor: string; tinha: boolean } | null>(null);
   const [pedido, setPedido] = useState<Pedido | null>(null);
 
   const d = obra.details;
   const campos = [
     ["name", t("campo.nome"), d.name],
-    ["fo", t("campo.fo"), d.fo],
+    ["fo", nomeDoCampo(rotuloCodigo, t("campo.codigo")), d.fo],
     ["quote", t("campo.orc"), d.quote],
     ["client", t("campo.cliente"), d.client],
     ["phone", t("campo.telefone"), d.phone],
@@ -98,7 +100,7 @@ export function DadosPainel({ obra, idioma, tecnicos, onAtualizarDados }: {
               autoFocus
               type={editando.chave === "visitDate" ? "date" : editando.chave.toLowerCase().includes("phone") ? "tel" : "text"}
               value={editando.valor}
-              onChange={(e) => setEditando({ ...editando, valor: editando.chave === "fo" ? limparFo(e.target.value) : e.target.value })}
+              onChange={(e) => setEditando({ ...editando, valor: editando.chave === "fo" ? limparFo(e.target.value, rotuloCodigo) : e.target.value })}
               onKeyDown={(e) => e.key === "Enter" && confirmar()}
               className={classeCampo}
             />

@@ -5,7 +5,7 @@
     <string name="aba_dados_historico" formatted="false">Dados e Histórico</string>
     <string name="aba_desenho" formatted="false">Desenho</string>
     <string name="aba_equipamentos" formatted="false">Equipamentos</string>
-    <string name="aba_fotos" formatted="false">Fotos</string>
+    <string name="aba_fotos" formatted="false">Fotos e vídeos</string>
     <string name="aba_localizacao" formatted="false">Localização</string>
     <string name="aba_notas" formatted="false">Notas</string>
     <string name="aba_predio" formatted="false">Apartamentos</string>
@@ -163,14 +163,14 @@
     <string name="lista_tipo_obra" formatted="false">Obra única</string>
     <string name="lista_tipo_predio" formatted="false">Prédio (vários apartamentos)</string>
     <string name="lista_titulo" formatted="false">Obras</string>
-    <string name="lista_vazio" formatted="false">Nenhuma retificação foi adicionada.</string>
+    <string name="lista_vazio" formatted="false">Nenhuma obra ainda. Toque em + Adicionar Retificação.</string>
     <string name="lixeira_col_data" formatted="false">Movido em</string>
     <string name="lixeira_col_item" formatted="false">Item</string>
     <string name="lixeira_col_obra" formatted="false">Obra</string>
     <string name="lixeira_col_tipo" formatted="false">Tipo</string>
     <string name="lixeira_confirmar_limpar" formatted="false">Digite LIMPAR para confirmar a exclusão definitiva.</string>
     <string name="lixeira_limpar" formatted="false">Limpar lixeira</string>
-    <string name="lixeira_restaurar_selecionados">Restaurar selecionados</string>
+    <string name="lixeira_restaurar_selecionados" formatted="false">Restaurar selecionados</string>
     <string name="lixeira_titulo" formatted="false">Lixeira</string>
     <string name="lixeira_vazia" formatted="false">A Lixeira está vazia.</string>
     <string name="localizacao_abrir_mapa" formatted="false">Abrir no navegador</string>
@@ -195,13 +195,13 @@
     <string name="notas_tipo_nota" formatted="false">Nota</string>
     <string name="notas_tipo_solicitar" formatted="false">Solicitar ao cliente</string>
     <string name="notas_titulo" formatted="false">Notas</string>
-    <string name="notas_vazio" formatted="false">Nenhuma nota ainda.</string>
+    <string name="notas_vazio" formatted="false">Nenhuma nota registrada.</string>
     <string name="predio_adicionar_apartamento" formatted="false">+ Adicionar apartamento</string>
     <string name="predio_apartamento_placeholder" formatted="false">Ex.: 2º ESQ, R/C DTO</string>
     <string name="predio_modo_equipamentos" formatted="false">Onde ficam os equipamentos</string>
     <string name="predio_no_predio" formatted="false">No prédio inteiro</string>
     <string name="predio_por_apartamento" formatted="false">Por apartamento</string>
-    <string name="privacidade_resumo" formatted="false">O Obra no Bolso não possui servidor próprio nem coleta dados pessoais, telemetria ou anúncios. Tudo fica salvo localmente neste aparelho. Se você optar por conectar sua conta Google, os arquivos são enviados diretamente para o seu próprio Google Drive com a permissão mínima drive.file. Você pode exportar ou apagar os dados locais em Configurações.</string>
+    <string name="privacidade_resumo" formatted="false">O Obra no Bolso não possui servidor próprio nem coleta dados pessoais, telemetria ou anúncios. Tudo fica salvo localmente neste aparelho. Se você optar por conectar sua conta Google, os arquivos são enviados diretamente para o seu próprio Google Drive com a permissão mínima drive.file. Você pode exportar ou apagar os dados locais em Configurações. A lista de encastres é baixada do Google Drive uma vez por dia, sem enviar dados seus.</string>
     <string name="retificacao_concluir" formatted="false">Concluir retificação</string>
     <string name="retificacao_enviar_arquivos_pc" formatted="false">Enviar arquivos</string>
     <string name="retificacao_estado_concluida" formatted="false">Concluída</string>
@@ -252,7 +252,7 @@
     <string name="itens_tipo_resposta" formatted="false">Tipo de resposta</string>
     <string name="itens_tipo_simNao" formatted="false">Sim ou não</string>
     <string name="itens_tipo_lado" formatted="false">Sim ou não, com lado</string>
-    <string name="itens_tipo_nivel" formatted="false">Sim ou não, com nota</string>
+    <string name="itens_tipo_nivel" formatted="false">Dificuldade e observação</string>
     <string name="itens_f_rodatampos" formatted="false">Rodatampos</string>
     <string name="itens_f_rasgos" formatted="false">Rasgos de escorrimento</string>
     <string name="itens_f_rebaixo" formatted="false">Rebaixo de escorrimento</string>
@@ -265,32 +265,32 @@
     <string name="itens_f_grua" formatted="false">Precisa de grua ou plataforma elevatória</string>
     <string name="itens_f_elevador" formatted="false">Cabe no elevador</string>
     <string name="itens_f_escadas" formatted="false">Passa pelas escadas</string>
-    <string name="itens_editar">Editar item</string>
-    <string name="itens_excluir">Excluir item</string>
-    <string name="itens_confirmar_excluir">Excluir este item? As respostas já dadas nas obras são mantidas.</string>
-    <string name="notas_gravar_audio">Gravar áudio</string>
-    <string name="notas_gravar_video">Gravar vídeo</string>
-    <string name="notas_parar">Parar e guardar</string>
-    <string name="notas_gravando">Gravando</string>
-    <string name="notas_ouvir">Ouvir</string>
-    <string name="notas_ver_video">Ver vídeo</string>
-    <string name="notas_erro_midia">Não foi possível usar o microfone ou a câmera. Confira a permissão.</string>
-    <string name="notas_confirmar_excluir_gravacao">Excluir esta gravação?</string>
-    <string name="notas_gravacao_audio">Áudio</string>
-    <string name="notas_gravacao_video">Vídeo</string>
-    <string name="notas_parar_ouvir">Parar</string>
-    <string name="itens_restaurar">Restaurar itens iniciais</string>
-    <string name="catalogo_nome">Equipamento (marca e modelo)</string>
-    <string name="catalogo_ler_foto">Ler de uma foto</string>
-    <string name="catalogo_lendo">Lendo a foto…</string>
-    <string name="catalogo_importar">Importar lista</string>
-    <string name="catalogo_importada">Equipamentos na lista</string>
-    <string name="catalogo_nao_reconhecido">Não reconheci o modelo nesta foto.</string>
-    <string name="catalogo_lido">Lido na foto</string>
-    <string name="catalogo_usar">Usar</string>
-    <string name="catalogo_invalida">O arquivo não tem uma lista válida (marca;modelo).</string>
+    <string name="itens_editar" formatted="false">Editar item</string>
+    <string name="itens_excluir" formatted="false">Excluir item</string>
+    <string name="itens_confirmar_excluir" formatted="false">Excluir este item? As respostas já dadas nas obras são mantidas.</string>
+    <string name="notas_gravar_audio" formatted="false">Gravar áudio</string>
+    <string name="notas_gravar_video" formatted="false">Gravar vídeo</string>
+    <string name="notas_parar" formatted="false">Parar e guardar</string>
+    <string name="notas_gravando" formatted="false">Gravando</string>
+    <string name="notas_ouvir" formatted="false">Ouvir</string>
+    <string name="notas_ver_video" formatted="false">Ver vídeo</string>
+    <string name="notas_erro_midia" formatted="false">Não foi possível usar o microfone ou a câmera. Confira a permissão.</string>
+    <string name="notas_confirmar_excluir_gravacao" formatted="false">Excluir esta gravação?</string>
+    <string name="notas_gravacao_audio" formatted="false">Áudio</string>
+    <string name="notas_gravacao_video" formatted="false">Vídeo</string>
+    <string name="notas_parar_ouvir" formatted="false">Parar</string>
+    <string name="itens_restaurar" formatted="false">Restaurar itens iniciais</string>
+    <string name="catalogo_nome" formatted="false">Equipamento (marca e modelo)</string>
+    <string name="catalogo_ler_foto" formatted="false">Ler de uma foto</string>
+    <string name="catalogo_lendo" formatted="false">Lendo a foto…</string>
+    <string name="catalogo_importar" formatted="false">Importar lista</string>
+    <string name="catalogo_importada" formatted="false">Equipamentos na lista</string>
+    <string name="catalogo_nao_reconhecido" formatted="false">Não reconheci o modelo nesta foto.</string>
+    <string name="catalogo_lido" formatted="false">Lido na foto</string>
+    <string name="catalogo_usar" formatted="false">Usar</string>
+    <string name="catalogo_invalida" formatted="false">O arquivo não tem uma lista válida (marca;modelo).</string>
     <string name="arquivo_titulo" formatted="false">Arquivo</string>
-    <string name="arquivo_vazio">Nenhuma obra arquivada.</string>
+    <string name="arquivo_vazio" formatted="false">Nenhuma obra arquivada.</string>
     <string name="config_titulo_curto" formatted="false">Ajustes</string>
     <string name="config_dados_moveis" formatted="false">Enviar usando dados móveis</string>
     <string name="comum_mais" formatted="false">Mais opções</string>
@@ -330,17 +330,17 @@
     <string name="predio_vazio" formatted="false">Nenhum apartamento ainda.</string>
     <string name="whatsapp_enviar">Enviar para o WhatsApp</string>
     <string name="whatsapp_erro">Não foi possível preparar o envio.</string>
-    <string name="campo_tipologia">Tipologia</string>
-    <string name="campo_predio">Prédio</string>
-    <string name="campo_telefone_dono">Telefone do dono</string>
-    <string name="campo_nome_automatico">Preencha FO, cliente ou dono</string>
-    <string name="frentes_menos">Diminuir frentes</string>
-    <string name="frentes_mais">Aumentar frentes</string>
-    <string name="tecnicos_gerenciar">Gerenciar técnicos</string>
-    <string name="tecnicos_nome">Nome do técnico</string>
-    <string name="tecnicos_vazio">Nenhum técnico cadastrado.</string>
-    <string name="tecnicos_confirmar_editar">Mudar o nome deste técnico? As obras já criadas não mudam.</string>
-    <string name="tecnicos_confirmar_excluir">Excluir este técnico da lista? As obras já criadas não mudam.</string>
+    <string name="campo_tipologia" formatted="false">Tipologia</string>
+    <string name="campo_predio" formatted="false">Prédio</string>
+    <string name="campo_telefone_dono" formatted="false">Telefone do dono</string>
+    <string name="campo_nome_automatico" formatted="false">Preencha FO, cliente ou dono</string>
+    <string name="frentes_menos" formatted="false">Diminuir frentes</string>
+    <string name="frentes_mais" formatted="false">Aumentar frentes</string>
+    <string name="tecnicos_gerenciar" formatted="false">Gerenciar técnicos</string>
+    <string name="tecnicos_nome" formatted="false">Nome do técnico</string>
+    <string name="tecnicos_vazio" formatted="false">Nenhum técnico cadastrado.</string>
+    <string name="tecnicos_confirmar_editar" formatted="false">Mudar o nome deste técnico? As obras já criadas não mudam.</string>
+    <string name="tecnicos_confirmar_excluir" formatted="false">Excluir este técnico da lista? As obras já criadas não mudam.</string>
     <string-array name="instalacao_opcoes">
         <item>Inferior</item>
         <item>Superior</item>
@@ -354,14 +354,14 @@
     <string name="secao_visita">Visita e local</string>
     <string name="retificacao_descartar">Descartar o que foi preenchido?</string>
     <string name="comum_descartar">Descartar</string>
-    <string name="logo_empresa">Logotipo da empresa</string>
-    <string name="logo_apoio">Aparece no lugar do logotipo do app. PNG ou JPG até 5 MB.</string>
-    <string name="logo_enviar">Enviar logotipo</string>
-    <string name="logo_trocar">Trocar logotipo</string>
-    <string name="logo_remover">Voltar ao logotipo do app</string>
-    <string name="logo_recusado">Imagem não aceita. Use PNG ou JPG até 5 MB.</string>
-    <string name="logo_confirmar_trocar">Trocar o logotipo da empresa?</string>
-    <string name="logo_confirmar_remover">Remover o logotipo da empresa e voltar ao do app?</string>
+    <string name="logo_empresa" formatted="false">Logotipo da empresa</string>
+    <string name="logo_apoio" formatted="false">Aparece no lugar do logotipo do app. PNG ou JPG até 5 MB.</string>
+    <string name="logo_enviar" formatted="false">Enviar logotipo</string>
+    <string name="logo_trocar" formatted="false">Trocar logotipo</string>
+    <string name="logo_remover" formatted="false">Voltar ao logotipo do app</string>
+    <string name="logo_recusado" formatted="false">Imagem não aceita. Use PNG ou JPG até 5 MB.</string>
+    <string name="logo_confirmar_trocar" formatted="false">Trocar o logotipo da empresa?</string>
+    <string name="logo_confirmar_remover" formatted="false">Remover o logotipo da empresa e voltar ao do app?</string>
     <string name="dados_titulo">Usar dados móveis?</string>
     <string name="dados_pergunta">Você está nos dados móveis e há envios para o Drive à espera. Quer mesmo usar os dados móveis?</string>
     <string name="dados_sim">Sim, vou usar</string>
@@ -377,181 +377,181 @@
     <string name="equip_sem_texto">Nenhum texto foi reconhecido.</string>
     <string name="equip_sem_digitalizador">Digitalizador indisponível. Ele precisa dos serviços do Google Play e, na primeira vez, de internet.</string>
     <string name="equip_enviar">Enviar PDF</string>
-    <string name="galeria_selecionar">Selecionar</string>
-    <string name="itens_f_dificuldade_escadas">Dificuldade com as escadas</string>
-    <string name="desenho_ferramenta">Tipo de caneta</string>
-    <string name="desenho_cor">Cor</string>
-    <string name="desenho_espessura">Espessura da linha</string>
-    <string name="desenho_confirmar_limpar">Limpar todo o desenho?</string>
-    <string name="desenho_f_lapis">Lápis</string>
-    <string name="desenho_f_caneta">Caneta</string>
-    <string name="desenho_f_giz">Giz</string>
-    <string name="desenho_f_pincel">Pincel</string>
-    <string name="desenho_f_canetao">Canetão</string>
-    <string name="desenho_f_borracha">Borracha</string>
-    <string name="desenho_f_texto">Texto</string>
-    <string name="desenho_cor_preto">Preto</string>
-    <string name="desenho_cor_marinho">Azul-marinho</string>
-    <string name="desenho_cor_azul">Azul</string>
-    <string name="desenho_cor_verde">Verde</string>
-    <string name="desenho_cor_vermelho">Vermelho</string>
-    <string name="desenho_cor_laranja">Laranja</string>
-    <string name="desenho_cor_amarelo">Amarelo</string>
-    <string name="desenho_cor_roxo">Roxo</string>
-    <string name="desenho_cor_castanho">Marrom</string>
-    <string name="desenho_cor_cinza">Cinza</string>
-    <string name="arquivo_explicacao">As obras chegam aqui 2 dias depois de criadas e vão para a Lixeira após 15 dias.</string>
-    <string name="arquivo_desarquivar">Desarquivar</string>
+    <string name="galeria_selecionar" formatted="false">Selecionar</string>
+    <string name="itens_f_dificuldade_escadas" formatted="false">Dificuldade com as escadas</string>
+    <string name="desenho_ferramenta" formatted="false">Tipo de caneta</string>
+    <string name="desenho_cor" formatted="false">Cor</string>
+    <string name="desenho_espessura" formatted="false">Espessura da linha</string>
+    <string name="desenho_confirmar_limpar" formatted="false">Limpar todo o desenho?</string>
+    <string name="desenho_f_lapis" formatted="false">Lápis</string>
+    <string name="desenho_f_caneta" formatted="false">Caneta</string>
+    <string name="desenho_f_giz" formatted="false">Giz</string>
+    <string name="desenho_f_pincel" formatted="false">Pincel</string>
+    <string name="desenho_f_canetao" formatted="false">Canetão</string>
+    <string name="desenho_f_borracha" formatted="false">Borracha</string>
+    <string name="desenho_f_texto" formatted="false">Texto</string>
+    <string name="desenho_cor_preto" formatted="false">Preto</string>
+    <string name="desenho_cor_marinho" formatted="false">Azul-marinho</string>
+    <string name="desenho_cor_azul" formatted="false">Azul</string>
+    <string name="desenho_cor_verde" formatted="false">Verde</string>
+    <string name="desenho_cor_vermelho" formatted="false">Vermelho</string>
+    <string name="desenho_cor_laranja" formatted="false">Laranja</string>
+    <string name="desenho_cor_amarelo" formatted="false">Amarelo</string>
+    <string name="desenho_cor_roxo" formatted="false">Roxo</string>
+    <string name="desenho_cor_castanho" formatted="false">Marrom</string>
+    <string name="desenho_cor_cinza" formatted="false">Cinza</string>
+    <string name="arquivo_explicacao" formatted="false">As obras chegam aqui 2 dias depois de criadas e vão para a Lixeira após 15 dias.</string>
+    <string name="arquivo_desarquivar" formatted="false">Desarquivar</string>
     <string name="arquivo_vai_para_lixeira">Vai para a Lixeira em %1$d dia(s)</string>
     <string name="arquivo_confirmar">Desarquivar %1$s? A contagem de dias recomeça.</string>
-    <string name="lixeira_apagar">Apagar para sempre</string>
-    <string name="lixeira_apagar_selecionados">Apagar selecionados</string>
-    <string name="lixeira_selecionar_todos">Selecionar todos</string>
+    <string name="lixeira_apagar" formatted="false">Apagar para sempre</string>
+    <string name="lixeira_apagar_selecionados" formatted="false">Apagar selecionados</string>
+    <string name="lixeira_selecionar_todos" formatted="false">Selecionar todos</string>
     <string name="lixeira_confirmar_restaurar">Restaurar %1$d item(ns)?</string>
     <string name="lixeira_confirmar_apagar">Apagar %1$d item(ns) para sempre, com dados, fotos e notas? Vai liberar %2$s. Não há como desfazer.</string>
     <string name="lixeira_espaco">Vai liberar %1$s.</string>
-    <string name="espaco_titulo">Espaço em disco</string>
+    <string name="espaco_titulo" formatted="false">Espaço em disco</string>
     <string name="espaco_neste_aparelho">Obra no Bolso ocupa %1$s neste aparelho.</string>
     <string name="espaco_livre">%1$s livres de %2$s</string>
-    <string name="nav_obras">Obras</string>
-    <string name="nav_arquivo">Arquivo</string>
-    <string name="arquivo_em_breve">Espaço reservado para uma próxima função.</string>
-    <string name="lista_sem_retificacoes">Nenhuma retificação adicionada ainda.</string>
-    <string name="fotos_vista_miniaturas">Miniaturas</string>
-    <string name="fotos_vista_detalhes">Detalhes</string>
-    <string name="fotos_vista_lista">Lista</string>
-    <string name="fotos_selecionar">Selecionar</string>
+    <string name="nav_obras" formatted="false">Obras</string>
+    <string name="nav_arquivo" formatted="false">Arquivo</string>
+    <string name="arquivo_em_breve" formatted="false">Espaço reservado para uma próxima função.</string>
+    <string name="lista_sem_retificacoes" formatted="false">Nenhuma retificação adicionada ainda.</string>
+    <string name="fotos_vista_miniaturas" formatted="false">Miniaturas</string>
+    <string name="fotos_vista_detalhes" formatted="false">Detalhes</string>
+    <string name="fotos_vista_lista" formatted="false">Lista</string>
+    <string name="fotos_selecionar" formatted="false">Selecionar</string>
     <string name="fotos_confirmar_lixeira">Excluir %1$d foto(s) permanentemente?</string>
-    <string name="notas_adicionar_botao">Adicionar nota</string>
-    <string name="notas_menu_texto">Texto</string>
-    <string name="notas_menu_foto">Foto</string>
-    <string name="notas_confirmar_excluir">Excluir esta nota?</string>
-    <string name="notas_confirmar_editar">Alterar esta nota? A versão anterior fica no histórico.</string>
-    <string name="acesso_menu_nota">Nota de acesso</string>
-    <string name="acesso_menu_video">Vídeo</string>
-    <string name="equipamentos_confirmar_excluir">Excluir este equipamento?</string>
-    <string name="dados_confirmar_editar">Alterar este campo? O valor anterior fica no histórico.</string>
-    <string name="lista_filtrar">Filtrar obras</string>
-    <string name="lista_redimensionar">Arraste para mudar a largura (duplo clique repõe)</string>
-    <string name="material_dica">Digite a marca ou a cor</string>
-    <string name="localizacao_precisao">Precisão aproximada</string>
-    <string name="instalacao_opcao1">Inferior</string>
-    <string name="instalacao_opcao2">Superior</string>
-    <string name="instalacao_opcao3">À face</string>
-    <string name="instalacao_opcao3_flush">Flush (à face)</string>
-    <string name="instalacao_opcao4">Pousado</string>
-    <string name="instalacao_opcao5">Em pedra</string>
-    <string name="equipamentos_nome">Equipamento</string>
-    <string name="equipamentos_tipo">Tipo</string>
-    <string name="equipamentos_ler_nome">Ler o nome numa foto</string>
-    <string name="equipamentos_fotos">Adicionar fotos</string>
-    <string name="equipamentos_anexar_pdf">Anexar PDF</string>
-    <string name="equipamentos_fotos_n">Fotos</string>
-    <string name="equipamentos_escolher_texto">Qual texto manter?</string>
-    <string name="equipamentos_sem_texto">Nenhum texto foi reconhecido.</string>
-    <string name="equipamentos_secao_cozinha">Cozinha</string>
-    <string name="equipamentos_secao_wc">WC</string>
-    <string name="equipamentos_secao_lavandaria">Lavandaria</string>
-    <string name="equipamentos_secao_outros">Outros</string>
-    <string name="aba_relatorio">Relatório</string>
-    <string name="dados_editar">Editar dados</string>
-    <string name="relatorio_imprimir">Imprimir</string>
-    <string name="relatorio_exportar_pdf">Exportar PDF</string>
-    <string name="relatorio_emitido">Emitido em</string>
-    <string name="relatorio_identificacao">Identificação</string>
-    <string name="relatorio_cliente">Cliente e local</string>
-    <string name="relatorio_anexos">Anexos</string>
-    <string name="relatorio_nao_se_aplica">Não se aplica</string>
-    <string name="espaco_neste_pc">Obra no Bolso ocupa {espaco} neste computador.</string>
-    <string name="espaco_midia">Fotos, vídeos e anexos: {espaco}</string>
-    <string name="base_titulo">Base de encastres</string>
-    <string name="base_nunca">Ainda não foi descarregada.</string>
+    <string name="notas_adicionar_botao" formatted="false">Adicionar nota</string>
+    <string name="notas_menu_texto" formatted="false">Texto</string>
+    <string name="notas_menu_foto" formatted="false">Foto</string>
+    <string name="notas_confirmar_excluir" formatted="false">Excluir esta nota?</string>
+    <string name="notas_confirmar_editar" formatted="false">Alterar esta nota? A versão anterior fica no histórico.</string>
+    <string name="acesso_menu_nota" formatted="false">Nota de acesso</string>
+    <string name="acesso_menu_video" formatted="false">Vídeo</string>
+    <string name="equipamentos_confirmar_excluir" formatted="false">Excluir este equipamento?</string>
+    <string name="dados_confirmar_editar" formatted="false">Alterar este campo? O valor anterior fica no histórico.</string>
+    <string name="lista_filtrar" formatted="false">Filtrar obras</string>
+    <string name="lista_redimensionar" formatted="false">Arraste para mudar a largura (duplo clique repõe)</string>
+    <string name="material_dica" formatted="false">Digite a marca ou a cor</string>
+    <string name="localizacao_precisao" formatted="false">Precisão aproximada</string>
+    <string name="instalacao_opcao1" formatted="false">Inferior</string>
+    <string name="instalacao_opcao2" formatted="false">Superior</string>
+    <string name="instalacao_opcao3" formatted="false">À face</string>
+    <string name="instalacao_opcao3_flush" formatted="false">Flush (à face)</string>
+    <string name="instalacao_opcao4" formatted="false">Pousado</string>
+    <string name="instalacao_opcao5" formatted="false">Em pedra</string>
+    <string name="equipamentos_nome" formatted="false">Equipamento</string>
+    <string name="equipamentos_tipo" formatted="false">Tipo</string>
+    <string name="equipamentos_ler_nome" formatted="false">Ler o nome numa foto</string>
+    <string name="equipamentos_fotos" formatted="false">Adicionar fotos</string>
+    <string name="equipamentos_anexar_pdf" formatted="false">Anexar PDF</string>
+    <string name="equipamentos_fotos_n" formatted="false">Fotos</string>
+    <string name="equipamentos_escolher_texto" formatted="false">Qual texto manter?</string>
+    <string name="equipamentos_sem_texto" formatted="false">Nenhum texto foi reconhecido.</string>
+    <string name="equipamentos_secao_cozinha" formatted="false">Cozinha</string>
+    <string name="equipamentos_secao_wc" formatted="false">WC</string>
+    <string name="equipamentos_secao_lavandaria" formatted="false">Lavandaria</string>
+    <string name="equipamentos_secao_outros" formatted="false">Outros</string>
+    <string name="aba_relatorio" formatted="false">Relatório</string>
+    <string name="dados_editar" formatted="false">Editar dados</string>
+    <string name="relatorio_imprimir" formatted="false">Imprimir</string>
+    <string name="relatorio_exportar_pdf" formatted="false">Exportar PDF</string>
+    <string name="relatorio_emitido" formatted="false">Emitido em</string>
+    <string name="relatorio_identificacao" formatted="false">Identificação</string>
+    <string name="relatorio_cliente" formatted="false">Cliente e local</string>
+    <string name="relatorio_anexos" formatted="false">Anexos</string>
+    <string name="relatorio_nao_se_aplica" formatted="false">Não se aplica</string>
+    <string name="espaco_neste_pc" formatted="false">Obra no Bolso ocupa {espaco} neste computador.</string>
+    <string name="espaco_midia" formatted="false">Fotos, vídeos e anexos: {espaco}</string>
+    <string name="base_titulo" formatted="false">Base de encastres</string>
+    <string name="base_nunca" formatted="false">Ainda não foi descarregada.</string>
     <string name="base_estado">%1$d modelos · atualizada em %2$s</string>
-    <string name="base_explicacao">Baixada do Google Drive da marmoraria, uma vez por dia. Nenhum dado seu é enviado.</string>
-    <string name="base_atualizar">Atualizar bases de dados</string>
-    <string name="base_atualizada">Base atualizada.</string>
-    <string name="equipamentos_quem_fornece">Quem fornece o equipamento?</string>
-    <string name="equipamentos_fornece_cliente">Cliente</string>
-    <string name="equipamentos_fornece_nos">Nossa empresa</string>
-    <string name="equipamentos_fornecido_cliente">Fornecido pelo cliente</string>
-    <string name="equipamentos_fornecido_nos">Fornecido pela nossa empresa</string>
-    <string name="comum_descartar_pergunta">Há alterações não salvas. Fechar sem salvar?</string>
-    <string name="comum_continuar_editando">Continuar editando</string>
-    <string name="comum_fechar_sem_salvar">Fechar sem salvar</string>
-    <string name="config_acessibilidade">Acessibilidade</string>
-    <string name="config_animacoes">Animações</string>
-    <string name="desenho_tecnico_titulo">Desenho técnico</string>
-    <string name="desenho_tecnico_enviar">Enviar foto</string>
-    <string name="desenho_tecnico_digitalizar">Digitalizar</string>
-    <string name="desenho_tecnico_cor">Cor</string>
-    <string name="desenho_tecnico_pb">Preto e branco</string>
-    <string name="desenho_tecnico_capturar">Capturar</string>
-    <string name="desenho_tecnico_sem_camera">Não foi possível abrir a câmera. Use Enviar foto.</string>
-    <string name="desenho_tecnico_falha">Não foi possível guardar a imagem.</string>
-    <string name="catalogo_titulo">Equipamentos disponíveis</string>
-    <string name="catalogo_procurar">Procurar equipamento</string>
-    <string name="catalogo_pesquisar">Marca, modelo ou referência</string>
-    <string name="catalogo_todas_categorias">Todas as categorias</string>
-    <string name="catalogo_todas_marcas">Todas as marcas</string>
-    <string name="catalogo_nada">Nenhum equipamento encontrado.</string>
+    <string name="base_explicacao" formatted="false">Baixada do Google Drive da marmoraria, uma vez por dia. Nenhum dado seu é enviado.</string>
+    <string name="base_atualizar" formatted="false">Atualizar bases de dados</string>
+    <string name="base_atualizada" formatted="false">Base atualizada.</string>
+    <string name="equipamentos_quem_fornece" formatted="false">Quem fornece o equipamento?</string>
+    <string name="equipamentos_fornece_cliente" formatted="false">Cliente</string>
+    <string name="equipamentos_fornece_nos" formatted="false">Nossa empresa</string>
+    <string name="equipamentos_fornecido_cliente" formatted="false">Fornecido pelo cliente</string>
+    <string name="equipamentos_fornecido_nos" formatted="false">Fornecido pela nossa empresa</string>
+    <string name="comum_descartar_pergunta" formatted="false">Há alterações não salvas. Fechar sem salvar?</string>
+    <string name="comum_continuar_editando" formatted="false">Continuar editando</string>
+    <string name="comum_fechar_sem_salvar" formatted="false">Fechar sem salvar</string>
+    <string name="config_acessibilidade" formatted="false">Acessibilidade</string>
+    <string name="config_animacoes" formatted="false">Animações</string>
+    <string name="desenho_tecnico_titulo" formatted="false">Desenho técnico</string>
+    <string name="desenho_tecnico_enviar" formatted="false">Enviar foto</string>
+    <string name="desenho_tecnico_digitalizar" formatted="false">Digitalizar</string>
+    <string name="desenho_tecnico_cor" formatted="false">Cor</string>
+    <string name="desenho_tecnico_pb" formatted="false">Preto e branco</string>
+    <string name="desenho_tecnico_capturar" formatted="false">Capturar</string>
+    <string name="desenho_tecnico_sem_camera" formatted="false">Não foi possível abrir a câmera. Use Enviar foto.</string>
+    <string name="desenho_tecnico_falha" formatted="false">Não foi possível guardar a imagem.</string>
+    <string name="catalogo_titulo" formatted="false">Equipamentos disponíveis</string>
+    <string name="catalogo_procurar" formatted="false">Procurar equipamento</string>
+    <string name="catalogo_pesquisar" formatted="false">Marca, modelo ou referência</string>
+    <string name="catalogo_todas_categorias" formatted="false">Todas as categorias</string>
+    <string name="catalogo_todas_marcas" formatted="false">Todas as marcas</string>
+    <string name="catalogo_nada" formatted="false">Nenhum equipamento encontrado.</string>
     <string name="catalogo_total">%1$d equipamentos</string>
-    <string name="anexo_anexar">Anexar</string>
-    <string name="anexo_tirar_fotos">Tirar fotos</string>
-    <string name="anexo_fotos">Fotos</string>
-    <string name="anexo_digitalizar">Digitalizar</string>
-    <string name="anexo_pdf">Anexar PDF</string>
-    <string name="desenho_tecnico_enviar_fotos">Enviar fotos</string>
-    <string name="desenho_tecnico_digitalizar_pb">Digitalizar em preto e branco</string>
-    <string name="desenho_tecnico_digitalizar_cor">Digitalizar colorido</string>
-    <string name="desenho_tecnico_digitalizar_camera">Digitalizar com câmera</string>
+    <string name="anexo_anexar" formatted="false">Anexar</string>
+    <string name="anexo_tirar_fotos" formatted="false">Tirar fotos</string>
+    <string name="anexo_fotos" formatted="false">Fotos</string>
+    <string name="anexo_digitalizar" formatted="false">Digitalizar</string>
+    <string name="anexo_pdf" formatted="false">Anexar PDF</string>
+    <string name="desenho_tecnico_enviar_fotos" formatted="false">Enviar fotos</string>
+    <string name="desenho_tecnico_digitalizar_pb" formatted="false">Digitalizar em preto e branco</string>
+    <string name="desenho_tecnico_digitalizar_cor" formatted="false">Digitalizar colorido</string>
+    <string name="desenho_tecnico_digitalizar_camera" formatted="false">Digitalizar com câmera</string>
     <string name="base_falha">Não foi possível atualizar a base. Verifique a internet.</string>
-    <string name="itens_f_filtro_agua">Filtro de água</string>
-    <string name="itens_adicionar_tomada">Adicionar tomada de bancada</string>
-    <string name="itens_tomada_adicionada">Tomada de bancada adicionada</string>
-    <string name="conferencia_aviso_checklist">Os itens assinalados indicam apenas o que foi conferido na visita — não significam que a obra terá ou não cada item.</string>
-    <string name="conferencia_grupo_bancada">Bancada e medidas</string>
-    <string name="conferencia_grupo_acabamentos">Acabamentos e equipamentos</string>
-    <string name="conferencia_grupo_logistica">Logística e acesso</string>
-    <string name="conferencia_grupo_cliente">Cliente</string>
-    <string name="conferencia_medidas">Medidas</string>
-    <string name="conferencia_modulos_moveis">Módulos dos móveis</string>
-    <string name="conferencia_centro_padrao">Centro do lava-loiça e placa</string>
+    <string name="itens_f_filtro_agua" formatted="false">Filtro de água</string>
+    <string name="itens_adicionar_tomada" formatted="false">Adicionar tomada de bancada</string>
+    <string name="itens_tomada_adicionada" formatted="false">Tomada de bancada adicionada</string>
+    <string name="conferencia_aviso_checklist" formatted="false">Os itens assinalados indicam apenas o que foi conferido na visita — não significam que a obra terá ou não cada item.</string>
+    <string name="conferencia_grupo_bancada" formatted="false">Bancada e medidas</string>
+    <string name="conferencia_grupo_acabamentos" formatted="false">Acabamentos e equipamentos</string>
+    <string name="conferencia_grupo_logistica" formatted="false">Logística e acesso</string>
+    <string name="conferencia_grupo_cliente" formatted="false">Cliente</string>
+    <string name="conferencia_medidas" formatted="false">Medidas</string>
+    <string name="conferencia_modulos_moveis" formatted="false">Módulos dos móveis</string>
+    <string name="conferencia_centro_padrao" formatted="false">Centro do lava-loiça e placa</string>
     <string name="conferencia_centro_prefixo">Centro de %1$s</string>
     <string name="conferencia_centro_conector">" e "</string>
-    <string name="conferencia_centro_lava_loica">lava-loiça</string>
-    <string name="conferencia_centro_tanque">tanque</string>
-    <string name="conferencia_centro_lavatorio">lavatório</string>
-    <string name="conferencia_centro_placa">placa</string>
-    <string name="conferencia_rodatampos_forras">Rodatampos e forras</string>
-    <string name="conferencia_rasgos_rebaixo">Rasgos e rebaixo de escorrimento</string>
-    <string name="conferencia_acessorios_bancada">Doseador, triturador e filtro de água</string>
-    <string name="conferencia_tomadas">Tomadas</string>
-    <string name="conferencia_acesso_obra">Acesso à obra</string>
-    <string name="conferencia_elevadores_escadas">Elevadores e escadas</string>
-    <string name="conferencia_estacionamento">Estacionamento</string>
-    <string name="conferencia_cliente_acompanhou">Cliente acompanhou a retificação</string>
-    <string name="conferencia_cliente_aprovou_medidas">Cliente aprovou todas as medidas</string>
-    <string name="conferencia_cliente_forneceu_projeto">Cliente forneceu projeto de obra</string>
-    <string name="conferencia_assinatura_titulo">Assinatura do cliente</string>
-    <string name="conferencia_assinar_cliente">Assinatura do cliente</string>
-    <string name="conferencia_assinatura_instrucao">Assine sobre a linha</string>
-    <string name="conferencia_assinatura_limpar">Limpar</string>
-    <string name="conferencia_assinatura_confirmada">Assinado</string>
-    <string name="conferencia_assinatura_refazer">Refazer assinatura</string>
-    <string name="config_google_nao_configurado">O login Google ainda não foi configurado neste build. Copie config/google.example.toml para config/google.local.toml, preencha e compile de novo.</string>
-    <string name="config_google_conectando">Aguardando autorização no navegador…</string>
-    <string name="config_google_desconectar">Desconectar conta</string>
-    <string name="config_google_confirmar_desconectar">Desconectar a conta Google? Suas obras locais continuam salvas no aparelho.</string>
+    <string name="conferencia_centro_lava_loica" formatted="false">lava-loiça</string>
+    <string name="conferencia_centro_tanque" formatted="false">tanque</string>
+    <string name="conferencia_centro_lavatorio" formatted="false">lavatório</string>
+    <string name="conferencia_centro_placa" formatted="false">placa</string>
+    <string name="conferencia_rodatampos_forras" formatted="false">Rodatampos e forras</string>
+    <string name="conferencia_rasgos_rebaixo" formatted="false">Rasgos e rebaixo de escorrimento</string>
+    <string name="conferencia_acessorios_bancada" formatted="false">Doseador, triturador e filtro de água</string>
+    <string name="conferencia_tomadas" formatted="false">Tomadas</string>
+    <string name="conferencia_acesso_obra" formatted="false">Acesso à obra</string>
+    <string name="conferencia_elevadores_escadas" formatted="false">Elevadores e escadas</string>
+    <string name="conferencia_estacionamento" formatted="false">Estacionamento</string>
+    <string name="conferencia_cliente_acompanhou" formatted="false">Cliente acompanhou a retificação</string>
+    <string name="conferencia_cliente_aprovou_medidas" formatted="false">Cliente aprovou todas as medidas</string>
+    <string name="conferencia_cliente_forneceu_projeto" formatted="false">Cliente forneceu projeto de obra</string>
+    <string name="conferencia_assinatura_titulo" formatted="false">Assinatura do cliente</string>
+    <string name="conferencia_assinar_cliente" formatted="false">Assinatura do cliente</string>
+    <string name="conferencia_assinatura_instrucao" formatted="false">Assine sobre a linha</string>
+    <string name="conferencia_assinatura_limpar" formatted="false">Limpar</string>
+    <string name="conferencia_assinatura_confirmada" formatted="false">Assinado</string>
+    <string name="conferencia_assinatura_refazer" formatted="false">Refazer assinatura</string>
+    <string name="config_google_nao_configurado" formatted="false">O login Google ainda não foi configurado neste build. Copie config/google.example.toml para config/google.local.toml, preencha e compile de novo.</string>
+    <string name="config_google_conectando" formatted="false">Aguardando autorização no navegador…</string>
+    <string name="config_google_desconectar" formatted="false">Desconectar conta</string>
+    <string name="config_google_confirmar_desconectar" formatted="false">Desconectar a conta Google? Suas obras locais continuam salvas no aparelho.</string>
     <string name="config_google_pasta_associada">Pasta associada no Drive: %1$s</string>
-    <string name="config_google_buscar_planilhas">Buscar na conta Google</string>
-    <string name="config_google_nenhuma_planilha">Nenhuma planilha autorizada encontrada nesta conta ainda.</string>
-    <string name="drive_status_enviado">Enviado ao Google Drive</string>
-    <string name="drive_status_enviando">Enviando ao Google Drive…</string>
-    <string name="drive_status_pendente">Aguardando envio ao Drive</string>
-    <string name="drive_sincronizar_agora">Sincronizar agora</string>
-    <string name="drive_sincronizando">Sincronizando…</string>
-    <string name="drive_picker_sem_chave">Configure a chave do Google Picker (picker.api_key em config/google.local.toml) para navegar nos arquivos do Drive.</string>
-    <string name="drive_picker_cancelado">Nenhuma planilha selecionada.</string>
+    <string name="config_google_buscar_planilhas" formatted="false">Buscar na conta Google</string>
+    <string name="config_google_nenhuma_planilha" formatted="false">Nenhuma planilha autorizada encontrada nesta conta ainda.</string>
+    <string name="drive_status_enviado" formatted="false">Enviado ao Google Drive</string>
+    <string name="drive_status_enviando" formatted="false">Enviando ao Google Drive…</string>
+    <string name="drive_status_pendente" formatted="false">Aguardando envio ao Drive</string>
+    <string name="drive_sincronizar_agora" formatted="false">Sincronizar agora</string>
+    <string name="drive_sincronizando" formatted="false">Sincronizando…</string>
+    <string name="drive_picker_sem_chave" formatted="false">Configure a chave do Google Picker (picker.api_key em config/google.local.toml) para navegar nos arquivos do Drive.</string>
+    <string name="drive_picker_cancelado" formatted="false">Nenhuma planilha selecionada.</string>
     <string name="aba_anexos" formatted="false">Anexos</string>
     <string name="aba_informacoes" formatted="false">Informações</string>
     <string name="aba_detalhes" formatted="false">Detalhes</string>
@@ -617,4 +617,117 @@
     <string name="camera_lanterna" formatted="false">Lanterna ligada</string>
     <string name="camera_trocar" formatted="false">Trocar câmera</string>
     <string name="camera_zoom" formatted="false">Zoom</string>
+    <string name="camera_gravar_video" formatted="false">Gravar vídeo</string>
+    <string name="camera_modo_foto" formatted="false">Foto</string>
+    <string name="camera_modo_video" formatted="false">Vídeo</string>
+    <string name="camera_parar_video" formatted="false">Parar vídeo</string>
+    <string name="comum_inicio" formatted="false">Início</string>
+    <string name="desenho_tecnico_anexar" formatted="false">Anexar desenho técnico</string>
+    <string name="desenho_tecnico_digitalizando_scanner" formatted="false">Aguardando scanner…</string>
+    <string name="desenho_tecnico_sem_scanner" formatted="false">Nenhum scanner encontrado neste computador. Conecte o scanner ou use Enviar foto.</string>
+    <string name="equipamentos_adicionar_informacoes" formatted="false">Adicionar informações</string>
+    <string name="equipamentos_fotos_qtd" formatted="false">{n} foto(s)</string>
+    <string name="equipamentos_ver_fotos" formatted="false">Ver fotos</string>
+    <string name="galeria_filtro_acesso" formatted="false">Acesso à obra</string>
+    <string name="galeria_filtro_obra" formatted="false">Fotos da obra</string>
+    <string name="galeria_filtro_todas" formatted="false">Todas</string>
+    <string name="galeria_videos" formatted="false">Vídeos</string>
+    <string name="menu_ctx_aviso_privado" formatted="false">Endereço copiado. Atenção: este link é privado e só pode ser aberto pela conta Google proprietária.</string>
+    <string name="menu_ctx_compartilhar" formatted="false">Compartilhar</string>
+    <string name="menu_ctx_copiado" formatted="false">Copiado para a área de transferência.</string>
+    <string name="menu_ctx_copiar" formatted="false">Copiar</string>
+    <string name="menu_ctx_copiar_endereco" formatted="false">Copiar endereço</string>
+    <string name="menu_ctx_imprimir" formatted="false">Imprimir</string>
+    <string name="menu_ctx_sem_link_drive" formatted="false">Arquivo ainda não enviado ao Google Drive.</string>
+    <string name="scanner_brilho" formatted="false">Brilho</string>
+    <string name="scanner_contraste" formatted="false">Contraste</string>
+    <string name="scanner_copiar" formatted="false">Copiar imagem</string>
+    <string name="scanner_detectando" formatted="false">Procurando scanners…</string>
+    <string name="scanner_detectar" formatted="false">Detectar</string>
+    <string name="scanner_digitalizando" formatted="false">Digitalizando página…</string>
+    <string name="scanner_digitalizar_btn" formatted="false">Digitalizar</string>
+    <string name="scanner_dispositivo" formatted="false">Scanner</string>
+    <string name="scanner_dpi" formatted="false">Resolução (DPI)</string>
+    <string name="scanner_edicao_rapida" formatted="false">Edição rápida</string>
+    <string name="scanner_fonte" formatted="false">Fonte</string>
+    <string name="scanner_fonte_vidro" formatted="false">Área do vidro</string>
+    <string name="scanner_girar_dir" formatted="false">Girar +90°</string>
+    <string name="scanner_girar_esq" formatted="false">Girar -90°</string>
+    <string name="scanner_inclinacao" formatted="false">Inclinação</string>
+    <string name="scanner_limiar" formatted="false">Limiar P&amp;B</string>
+    <string name="scanner_limite_paginas" formatted="false">Restam {n} vaga(s) de desenho técnico nesta obra.</string>
+    <string name="scanner_limpar_recorte" formatted="false">Sem recorte</string>
+    <string name="scanner_modo" formatted="false">Modo de cor</string>
+    <string name="scanner_modo_cinza" formatted="false">Cinza</string>
+    <string name="scanner_modo_cor" formatted="false">Cor</string>
+    <string name="scanner_modo_pb" formatted="false">Preto e branco</string>
+    <string name="scanner_nenhum" formatted="false">Nenhum scanner encontrado</string>
+    <string name="scanner_otimizar" formatted="false">Otimizar (aparar bordas escuras)</string>
+    <string name="scanner_previa_vazia" formatted="false">A pré-visualização aparece aqui depois de digitalizar.</string>
+    <string name="scanner_recortar" formatted="false">Recortar</string>
+    <string name="scanner_redefinir" formatted="false">Redefinir ajustes</string>
+    <string name="scanner_salvando" formatted="false">Salvando…</string>
+    <string name="scanner_salvar_obra" formatted="false">Salvar no Desenho Técnico</string>
+    <string name="scanner_tamanho" formatted="false">Tamanho do documento</string>
+    <string name="scanner_tamanho_maximo" formatted="false">Área máxima do vidro</string>
+    <string name="scanner_titulo" formatted="false">Digitalizar desenho técnico</string>
+    <string name="toast_arquivos_enviados" formatted="false">{n} arquivo(s) adicionado(s) com sucesso.</string>
+    <string name="toast_backup_exportado" formatted="false">Backup local salvo ({n} obra(s)) em {destino}</string>
+    <string name="toast_backup_importado" formatted="false">Backup importado com sucesso ({n} obra(s)).</string>
+    <string name="toast_fotos_baixadas" formatted="false">{n} arquivo(s) baixado(s) com sucesso em {destino}</string>
+    <string name="toast_obras_lixeira" formatted="false">{n} obra(s) movida(s) para a Lixeira.</string>
+    <string name="toast_pasta_obra_exportada" formatted="false">Pasta da obra exportada ({n} arquivo(s)) em {destino}</string>
+    <string name="toast_pdf_salvo" formatted="false">Relatório em PDF salvo com sucesso em {destino}</string>
+    <string name="toast_zip_baixado" formatted="false">Arquivo ZIP com {n} foto(s) salvo em {destino}</string>
+    <string name="config_aba_personalizar" formatted="false">Personalizar</string>
+    <string name="personalizar_intro" formatted="false">Ajuste o app ao seu trabalho. Se você não mudar nada, tudo continua como está.</string>
+    <string name="campo_codigo" formatted="false">Código</string>
+    <string name="personalizar_codigo_titulo" formatted="false">Identificação da obra</string>
+    <string name="personalizar_codigo_desc" formatted="false">Nome do código que aparece nas obras. O padrão é FO; troque por OS, Pedido ou o que fizer sentido, ou deixe vazio para mostrar só o número.</string>
+    <string name="personalizar_codigo_rotulo" formatted="false">Nome do código</string>
+    <string name="personalizar_codigo_exemplo" formatted="false">Aparece assim: {exemplo}</string>
+    <string name="personalizar_codigo_restaurar" formatted="false">Voltar ao padrão (FO)</string>
+    <string name="personalizar_sync_titulo" formatted="false">Sincronização com o Drive e a planilha</string>
+    <string name="personalizar_sync_desc" formatted="false">Escolha de quanto em quanto tempo o app confere o Google Drive e a planilha. Vale nos dois aparelhos.</string>
+    <string name="personalizar_sync_padrao" formatted="false">Automático (padrão)</string>
+    <string name="personalizar_sync_min" formatted="false">A cada {n} minutos</string>
+    <string name="personalizar_sync_hora" formatted="false">A cada hora</string>
+    <string name="personalizar_sync_dia" formatted="false">1 vez por dia, ao abrir o app</string>
+    <string name="personalizar_sync_manual" formatted="false">Só quando eu pedir</string>
+    <string name="personalizar_equip_titulo" formatted="false">Minha base de equipamentos</string>
+    <string name="personalizar_equip_desc" formatted="false">Some os seus equipamentos à base do app. O que você importar é somado, nunca substitui a base oficial. Aceita JSON, CSV e Excel.</string>
+    <string name="personalizar_equip_total" formatted="false">Equipamentos seus: {n}</string>
+    <string name="personalizar_equip_importar" formatted="false">Importar arquivo</string>
+    <string name="personalizar_equip_exemplo_json" formatted="false">Baixar exemplo JSON</string>
+    <string name="personalizar_equip_exemplo_xlsx" formatted="false">Baixar exemplo Excel</string>
+    <string name="personalizar_equip_remover" formatted="false">Remover minha base</string>
+    <string name="personalizar_equip_remover_confirmar" formatted="false">Remover os equipamentos que você importou? A base oficial continua.</string>
+    <string name="personalizar_equip_importado" formatted="false">{n} equipamentos lidos do arquivo e somados à sua base.</string>
+    <string name="personalizar_exemplo_salvo" formatted="false">Arquivo de exemplo salvo.</string>
+    <string name="personalizar_check_titulo" formatted="false">Checklist de conferência</string>
+    <string name="personalizar_check_desc" formatted="false">Escolha o que é conferido antes de sair da obra: renomeie, oculte, reordene ou adicione itens.</string>
+    <string name="personalizar_check_editar" formatted="false">Editar checklist</string>
+    <string name="personalizar_check_titulo_modal" formatted="false">Editar checklist de conferência</string>
+    <string name="personalizar_check_grupo" formatted="false">Grupo</string>
+    <string name="personalizar_check_novo_item" formatted="false">Texto do novo item</string>
+    <string name="personalizar_check_adicionar" formatted="false">Adicionar item</string>
+    <string name="personalizar_check_restaurar" formatted="false">Restaurar lista padrão</string>
+    <string name="personalizar_check_restaurar_confirmar" formatted="false">Voltar o checklist ao padrão? Seus itens personalizados serão removidos.</string>
+    <string name="personalizar_check_oculto" formatted="false">Oculto</string>
+    <string name="personalizar_check_ocultar" formatted="false">Ocultar</string>
+    <string name="personalizar_check_mostrar" formatted="false">Mostrar</string>
+    <string name="personalizar_check_subir" formatted="false">Subir</string>
+    <string name="personalizar_check_descer" formatted="false">Descer</string>
+    <string name="personalizar_check_texto_item" formatted="false">Texto do item</string>
+    <string name="personalizar_check_texto_padrao" formatted="false">Deixe vazio para usar o texto padrão</string>
+    <string name="conferencia_grupo_outros" formatted="false">Outros</string>
+    <string name="personalizar_planilha_titulo" formatted="false">Planilha de retificações (modelo)</string>
+    <string name="personalizar_planilha_desc" formatted="false">Baixe a planilha crua, só com as colunas que o app lê. Envie para o Google Sheets e vincule em Opções.</string>
+    <string name="personalizar_planilha_baixar" formatted="false">Baixar planilha modelo (Excel)</string>
+    <string name="lista_menu_arquivar" formatted="false">Arquivar</string>
+    <string name="lista_menu_editar" formatted="false">Editar</string>
+    <string name="lista_menu_selecionar" formatted="false">Selecionar</string>
+    <string name="lista_menu_acoes" formatted="false">Ações da obra</string>
+    <string name="toast_obra_arquivada" formatted="false">Obra arquivada.</string>
+    <string name="personalizar_exemplo_erro" formatted="false">Não foi possível salvar o arquivo de exemplo.</string>
 </resources>

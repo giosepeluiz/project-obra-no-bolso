@@ -517,7 +517,11 @@ fun ListaObrasScreen(
                                     }
                                 }
                                 Text(
-                                    text = listOf(obra.fo, obra.cliente, estadoLegivel(obra.estado))
+                                    text = listOf(
+                                        if (config.rotuloCodigo == de.arqueirover.obranobolso.core.CodigoObra.PADRAO) obra.fo
+                                        else de.arqueirover.obranobolso.core.CodigoObra.comRotulo(obra.fo, config.rotuloCodigo),
+                                        obra.cliente, estadoLegivel(obra.estado),
+                                    )
                                         .filter { it.isNotBlank() }
                                         .joinToString(" · ") + " · " + dataLegivel(obra.atualizadoEm),
                                     style = MaterialTheme.typography.bodySmall,

@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.hardware.camera2.CameraCharacteristics
+import android.media.MediaActionSound
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -22,6 +23,14 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.core.ZoomState
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -36,13 +45,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,13 +65,18 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Exposure
+import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.FlashAuto
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.GridOff
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
@@ -159,6 +179,7 @@ fun CameraSequenciaScreen(
     contextoFoto: String,
     usarJxl: Boolean,
     repository: ObraRepository,
+    equipamentoId: String? = null,
     onVoltar: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -170,7 +191,29 @@ fun CameraSequenciaScreen(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
+    var temAudio by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
+    }
     val pedirPermissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { temPermissao = it }
+    val pedirAudio = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { temAudio = it }
+
+    val somObturador = remember {
+        runCatching {
+            MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) }
+        }.getOrNull()
+    }
+    DisposableEffect(Unit) {
+        onDispose { runCatching { somObturador?.release() } }
+    }
+
+    val permiteVideo = contextoFoto != "desenho_tecnico"
+    var modoVideo by rememberSaveable { mutableStateOf(false) }
+    var mutarAudio by rememberSaveable { mutableStateOf(false) }
+    var gravacaoAtiva by remember { mutableStateOf<Recording?>(null) }
+    var segundosGravando by remember { mutableIntStateOf(0) }
+    var processandoVideo by remember { mutableStateOf(false) }
 
     var tiradas by rememberSaveable { mutableIntStateOf(0) }
     var ultima by remember { mutableStateOf<Bitmap?>(null) }
@@ -217,10 +260,36 @@ fun CameraSequenciaScreen(
     val imageCapture = remember {
         ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
     }
+    val videoCapture = remember {
+        val recorder = Recorder.Builder()
+            .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
+            .build()
+        VideoCapture.withOutput(recorder)
+    }
     imageCapture.flashMode = when (modoFlash) {
         FLASH_LIGADO -> ImageCapture.FLASH_MODE_ON
         FLASH_AUTO -> ImageCapture.FLASH_MODE_AUTO
         else -> ImageCapture.FLASH_MODE_OFF
+    }
+
+    LaunchedEffect(gravacaoAtiva != null) {
+        if (gravacaoAtiva != null) {
+            segundosGravando = 0
+            while (gravacaoAtiva != null) {
+                delay(1000)
+                segundosGravando += 1
+            }
+        } else {
+            segundosGravando = 0
+        }
+    }
+
+    BackHandler {
+        if (gravacaoAtiva != null) {
+            runCatching { gravacaoAtiva?.stop() }
+            gravacaoAtiva = null
+        }
+        onVoltar()
     }
 
     LaunchedEffect(focoSeq) {
@@ -278,8 +347,8 @@ fun CameraSequenciaScreen(
         }, ContextCompat.getMainExecutor(context))
     }
 
-    // Faz o bind/rebind da câmera sempre que mudar provider, frontal ou lente externa
-    LaunchedEffect(cameraProvider, previewViewRef, usandoFrontal, cameraIdExternaAtiva) {
+    // Faz o bind/rebind da câmera sempre que mudar provider, frontal, lente externa ou modo foto/vídeo
+    LaunchedEffect(cameraProvider, previewViewRef, usandoFrontal, cameraIdExternaAtiva, modoVideo) {
         val provider = cameraProvider ?: return@LaunchedEffect
         val pv = previewViewRef ?: return@LaunchedEffect
         val preview = Preview.Builder().build().also { it.surfaceProvider = pv.surfaceProvider }
@@ -296,7 +365,11 @@ fun CameraSequenciaScreen(
         runCatching {
             cameraAtiva?.cameraControl?.enableTorch(false)
             provider.unbindAll()
-            val cam = provider.bindToLifecycle(lifecycleOwner, seletor, preview, imageCapture)
+            val cam = if (modoVideo) {
+                provider.bindToLifecycle(lifecycleOwner, seletor, preview, videoCapture)
+            } else {
+                provider.bindToLifecycle(lifecycleOwner, seletor, preview, imageCapture)
+            }
             cameraAtiva = cam
             temFlash = cam.cameraInfo.hasFlashUnit()
             if (!temFlash && modoFlash != FLASH_DESLIGADO) {
@@ -364,6 +437,7 @@ fun CameraSequenciaScreen(
     fun fotografar() {
         val temp = File(context.cacheDir, "cap_${System.currentTimeMillis()}.jpg")
         val texto = legendaJson
+        runCatching { somObturador?.play(MediaActionSound.SHUTTER_CLICK) }
         imageCapture.takePicture(
             ImageCapture.OutputFileOptions.Builder(temp).build(),
             ContextCompat.getMainExecutor(context),
@@ -373,7 +447,14 @@ fun CameraSequenciaScreen(
                         runCatching {
                             // Garante flush em disco antes do processamento JXL
                             FileOutputStream(temp, true).use { it.fd.sync() }
-                            val foto = repository.registrarFotoJpeg(obraId, contextoFoto, temp, usarJxl, texto)
+                            val foto = repository.registrarFotoJpeg(
+                                obraId = obraId,
+                                contexto = contextoFoto,
+                                arquivoJpegTemp = temp,
+                                usarJxl = usarJxl,
+                                legendaJson = texto,
+                                equipamentoId = equipamentoId,
+                            )
                             tiradas += 1
                             ultima = withContext(Dispatchers.IO) { Midia.miniatura(context, foto) }
                         }.onFailure { erroMsg = it.message }
@@ -385,6 +466,41 @@ fun CameraSequenciaScreen(
                 }
             },
         )
+    }
+
+    @SuppressLint("MissingPermission")
+    fun alternarGravacaoVideo() {
+        val ativa = gravacaoAtiva
+        if (ativa != null) {
+            runCatching { ativa.stop() }
+            gravacaoAtiva = null
+            return
+        }
+        if (processandoVideo) return
+        val temp = File(context.cacheDir, "vid_${System.currentTimeMillis()}.mp4")
+        val saida = FileOutputOptions.Builder(temp).build()
+        var pendente = videoCapture.output.prepareRecording(context, saida)
+        if (!mutarAudio && temAudio) {
+            pendente = pendente.withAudioEnabled()
+        }
+        gravacaoAtiva = pendente.start(ContextCompat.getMainExecutor(context)) { evento ->
+            if (evento is VideoRecordEvent.Finalize) {
+                gravacaoAtiva = null
+                if (evento.hasError()) {
+                    temp.delete()
+                    erroMsg = evento.cause?.message ?: "Falha ao gravar vídeo"
+                } else {
+                    processandoVideo = true
+                    scope.launch {
+                        runCatching {
+                            repository.registrarVideoCamera(obraId, temp, mutarAudio)
+                            tiradas += 1
+                        }.onFailure { erroMsg = it.message }
+                        processandoVideo = false
+                    }
+                }
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -480,20 +596,51 @@ fun CameraSequenciaScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .background(Color.Black.copy(alpha = 0.45f))
-                .statusBarsPadding(),
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onVoltar) {
+                IconButton(onClick = {
+                    if (gravacaoAtiva != null) {
+                        runCatching { gravacaoAtiva?.stop() }
+                        gravacaoAtiva = null
+                    }
+                    onVoltar()
+                }) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.comum_voltar), tint = Color.White)
+                }
+                if (modoVideo && gravacaoAtiva != null) {
+                    val mm = segundosGravando / 60
+                    val ss = segundosGravando % 60
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFD92D20)) {
+                        Text(
+                            String.format(java.util.Locale.US, "%02d:%02d", mm, ss),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (modoVideo) {
+                        IconButton(onClick = {
+                            if (!temAudio && mutarAudio) pedirAudio.launch(Manifest.permission.RECORD_AUDIO)
+                            mutarAudio = !mutarAudio
+                        }) {
+                            Icon(
+                                if (mutarAudio || !temAudio) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                                contentDescription = stringResource(R.string.acesso_sem_audio),
+                                tint = if (mutarAudio || !temAudio) Color(0xFFF97066) else Color.White,
+                            )
+                        }
+                    }
                     IconButton(onClick = { mostrarGrade = !mostrarGrade }) {
                         Icon(
                             if (mostrarGrade) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
@@ -591,7 +738,9 @@ fun CameraSequenciaScreen(
 
         Column(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.45f)).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                .background(Color.Black.copy(alpha = 0.45f))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -695,12 +844,56 @@ fun CameraSequenciaScreen(
                 }
             }
 
+            if (permiteVideo && gravacaoAtiva == null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (!modoVideo) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, if (!modoVideo) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.3f)),
+                        modifier = Modifier.clickable { modoVideo = false },
+                    ) {
+                        Text(
+                            stringResource(R.string.camera_modo_foto),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (modoVideo) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, if (modoVideo) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.3f)),
+                        modifier = Modifier.clickable {
+                            modoVideo = true
+                            if (!temAudio) pedirAudio.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                    ) {
+                        Text(
+                            stringResource(R.string.camera_modo_video),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+
             Box(Modifier.fillMaxWidth()) {
-                // Última foto e quantas foram tiradas; tocar volta à galeria.
-                Box(Modifier.align(Alignment.CenterStart)) {
+                // Última foto deslocada e contador grande de capturas; tocar volta à galeria.
+                Box(Modifier.align(Alignment.CenterStart).padding(top = 8.dp, end = 8.dp)) {
                     Box(
-                        Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
-                            .background(Color.White.copy(alpha = 0.15f)).clickable(onClick = onVoltar),
+                        Modifier
+                            .padding(top = 6.dp, end = 6.dp)
+                            .size(62.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.5.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable(onClick = onVoltar),
                     ) {
                         ultima?.let {
                             Image(
@@ -711,14 +904,49 @@ fun CameraSequenciaScreen(
                             )
                         }
                     }
-                    if (tiradas > 0) Badge(Modifier.align(Alignment.TopEnd)) { Text("$tiradas") }
+                    if (tiradas > 0) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            border = BorderStroke(1.5.dp, Color.White),
+                            modifier = Modifier.align(Alignment.TopEnd).defaultMinSize(minWidth = 28.dp, minHeight = 28.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+                                Text(
+                                    "$tiradas",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
                 }
-                FilledIconButton(
-                    onClick = ::fotografar,
-                    shape = CircleShape,
-                    modifier = Modifier.align(Alignment.Center).size(76.dp),
-                ) {
-                    Icon(Icons.Rounded.CameraAlt, contentDescription = stringResource(R.string.camera_fotografar), modifier = Modifier.size(36.dp))
+                if (modoVideo) {
+                    val gravando = gravacaoAtiva != null
+                    FilledIconButton(
+                        onClick = ::alternarGravacaoVideo,
+                        shape = CircleShape,
+                        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                            containerColor = Color(0xFFD92D20),
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier.align(Alignment.Center).size(76.dp).border(3.dp, Color.White, CircleShape),
+                    ) {
+                        Icon(
+                            if (gravando) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord,
+                            contentDescription = stringResource(if (gravando) R.string.camera_parar_video else R.string.camera_gravar_video),
+                            modifier = Modifier.size(36.dp),
+                        )
+                    }
+                } else {
+                    FilledIconButton(
+                        onClick = ::fotografar,
+                        shape = CircleShape,
+                        modifier = Modifier.align(Alignment.Center).size(76.dp),
+                    ) {
+                        Icon(Icons.Rounded.CameraAlt, contentDescription = stringResource(R.string.camera_fotografar), modifier = Modifier.size(36.dp))
+                    }
                 }
                 if (temFlash) {
                     IconButton(

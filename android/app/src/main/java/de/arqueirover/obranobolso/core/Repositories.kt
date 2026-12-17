@@ -57,11 +57,15 @@ class ObraRepository(
         }
     }
 
-    suspend fun criarObra(dados: DadosNovaObra, soPlanilha: Boolean = false): ObraEntity {
+    suspend fun criarObra(
+        dados: DadosNovaObra,
+        soPlanilha: Boolean = false,
+        idFixo: String? = null,
+    ): ObraEntity {
         require(dados.nome.isNotBlank()) { "Informe o FO, o cliente ou o dono da obra." }
         require(dados.espessura.isEmpty() || dados.espessura in RegrasObraNova.ESPESSURAS)
         val agora = RegrasLocal.agoraIsoUtc()
-        val id = bridge.novoId()
+        val id = idFixo?.takeIf { it.isNotBlank() } ?: bridge.novoId()
         val resCoord = if (dados.coordenada.isNotBlank()) bridge.interpretarCoordenadas(dados.coordenada) else null
         fun limpo(s: String) = s.trim().take(200)
 
@@ -69,7 +73,7 @@ class ObraRepository(
             cicloEm = RegrasLocal.agoraIsoUtc(),
             id = id,
             nome = dados.nome.take(200),
-            fo = RegrasObraNova.limparFo(dados.fo),
+            fo = RegrasObraNova.limparFo(dados.fo, dados.rotuloCodigo),
             cliente = limpo(dados.cliente),
             telefone = limpo(dados.telefone),
             contato = "",
@@ -138,7 +142,7 @@ class ObraRepository(
 
         val atualizada = obra.copy(
             nome = dados.nome.take(200),
-            fo = RegrasObraNova.limparFo(dados.fo),
+            fo = RegrasObraNova.limparFo(dados.fo, dados.rotuloCodigo),
             cliente = limpo(dados.cliente),
             telefone = limpo(dados.telefone),
             material = limpo(dados.material),
@@ -232,6 +236,7 @@ class ObraRepository(
         arquivoJpegTemp: File,
         usarJxl: Boolean,
         legendaJson: String = "",
+        equipamentoId: String? = null,
     ): FotoEntity = withContext(Dispatchers.IO) {
         val atuais = db.obraDao().contarFotosContexto(obraId, contexto)
         if (contexto == "desenho_tecnico" && atuais >= 3) error("Limite de 3 desenhos técnicos por obra.")
@@ -241,9 +246,9 @@ class ObraRepository(
 
         val fotoId = bridge.novoId()
         val dirObra = File(dirMidia, obraId).apply { mkdirs() }
-        val dirThumbs = File(dirObra, "thumbs").apply { mkdirs() }
+        val dirThumbs = File(dirObra, "_thumbnails").apply { mkdirs() }
         val thumbFile = File(dirThumbs, "$fotoId.jpg")
-        runCatching { bridge.gerarMiniaturaJpeg(arquivoJpegTemp, thumbFile, 512) }
+        runCatching { bridge.gerarMiniaturaJpeg(arquivoJpegTemp, thumbFile, 360) }
 
         val agora = RegrasLocal.agoraIsoUtc()
         val foto = if (usarJxl) {
@@ -298,7 +303,7 @@ class ObraRepository(
                 excluidoEm = null,
             )
         }
-        val comLegenda = foto.copy(legendaJson = legendaJson)
+        val comLegenda = foto.copy(legendaJson = legendaJson, equipamentoId = equipamentoId)
         db.obraDao().salvarFoto(comLegenda)
         materializarSePlanilha(obraId)
         SincronizadorDrive.agendarAgora(context)
@@ -351,16 +356,36 @@ class ObraRepository(
         return entidade
     }
 
+    /** Regista e comprime um vídeo gravado diretamente pela câmera do aplicativo. */
+    suspend fun registrarVideoCamera(
+        obraId: String,
+        arquivoMp4Temp: File,
+        mutarAudio: Boolean,
+        aoProgresso: (Int) -> Unit = {},
+    ): VideoAcessoEntity {
+        return try {
+            anexarVideoAcessoComprimido(
+                obraId = obraId,
+                origemUri = android.net.Uri.fromFile(arquivoMp4Temp),
+                mutarAudio = mutarAudio,
+                aoProgresso = aoProgresso,
+            )
+        } finally {
+            arquivoMp4Temp.delete()
+        }
+    }
+
     suspend fun adicionarNota(
         obraId: String,
         tipo: String,
         texto: String,
         comoAcessoPonteiro: Boolean,
-    ) {
+    ): String {
         val agora = RegrasLocal.agoraIsoUtc()
         val id = bridge.novoId()
+        val proximaOrdem = (db.obraDao().listarNotasDaObra(obraId).maxOfOrNull { it.ordem } ?: -1) + 1
         val nota = if (comoAcessoPonteiro) {
-            RegrasLocal.criarNotaAcessoPonteiro(id, obraId, texto, agora)
+            RegrasLocal.criarNotaAcessoPonteiro(id, obraId, texto, agora).copy(ordem = proximaOrdem)
         } else {
             NotaEntity(
                 id = id,
@@ -375,11 +400,37 @@ class ObraRepository(
                 atualizadoEm = agora,
                 versao = 1L,
                 excluidoEm = null,
+                ordem = proximaOrdem,
             )
         }
         db.obraDao().salvarNota(nota)
         materializarSePlanilha(obraId)
         SincronizadorDrive.agendarAgora(context)
+        return id
+    }
+
+    /** Reordena as notas ativas da obra pela ordem arrastada e agenda sincronia. */
+    suspend fun reordenarNotas(obraId: String, notaIdsOrdenadas: List<String>) {
+        val atuais = db.obraDao().listarNotasDaObra(obraId).associateBy { it.id }
+        val agora = RegrasLocal.agoraIsoUtc()
+        var alterou = false
+        notaIdsOrdenadas.forEachIndexed { idx, id ->
+            val nota = atuais[id] ?: return@forEachIndexed
+            if (nota.ordem != idx) {
+                db.obraDao().salvarNota(
+                    nota.copy(
+                        ordem = idx,
+                        atualizadoEm = agora,
+                        versao = nota.versao + 1L,
+                    )
+                )
+                alterou = true
+            }
+        }
+        if (alterou) {
+            materializarSePlanilha(obraId)
+            SincronizadorDrive.agendarAgora(context)
+        }
     }
 
     /** Edita o texto de uma nota existente mantendo criação e incrementando versão. */
@@ -524,7 +575,8 @@ class ObraRepository(
         observacao: String,
         instalacao: String = "",
         referencia: String = "",
-    ) {
+        notaId: String? = null,
+    ): String {
         val agora = RegrasLocal.agoraIsoUtc()
         val eq = EquipamentoEntity(
             id = bridge.novoId(),
@@ -543,6 +595,7 @@ class ObraRepository(
             versao = 1L,
             excluidoEm = null,
             instalacao = instalacao.takeIf { it in RegrasObraNova.INSTALACOES }.orEmpty(),
+            notaId = notaId,
         )
         db.obraDao().salvarEquipamento(eq)
         if (categoriaId == "tomada-bancada") {
@@ -550,6 +603,7 @@ class ObraRepository(
         }
         materializarSePlanilha(obraId)
         SincronizadorDrive.agendarAgora(context)
+        return eq.id
     }
 
     /** Atualiza um equipamento já salvo preservando ID e criação, incrementando versão e timestamp. */
@@ -564,6 +618,7 @@ class ObraRepository(
         observacao: String,
         instalacao: String = "",
         referencia: String = "",
+        notaId: String? = existente.notaId,
     ) {
         val agora = RegrasLocal.agoraIsoUtc()
         db.obraDao().salvarEquipamento(
@@ -577,6 +632,7 @@ class ObraRepository(
                 medidaCorteCm = bridge.normalizarMedidaCm(medidaCorte),
                 observacao = observacao.trim(),
                 instalacao = instalacao.takeIf { it in RegrasObraNova.INSTALACOES }.orEmpty(),
+                notaId = notaId,
                 atualizadoEm = agora,
                 versao = existente.versao + 1L,
             )

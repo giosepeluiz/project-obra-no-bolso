@@ -53,6 +53,23 @@ pub fn desarquivar_impl(estado: &EstadoApp, obra_id: &str) -> Result<(), ErroDes
     banco.salvar_obra(&obra, None).map_err(banco_erro)
 }
 
+/// Manda a obra para o Arquivo já, sem esperar os 2 dias; a contagem até a Lixeira recomeça do prazo cheio.
+pub fn arquivar_impl(estado: &EstadoApp, obra_id: &str) -> Result<(), ErroDesktop> {
+    let agora = agora_utc_iso();
+    let inicio = (chrono::Utc::now() - chrono::Duration::days(obra_core::lifecycle::DIAS_NA_LISTA) - chrono::Duration::seconds(1))
+        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let banco = estado.banco.lock().map_err(|_| banco_erro("Falha ao travar banco"))?;
+    let mut obra = banco
+        .ler_obra(obra_id)
+        .map_err(banco_erro)?
+        .filter(|o| o.excluido_em.is_none())
+        .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+    obra.ciclo_em = Some(inicio);
+    obra.atualizado_em = agora;
+    obra.versao += 1;
+    banco.salvar_obra(&obra, None).map_err(banco_erro)
+}
+
 fn bytes_de(caminho: &Path) -> u64 {
     let Ok(meta) = std::fs::symlink_metadata(caminho) else { return 0 };
     if meta.is_file() {
@@ -77,7 +94,10 @@ pub fn tamanho_lixeira_impl(estado: &EstadoApp, ids: &[String]) -> Result<u64, E
         } else if let Some(foto) = obra.fotos.iter().find(|f| f.id == item.item_id) {
             // Se a obra inteira também foi escolhida, a foto já está contada na pasta.
             if !lixeira.itens.iter().any(|i| i.tipo == "obra" && i.obra_id == obra.id && ids.contains(&i.item_id)) {
-                total += bytes_de(&pasta.join(&foto.arquivo)) + bytes_de(&pasta.join("thumbs").join(format!("{}.jpg", foto.id)));
+                let nome_thumb = format!("{}.jpg", foto.id);
+                total += bytes_de(&pasta.join(&foto.arquivo))
+                    + bytes_de(&pasta.join("_thumbnails").join(&nome_thumb))
+                    + bytes_de(&pasta.join("thumbs").join(&nome_thumb));
             }
         }
     }
@@ -132,7 +152,9 @@ pub fn apagar_lixeira_impl(estado: &EstadoApp, ids: &[String], confirmacao: &str
                                 .map_err(banco_erro)?;
                         }
                         let _ = std::fs::remove_file(pasta.join(&foto.arquivo));
-                        let _ = std::fs::remove_file(pasta.join("thumbs").join(format!("{}.jpg", foto.id)));
+                        let nome_thumb = format!("{}.jpg", foto.id);
+                        let _ = std::fs::remove_file(pasta.join("_thumbnails").join(&nome_thumb));
+                        let _ = std::fs::remove_file(pasta.join("thumbs").join(&nome_thumb));
                         banco.salvar_obra(&obra, None).map_err(banco_erro)?;
                     }
                     lixeira.itens.retain(|i| i.item_id != item.item_id);
@@ -189,6 +211,11 @@ pub fn uso_disco_impl(estado: &EstadoApp) -> UsoDisco {
 #[tauri::command]
 pub fn desarquivar_obra_cmd(estado: State<'_, EstadoApp>, obra_id: String) -> Result<(), String> {
     desarquivar_impl(&estado, &obra_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn arquivar_obra_cmd(estado: State<'_, EstadoApp>, obra_id: String) -> Result<(), String> {
+    arquivar_impl(&estado, &obra_id).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

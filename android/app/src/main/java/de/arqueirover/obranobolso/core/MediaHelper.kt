@@ -81,15 +81,18 @@ object Midia {
         return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(graus) }, true)
     }
 
-    /** Miniatura de 400 px, já na orientação certa, guardada ao lado da foto. */
+    /** Miniatura leve de 360 px na pasta `_thumbnails` (padrão Steam Screenshots), já na orientação certa. */
     fun miniatura(context: Context, foto: FotoEntity): Bitmap? {
-        val arquivo = File(File(foto.caminhoLocal).parentFile, "thumbs/${foto.id}.r.jpg")
+        val dirObra = File(foto.caminhoLocal).parentFile
+        val arquivo = File(dirObra, "_thumbnails/${foto.id}.jpg")
         BitmapFactory.decodeFile(arquivo.absolutePath)?.let { return it }
+        val legado = File(dirObra, "thumbs/${foto.id}.r.jpg")
+        BitmapFactory.decodeFile(legado.absolutePath)?.let { return it }
         val jpeg = jpegDaFoto(context, foto) ?: return foto.caminhoMiniatura?.let { BitmapFactory.decodeFile(it) }
-        val bmp = decodificar(jpeg, 400) ?: return null
+        val bmp = decodificar(jpeg, 360) ?: return null
         runCatching {
             arquivo.parentFile?.mkdirs()
-            arquivo.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+            arquivo.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }
         }
         return bmp
     }

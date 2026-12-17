@@ -14,24 +14,46 @@ export interface ApiCatalogo {
   anexarPdf: () => Promise<number>;
 }
 
+export interface OpcaoCampoEquipamento {
+  id: string;
+  titulo: string;
+  detalhe: string;
+  item: ItemCatalogo;
+}
+
 interface Props {
   idioma: IdiomaApp;
   api: ApiCatalogo;
-  /** Nome mostrado: marca e modelo, ou o texto lido na foto. */
+  /** Nome digitado, escolhido na base ou lido na foto. */
   nome: string;
+  opcoes?: OpcaoCampoEquipamento[];
+  onMudarNome?: (nome: string) => void;
+  onEscolherBase?: (item: ItemCatalogo) => void;
   onProcurar: () => void;
   onNomeLido: (nome: string) => void;
   onReconhecido: (item: ItemCatalogo) => void;
   onFotos: (caminhos: string[]) => void;
 }
 
-/** Nome do equipamento (só leitura), com leitura de texto e procura na base. */
-export function CampoEquipamento({ idioma, api, nome, onProcurar, onNomeLido, onReconhecido, onFotos }: Props) {
+/** Nome editável do equipamento, com sugestões da base, OCR por foto e pesquisa. */
+export function CampoEquipamento({
+  idioma,
+  api,
+  nome,
+  opcoes = [],
+  onMudarNome,
+  onEscolherBase,
+  onProcurar,
+  onNomeLido,
+  onReconhecido,
+  onFotos,
+}: Props) {
   const t = (k: string) => traduzir(idioma, k);
   const [aviso, setAviso] = useState("");
   const [linhas, setLinhas] = useState<string[]>([]);
   const [marcadas, setMarcadas] = useState<number[]>([]);
   const [ocupado, setOcupado] = useState(false);
+  const [aberto, setAberto] = useState(false);
 
   async function tentar(acao: () => Promise<void>) {
     setAviso("");
@@ -60,7 +82,46 @@ export function CampoEquipamento({ idioma, api, nome, onProcurar, onNomeLido, on
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
-        <input aria-label={t("equipamentos.nome")} placeholder={t("equipamentos.nome")} value={nome} disabled className={`${campo} min-w-0 flex-1 disabled:opacity-70`} />
+        <div className="relative min-w-0 flex-1">
+          <input
+            aria-label={t("equipamentos.nome")}
+            placeholder={t("equipamentos.nome")}
+            value={nome}
+            maxLength={120}
+            onFocus={() => setAberto(true)}
+            onBlur={() => window.setTimeout(() => setAberto(false), 150)}
+            onChange={(e) => {
+              setAberto(true);
+              if (onMudarNome) onMudarNome(e.target.value);
+              else onNomeLido(e.target.value);
+            }}
+            className={campo}
+          />
+          {aberto && opcoes.length > 0 && (
+            <ul
+              role="listbox"
+              aria-label={t("equipamentos.nome")}
+              className="absolute right-0 left-0 z-30 mt-1 max-h-52 overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-lg"
+            >
+              {opcoes.slice(0, 8).map((o) => (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setAberto(false);
+                      onEscolherBase?.(o.item);
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-[var(--color-surface-muted)]"
+                  >
+                    <span className="truncate font-semibold">{o.titulo}</span>
+                    {o.detalhe && <span className="shrink-0 text-xs text-[var(--color-muted-foreground)]">{o.detalhe}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <BotaoIcone contorno rotulo={t("equipamentos.ler_nome")} icone={ScanText} onClick={() => !ocupado && void lerNome()} />
         <BotaoIcone contorno rotulo={t("catalogo.procurar")} icone={Search} onClick={onProcurar} />
       </div>

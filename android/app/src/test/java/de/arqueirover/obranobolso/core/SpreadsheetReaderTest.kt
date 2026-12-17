@@ -203,8 +203,11 @@ class LeitorPlanilhaTest {
         assertEquals("CARLOS MENDES", filtradas[0].cliente)
         assertEquals("Apt 4B", filtradas[0].apartamentoNegrito)
         assertEquals("https://coordenadas.arqueirover.de/?c=38.768120,-9.165940", filtradas[0].linkMorada)
-        assertEquals(1, filtradas[0].notas.size)
+        assertEquals(2, filtradas[0].notas.size)
         assertEquals("alerta", filtradas[0].notas[0].tipo)
+        assertEquals("Confirmar esquadro", filtradas[0].notas[0].texto)
+        assertEquals("nota", filtradas[0].notas[1].tipo)
+        assertEquals("Ilha", filtradas[0].notas[1].texto)
     }
 
     @Test
@@ -221,5 +224,73 @@ class LeitorPlanilhaTest {
             textoSemVermelho = null,
         )
         assertEquals("MARIA COSTA", LeitorPlanilha.limparNomeCliente(todaVermelha, todaVermelha.texto))
+    }
+
+    @Test
+    fun `gera ID deterministico de planilha estavel e normalizado`() {
+        val id1 = LeitorPlanilha.idDeterministicoPlanilha("planilha-123", "1736", "Fragmento Rústico", "17/12/2026")
+        val id2 = LeitorPlanilha.idDeterministicoPlanilha(" planilha-123 ", " 1736 ", "  FRAGMENTO   RUSTICO ", "18/12/2026")
+        val idOutro = LeitorPlanilha.idDeterministicoPlanilha("planilha-123", "1745", "Fragmento Rústico", "17/12/2026")
+        val semFo1 = LeitorPlanilha.idDeterministicoPlanilha("planilha-123", "", "João Silva", "17-12-2026")
+        val semFo2 = LeitorPlanilha.idDeterministicoPlanilha("planilha-123", "", "JOAO SILVA", "17-12-2026")
+        val semFoOutraData = LeitorPlanilha.idDeterministicoPlanilha("planilha-123", "", "JOAO SILVA", "18-12-2026")
+
+        assertTrue(id1.startsWith("sheet-"))
+        assertEquals(30, id1.length)
+        assertEquals(id1, id2)
+        assertTrue(id1 != idOutro)
+        assertEquals(semFo1, semFo2)
+        assertTrue(semFo1 != semFoOutraData)
+    }
+
+    @Test
+    fun `otimiza deteccao de equipamentos tomada instalacao morada e observacoes como nota`() {
+        val headers = listOf(
+            "FO", "CLIENTE", "ORC / FP", "MATERIAL", "ESP", "OBS", "LINK", "PLACA",
+            "LAVA LOICA", "INSTALACAO", "MEDIDAS", "TOMADAS", "TECNICO", "ESTADO",
+            "TELEFONE", "MORADA", "LOCALIZACAO",
+        ).map { CelulaPlanilha(texto = it) }
+        val row = listOf(
+            CelulaPlanilha("1800"),
+            CelulaPlanilha("Cliente Otimizado"),
+            CelulaPlanilha("26C/99"),
+            CelulaPlanilha("Silestone"),
+            CelulaPlanilha("2"),
+            CelulaPlanilha("Acesso pela garagem"),
+            CelulaPlanilha("Pasta"),
+            CelulaPlanilha("Bosch PIE611 Nossa Empresa"),
+            CelulaPlanilha("Franke Maris 50x40"),
+            CelulaPlanilha("Por baixo"),
+            CelulaPlanilha("56x49"),
+            CelulaPlanilha("2 tomadas Pretas"),
+            CelulaPlanilha("Giosepe"),
+            CelulaPlanilha("Agendado com o Cliente"),
+            CelulaPlanilha("912345678"),
+            CelulaPlanilha("Rua Nova 10"),
+            CelulaPlanilha("https://maps.google.com/maps?q=38.768120,-9.165940"),
+        )
+        val obras = LeitorPlanilha.extrairObrasDaAba(AbaPlanilha("SEMANA 50", listOf(headers, row)))
+        assertEquals(1, obras.size)
+        val o = obras[0]
+        assertEquals("INFERIOR", o.instalacao)
+        assertEquals("Rua Nova 10", o.morada)
+        assertEquals("https://maps.google.com/maps?q=38.768120,-9.165940", o.linkMorada)
+        assertEquals(1, o.notas.size)
+        assertEquals("Acesso pela garagem", o.notas[0].texto)
+
+        val placa = LeitorPlanilha.interpretarEquipamentoPlanilha(o.placaTexto, o.instalacao, o.medidaCorte)
+        assertTrue(placa.presente && placa.fornecidoEmpresa)
+        assertEquals("Bosch PIE611 Nossa Empresa", placa.modelo)
+        assertEquals("56×49", placa.medidaCorte)
+
+        val lava = LeitorPlanilha.interpretarEquipamentoPlanilha(o.lavaLoicaTexto, o.instalacao, o.medidaCorte)
+        assertTrue(lava.presente && !lava.fornecidoEmpresa)
+        assertEquals("50×40", lava.medidaCorte)
+        assertEquals("INFERIOR", lava.instalacao)
+
+        assertFalse(LeitorPlanilha.interpretarEquipamentoPlanilha("NÃO", "", "").presente)
+        val tomada = LeitorPlanilha.interpretarEquipamentoPlanilha(o.tomada, "", "")
+        assertTrue(tomada.presente)
+        assertEquals("2 tomadas Pretas", tomada.modelo)
     }
 }

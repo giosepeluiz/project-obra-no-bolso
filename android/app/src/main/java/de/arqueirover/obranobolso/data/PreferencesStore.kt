@@ -3,8 +3,11 @@ package de.arqueirover.obranobolso.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import de.arqueirover.obranobolso.core.CodigoObra
+import de.arqueirover.obranobolso.core.IntervaloSincronia
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -28,6 +31,12 @@ data class ConfigUsuario(
     val tecnicoAgenda: String = "", // filtro de técnico da planilha
     val atualizacaoAutomatica: Boolean = true,
     val ultimaVerificacaoAtualizacao: String = "",
+    /** Nome do código da obra (padrão "FO"; vazio = só o número). */
+    val rotuloCodigo: String = "FO",
+    /** Minutos entre sincronizações: -1 automático (padrão), 0 só manual, 1440 uma vez por dia ao abrir. */
+    val intervaloSincMin: Int = -1,
+    /** Checklist de conferência editado (JSON igual ao do PC); vazio = lista padrão. */
+    val checklistConferenciaJson: String = "",
 )
 
 class PreferenciasStore(private val context: Context) {
@@ -49,6 +58,9 @@ class PreferenciasStore(private val context: Context) {
         val TECNICO_AGENDA = stringPreferencesKey("tecnico_agenda")
         val ATUALIZACAO_AUTO = booleanPreferencesKey("atualizacao_automatica")
         val ULTIMA_VERIF_ATUALIZACAO = stringPreferencesKey("ultima_verificacao_atualizacao")
+        val ROTULO_CODIGO = stringPreferencesKey("rotulo_codigo")
+        val INTERVALO_SINC = intPreferencesKey("intervalo_sinc_min")
+        val CHECKLIST_CONFERENCIA = stringPreferencesKey("checklist_conferencia")
     }
 
     val configFlow: Flow<ConfigUsuario> = context.dataStore.data.map { p ->
@@ -70,6 +82,9 @@ class PreferenciasStore(private val context: Context) {
             tecnicoAgenda = p[Chaves.TECNICO_AGENDA].orEmpty(),
             atualizacaoAutomatica = p[Chaves.ATUALIZACAO_AUTO] ?: true,
             ultimaVerificacaoAtualizacao = p[Chaves.ULTIMA_VERIF_ATUALIZACAO].orEmpty(),
+            rotuloCodigo = p[Chaves.ROTULO_CODIGO] ?: "FO",
+            intervaloSincMin = p[Chaves.INTERVALO_SINC] ?: -1,
+            checklistConferenciaJson = p[Chaves.CHECKLIST_CONFERENCIA].orEmpty(),
         )
     }
 
@@ -88,6 +103,17 @@ class PreferenciasStore(private val context: Context) {
     suspend fun atualizarTecnicoAgenda(v: String) = context.dataStore.edit { it[Chaves.TECNICO_AGENDA] = v }
     suspend fun atualizarAtualizacaoAutomatica(v: Boolean) = context.dataStore.edit { it[Chaves.ATUALIZACAO_AUTO] = v }
     suspend fun atualizarUltimaVerificacaoAtualizacao(v: String) = context.dataStore.edit { it[Chaves.ULTIMA_VERIF_ATUALIZACAO] = v }
+    /** Vazio é permitido (mostra só o número); o padrão é guardado como ausente. */
+    suspend fun atualizarRotuloCodigo(v: String) = context.dataStore.edit {
+        val limpo = CodigoObra.limparRotulo(v)
+        if (limpo == CodigoObra.PADRAO) it.remove(Chaves.ROTULO_CODIGO) else it[Chaves.ROTULO_CODIGO] = limpo
+    }
+    suspend fun atualizarIntervaloSinc(min: Int) = context.dataStore.edit {
+        if (min == IntervaloSincronia.AUTOMATICO || !IntervaloSincronia.valido(min)) it.remove(Chaves.INTERVALO_SINC) else it[Chaves.INTERVALO_SINC] = min
+    }
+    suspend fun atualizarChecklistConferencia(json: String?) = context.dataStore.edit {
+        if (json.isNullOrBlank()) it.remove(Chaves.CHECKLIST_CONFERENCIA) else it[Chaves.CHECKLIST_CONFERENCIA] = json
+    }
     suspend fun atualizarContaGoogle(email: String?, pastaRaizId: String?) = context.dataStore.edit {
         if (email.isNullOrBlank()) it.remove(Chaves.CONTA_GOOGLE) else it[Chaves.CONTA_GOOGLE] = email
         if (pastaRaizId.isNullOrBlank()) it.remove(Chaves.PASTA_RAIZ_ID) else it[Chaves.PASTA_RAIZ_ID] = pastaRaizId

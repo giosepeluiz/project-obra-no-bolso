@@ -617,4 +617,55 @@
     <string name="camera_lanterna" formatted="false">Torch on</string>
     <string name="camera_trocar" formatted="false">Switch camera</string>
     <string name="camera_zoom" formatted="false">Zoom</string>
+    <string name="config_aba_personalizar" formatted="false">Customise</string>
+    <string name="personalizar_intro" formatted="false">Adapt the app to the way you work. If you change nothing, everything stays as it is.</string>
+    <string name="campo_codigo" formatted="false">Code</string>
+    <string name="personalizar_codigo_titulo" formatted="false">Job identifier</string>
+    <string name="personalizar_codigo_desc" formatted="false">Name of the code shown on jobs. The default is FO; change it to WO, Order or anything that suits you, or leave it empty to show only the number.</string>
+    <string name="personalizar_codigo_rotulo" formatted="false">Code name</string>
+    <string name="personalizar_codigo_exemplo" formatted="false">It will look like this: {exemplo}</string>
+    <string name="personalizar_codigo_restaurar" formatted="false">Back to default (FO)</string>
+    <string name="personalizar_sync_titulo" formatted="false">Drive and spreadsheet sync</string>
+    <string name="personalizar_sync_desc" formatted="false">Choose how often the app checks Google Drive and the spreadsheet. It applies on both devices.</string>
+    <string name="personalizar_sync_padrao" formatted="false">Automatic (default)</string>
+    <string name="personalizar_sync_min" formatted="false">Every {n} minutes</string>
+    <string name="personalizar_sync_hora" formatted="false">Every hour</string>
+    <string name="personalizar_sync_dia" formatted="false">Once a day, when the app opens</string>
+    <string name="personalizar_sync_manual" formatted="false">Only when I ask</string>
+    <string name="personalizar_equip_titulo" formatted="false">My equipment database</string>
+    <string name="personalizar_equip_desc" formatted="false">Add your own equipment to the app\'s database. What you import is added, it never replaces the official database. Accepts JSON, CSV and Excel.</string>
+    <string name="personalizar_equip_total" formatted="false">Your equipment: {n}</string>
+    <string name="personalizar_equip_importar" formatted="false">Import file</string>
+    <string name="personalizar_equip_exemplo_json" formatted="false">Download JSON example</string>
+    <string name="personalizar_equip_exemplo_xlsx" formatted="false">Download Excel example</string>
+    <string name="personalizar_equip_remover" formatted="false">Remove my database</string>
+    <string name="personalizar_equip_remover_confirmar" formatted="false">Remove the equipment you imported? The official database stays.</string>
+    <string name="personalizar_equip_importado" formatted="false">{n} items read from the file and added to your database.</string>
+    <string name="personalizar_exemplo_salvo" formatted="false">Example file saved.</string>
+    <string name="personalizar_check_titulo" formatted="false">Review checklist</string>
+    <string name="personalizar_check_desc" formatted="false">Choose what is checked before leaving the job: rename, hide, reorder or add items.</string>
+    <string name="personalizar_check_editar" formatted="false">Edit checklist</string>
+    <string name="personalizar_check_titulo_modal" formatted="false">Edit review checklist</string>
+    <string name="personalizar_check_grupo" formatted="false">Group</string>
+    <string name="personalizar_check_novo_item" formatted="false">New item text</string>
+    <string name="personalizar_check_adicionar" formatted="false">Add item</string>
+    <string name="personalizar_check_restaurar" formatted="false">Restore default list</string>
+    <string name="personalizar_check_restaurar_confirmar" formatted="false">Restore the default checklist? Your custom items will be removed.</string>
+    <string name="personalizar_check_oculto" formatted="false">Hidden</string>
+    <string name="personalizar_check_ocultar" formatted="false">Hide</string>
+    <string name="personalizar_check_mostrar" formatted="false">Show</string>
+    <string name="personalizar_check_subir" formatted="false">Move up</string>
+    <string name="personalizar_check_descer" formatted="false">Move down</string>
+    <string name="personalizar_check_texto_item" formatted="false">Item text</string>
+    <string name="personalizar_check_texto_padrao" formatted="false">Leave empty to use the default text</string>
+    <string name="conferencia_grupo_outros" formatted="false">Other</string>
+    <string name="personalizar_planilha_titulo" formatted="false">Rectifications spreadsheet (template)</string>
+    <string name="personalizar_planilha_desc" formatted="false">Download the blank spreadsheet with only the columns the app reads. Upload it to Google Sheets and link it under Options.</string>
+    <string name="personalizar_planilha_baixar" formatted="false">Download template spreadsheet (Excel)</string>
+    <string name="lista_menu_arquivar" formatted="false">Archive</string>
+    <string name="lista_menu_editar" formatted="false">Edit</string>
+    <string name="lista_menu_selecionar" formatted="false">Select</string>
+    <string name="lista_menu_acoes" formatted="false">Job actions</string>
+    <string name="toast_obra_arquivada" formatted="false">Job archived.</string>
+    <string name="personalizar_exemplo_erro" formatted="false">Could not save the example file.</string>
 </resources>

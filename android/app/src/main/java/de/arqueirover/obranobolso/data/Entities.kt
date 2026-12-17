@@ -72,6 +72,7 @@ data class FotoEntity(
     /** Texto sobre a foto (JSON de `Legenda`); a imagem em si não muda. */
     @ColumnInfo(defaultValue = "") val legendaJson: String = "",
     @ColumnInfo(defaultValue = "") val driveFileId: String = "",
+    @ColumnInfo(defaultValue = "NULL") val equipamentoId: String? = null,
 )
 
 /** PDF digitalizado na obra. */
@@ -120,6 +121,7 @@ data class NotaEntity(
     val midiaCaminho: String? = null, // gravação das notas "audio" e "video"
     @ColumnInfo(defaultValue = "") val driveMidiaFileId: String = "",
     @ColumnInfo(defaultValue = "0") val sincronizadaVersao: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val ordem: Int = 0,
 )
 
 @Entity(tableName = "categorias_equipamento")
@@ -166,6 +168,7 @@ data class EquipamentoEntity(
     val excluidoEm: String?,
     @ColumnInfo(defaultValue = "") val instalacao: String = "",
     @ColumnInfo(defaultValue = "0") val sincronizadaVersao: Long = 0L,
+    @ColumnInfo(defaultValue = "NULL") val notaId: String? = null,
 )
 
 /** Nomes para o campo Técnico, geridos pelo usuário. */

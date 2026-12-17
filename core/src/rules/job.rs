@@ -130,6 +130,7 @@ pub fn criar_obra(
         planilha: None,
         excluido_em: None,
         so_planilha: false,
+        spreadsheet_key: None,
     }
 }
 
@@ -360,6 +361,7 @@ pub fn adicionar_nota_acesso_como_ponteiro(
         desenho: None,
         midia: None,
         drive_midia_file_id: None,
+        ordem: 0,
         criada_em: agora.to_string(),
         atualizado_em: agora.to_string(),
         atualizado_por: aparelho_id.to_string(),

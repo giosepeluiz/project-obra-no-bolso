@@ -617,4 +617,55 @@
     <string name="camera_lanterna" formatted="false">Linterna encendida</string>
     <string name="camera_trocar" formatted="false">Cambiar cámara</string>
     <string name="camera_zoom" formatted="false">Zoom</string>
+    <string name="config_aba_personalizar" formatted="false">Personalizar</string>
+    <string name="personalizar_intro" formatted="false">Adapte la aplicación a su trabajo. Si no cambia nada, todo sigue como está.</string>
+    <string name="campo_codigo" formatted="false">Código</string>
+    <string name="personalizar_codigo_titulo" formatted="false">Identificación de la obra</string>
+    <string name="personalizar_codigo_desc" formatted="false">Nombre del código que aparece en las obras. Por defecto es FO; cámbielo por OT, Pedido o lo que prefiera, o déjelo vacío para mostrar solo el número.</string>
+    <string name="personalizar_codigo_rotulo" formatted="false">Nombre del código</string>
+    <string name="personalizar_codigo_exemplo" formatted="false">Aparecerá así: {exemplo}</string>
+    <string name="personalizar_codigo_restaurar" formatted="false">Volver al valor por defecto (FO)</string>
+    <string name="personalizar_sync_titulo" formatted="false">Sincronización con Drive y la hoja de cálculo</string>
+    <string name="personalizar_sync_desc" formatted="false">Elija cada cuánto tiempo la aplicación revisa Google Drive y la hoja de cálculo. Vale en los dos dispositivos.</string>
+    <string name="personalizar_sync_padrao" formatted="false">Automático (por defecto)</string>
+    <string name="personalizar_sync_min" formatted="false">Cada {n} minutos</string>
+    <string name="personalizar_sync_hora" formatted="false">Cada hora</string>
+    <string name="personalizar_sync_dia" formatted="false">1 vez al día, al abrir la aplicación</string>
+    <string name="personalizar_sync_manual" formatted="false">Solo cuando yo lo pida</string>
+    <string name="personalizar_equip_titulo" formatted="false">Mi base de equipos</string>
+    <string name="personalizar_equip_desc" formatted="false">Sume sus equipos a la base de la aplicación. Lo que importe se suma, nunca sustituye la base oficial. Acepta JSON, CSV y Excel.</string>
+    <string name="personalizar_equip_total" formatted="false">Equipos suyos: {n}</string>
+    <string name="personalizar_equip_importar" formatted="false">Importar archivo</string>
+    <string name="personalizar_equip_exemplo_json" formatted="false">Descargar ejemplo JSON</string>
+    <string name="personalizar_equip_exemplo_xlsx" formatted="false">Descargar ejemplo Excel</string>
+    <string name="personalizar_equip_remover" formatted="false">Quitar mi base</string>
+    <string name="personalizar_equip_remover_confirmar" formatted="false">¿Quitar los equipos que importó? La base oficial se mantiene.</string>
+    <string name="personalizar_equip_importado" formatted="false">{n} equipos leídos del archivo y sumados a su base.</string>
+    <string name="personalizar_exemplo_salvo" formatted="false">Archivo de ejemplo guardado.</string>
+    <string name="personalizar_check_titulo" formatted="false">Lista de verificación</string>
+    <string name="personalizar_check_desc" formatted="false">Elija qué se revisa antes de salir de la obra: renombre, oculte, reordene o añada elementos.</string>
+    <string name="personalizar_check_editar" formatted="false">Editar lista</string>
+    <string name="personalizar_check_titulo_modal" formatted="false">Editar lista de verificación</string>
+    <string name="personalizar_check_grupo" formatted="false">Grupo</string>
+    <string name="personalizar_check_novo_item" formatted="false">Texto del nuevo elemento</string>
+    <string name="personalizar_check_adicionar" formatted="false">Añadir elemento</string>
+    <string name="personalizar_check_restaurar" formatted="false">Restaurar lista por defecto</string>
+    <string name="personalizar_check_restaurar_confirmar" formatted="false">¿Volver la lista al valor por defecto? Se quitarán sus elementos personalizados.</string>
+    <string name="personalizar_check_oculto" formatted="false">Oculto</string>
+    <string name="personalizar_check_ocultar" formatted="false">Ocultar</string>
+    <string name="personalizar_check_mostrar" formatted="false">Mostrar</string>
+    <string name="personalizar_check_subir" formatted="false">Subir</string>
+    <string name="personalizar_check_descer" formatted="false">Bajar</string>
+    <string name="personalizar_check_texto_item" formatted="false">Texto del elemento</string>
+    <string name="personalizar_check_texto_padrao" formatted="false">Déjelo vacío para usar el texto por defecto</string>
+    <string name="conferencia_grupo_outros" formatted="false">Otros</string>
+    <string name="personalizar_planilha_titulo" formatted="false">Hoja de rectificaciones (modelo)</string>
+    <string name="personalizar_planilha_desc" formatted="false">Descargue la hoja en blanco, solo con las columnas que lee la aplicación. Súbala a Google Sheets y vincúlela en Opciones.</string>
+    <string name="personalizar_planilha_baixar" formatted="false">Descargar hoja modelo (Excel)</string>
+    <string name="lista_menu_arquivar" formatted="false">Archivar</string>
+    <string name="lista_menu_editar" formatted="false">Editar</string>
+    <string name="lista_menu_selecionar" formatted="false">Seleccionar</string>
+    <string name="lista_menu_acoes" formatted="false">Acciones de la obra</string>
+    <string name="toast_obra_arquivada" formatted="false">Obra archivada.</string>
+    <string name="personalizar_exemplo_erro" formatted="false">No se pudo guardar el archivo de ejemplo.</string>
 </resources>

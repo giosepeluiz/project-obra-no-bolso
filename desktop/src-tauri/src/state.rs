@@ -130,6 +130,9 @@ pub fn config_padrao_inicial(aparelho_id: &str, agora: &str) -> ConfigSincroniza
         nome_raiz: ChaveConfig::nova("OBRA NO BOLSO".into(), aparelho_id, agora),
         itens_checklist: None,
         tecnicos: None,
+        rotulo_fo: None,
+        itens_conferencia: None,
+        intervalo_sincronia_min: None,
         categorias_equipamento: ChaveConfig::nova(
             categorias_iniciais(aparelho_id, agora),
             aparelho_id,

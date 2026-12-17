@@ -2,7 +2,7 @@ import { BaseDados } from "./DatabasePanel";
 import { UsoDisco } from "./DiskUsage";
 import { DuplaConfirmacao, type Pedido, Interruptor, botaoPrimario, botaoSecundario, campo } from "./ui";
 import { useEffect, useState } from "react";
-import { Cloud, Download, Info, Palette, Plus, RefreshCw, Search, Shield, Sliders, Trash2, Upload, X, Monitor, Sun, Moon } from "lucide-react";
+import { Cloud, Download, Info, Palette, Plus, RefreshCw, Search, Shield, Sliders, SlidersHorizontal, Trash2, Upload, X, Monitor, Sun, Moon } from "lucide-react";
 import type {
   BootstrapApp,
   ConfigSincronizada,
@@ -18,8 +18,9 @@ import { apiTauri } from "../api/tauri";
 import { traduzir } from "../i18n";
 import { SobrePanel } from "./AboutPanel";
 import { SeletorTecnico, type ListaTecnicos } from "./jobFields";
+import { PersonalizarPainel } from "./CustomizePanel";
 
-type AbaConfig = "aparencia" | "opcoes" | "privacidade" | "atualizacoes" | "sobre";
+type AbaConfig = "aparencia" | "personalizar" | "opcoes" | "privacidade" | "atualizacoes" | "sobre";
 
 interface Props {
   lerBase: () => Promise<import("../types").InfoBase>;
@@ -214,6 +215,7 @@ export function ConfiguracoesModal({
 
   const menuItens: { id: AbaConfig; label: string; icone: React.ReactNode }[] = [
     { id: "aparencia", label: t("config.aparencia"), icone: <Palette className="h-4 w-4" /> },
+    { id: "personalizar", label: t("config.aba_personalizar"), icone: <SlidersHorizontal className="h-4 w-4" /> },
     { id: "opcoes", label: t("config.opcoes_app"), icone: <Sliders className="h-4 w-4" /> },
     { id: "privacidade", label: t("config.privacidade"), icone: <Shield className="h-4 w-4" /> },
     { id: "atualizacoes", label: t("config.atualizacoes"), icone: <RefreshCw className="h-4 w-4" /> },
@@ -366,7 +368,12 @@ export function ConfiguracoesModal({
                   </select>
                 </div>
 
-                <div className="pt-5">
+              </div>
+            )}
+
+            {aba === "personalizar" && (
+              <div className="space-y-5">
+                <PersonalizarPainel cfg={cfg} idioma={idioma} onSalvarConfig={onSalvarConfig} />
                   <div className="space-y-3 rounded-lg border border-[var(--color-border)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -398,7 +405,6 @@ export function ConfiguracoesModal({
                     </button>
                   )}
                   <DuplaConfirmacao pedido={pedidoLogo} t={t} onFechar={() => setPedidoLogo(null)} />
-                </div>
                 </div>
               </div>
             )}

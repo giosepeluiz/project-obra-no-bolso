@@ -4,11 +4,20 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -73,6 +82,7 @@ fun NotasAba(
     onEditarTexto: (notaId: String, texto: String) -> Unit = { _, _ -> },
     onEditarDesenho: (nota: NotaEntity, titulo: String, pngBytes: ByteArray, quadriculado: Boolean) -> Unit = { _, _, _, _ -> },
     onExcluirNotas: (List<NotaEntity>) -> Unit = {},
+    onReordenar: (List<String>) -> Unit = {},
 ) {
     if (notas.isEmpty() && fotos.isEmpty()) {
         Vazio(Icons.Rounded.Notes, stringResource(R.string.notas_vazio))
@@ -115,17 +125,81 @@ fun NotasAba(
                 }
             }
         }
+        var ordemLocal by remember(notas) { mutableStateOf(notas) }
+        var arrastandoId by remember { mutableStateOf<String?>(null) }
+        var deslocamentoArrasto by remember { mutableStateOf(Offset.Zero) }
+        var baseCentroArrasto by remember { mutableStateOf(Offset.Zero) }
+        val limitesBlocos = remember { mutableStateMapOf<String, Rect>() }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Cada coluna tem altura própria, para os blocos se ajustarem sem buracos.
             listOf(0, 1).forEach { coluna ->
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    notas.filterIndexed { i, _ -> i % 2 == coluna }.forEach { nota ->
+                    ordemLocal.filterIndexed { i, _ -> i % 2 == coluna }.forEach { nota ->
                         val marcada = nota.id in marcadas
+                        val arrastandoEste = arrastandoId == nota.id
                         BlocoNota(
                             n = nota,
                             driveLigado = acoes.driveLigado,
                             selecionando = selecionando,
                             marcada = marcada,
+                            arrastando = arrastandoEste,
+                            modifier = Modifier
+                                .onGloballyPositioned { coords ->
+                                    if (!arrastandoEste) {
+                                        limitesBlocos[nota.id] = coords.boundsInRoot()
+                                    }
+                                }
+                                .zIndex(if (arrastandoEste) 10f else 0f)
+                                .graphicsLayer {
+                                    if (arrastandoEste) {
+                                        translationX = deslocamentoArrasto.x
+                                        translationY = deslocamentoArrasto.y
+                                        scaleX = 1.03f
+                                        scaleY = 1.03f
+                                    }
+                                }
+                                .pointerInput(nota.id, selecionando, ordemLocal.size) {
+                                    if (selecionando || ordemLocal.size <= 1) return@pointerInput
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            arrastandoId = nota.id
+                                            deslocamentoArrasto = Offset.Zero
+                                            baseCentroArrasto = limitesBlocos[nota.id]?.center ?: Offset.Zero
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            deslocamentoArrasto += dragAmount
+                                            val pontoAtual = baseCentroArrasto + deslocamentoArrasto
+                                            val alvo = limitesBlocos.entries.firstOrNull { (outroId, rect) ->
+                                                outroId != nota.id && rect.contains(pontoAtual)
+                                            }?.key
+                                            if (alvo != null) {
+                                                val lista = ordemLocal.toMutableList()
+                                                val de = lista.indexOfFirst { it.id == nota.id }
+                                                val para = lista.indexOfFirst { it.id == alvo }
+                                                if (de >= 0 && para >= 0 && de != para) {
+                                                    val movido = lista.removeAt(de)
+                                                    lista.add(para, movido)
+                                                    ordemLocal = lista
+                                                    baseCentroArrasto = limitesBlocos[alvo]?.center ?: pontoAtual
+                                                    deslocamentoArrasto = Offset.Zero
+                                                }
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            val finalIds = ordemLocal.map { it.id }
+                                            arrastandoId = null
+                                            deslocamentoArrasto = Offset.Zero
+                                            onReordenar(finalIds)
+                                        },
+                                        onDragCancel = {
+                                            arrastandoId = null
+                                            deslocamentoArrasto = Offset.Zero
+                                            ordemLocal = notas
+                                        },
+                                    )
+                                },
                             onAlternarMarcacao = {
                                 if (marcada) marcadas.remove(nota.id) else marcadas.add(nota.id)
                             },
@@ -227,6 +301,8 @@ private fun BlocoNota(
     driveLigado: Boolean,
     selecionando: Boolean,
     marcada: Boolean,
+    arrastando: Boolean = false,
+    modifier: Modifier = Modifier,
     onAlternarMarcacao: () -> Unit,
     onEditar: () -> Unit,
 ) {
@@ -238,8 +314,12 @@ private fun BlocoNota(
     }
     val editavel = n.tipo == "nota" || n.tipo == "alerta" || n.tipo == "solicitar_cliente" || n.tipo == "desenho"
     Card(
-        border = if (marcada) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-        modifier = Modifier
+        border = when {
+            arrastando -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            marcada -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            else -> null
+        },
+        modifier = modifier
             .fillMaxWidth()
             .let { if (selecionando) it.clickable(onClick = onAlternarMarcacao) else it },
     ) {

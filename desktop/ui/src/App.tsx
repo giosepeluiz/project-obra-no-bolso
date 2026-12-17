@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, ArrowUpDown, Check, CheckCheck, CheckSquare, ClipboardList, Filter, HardDrive, Layers, ListChecks, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
+import { invalidarCacheObra } from "./photoCache";
+import { Archive, ArrowUpDown, Check, CheckCheck, CheckSquare, ClipboardList, Filter, HardDrive, Layers, ListChecks, Pencil, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
+import { MenuContexto, type EstadoMenuContexto } from "./components/ContextMenu";
+import { RotuloCodigoContext, codigoComRotulo, rotuloDaConfig } from "./jobLabel";
 import { BotaoIcone, DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio, botaoPrimario } from "./components/ui";
 import { notificarAviso, notificarErro, notificarSucesso, ToastContainer } from "./components/Toast";
 import { Divisor, useLarguraLateral } from "./components/Divider";
@@ -61,6 +64,8 @@ export function App({ api }: AppProps) {
   const [modoSelecaoObras, setModoSelecaoObras] = useState(false);
   const [obrasSelecionadasIds, setObrasSelecionadasIds] = useState<string[]>([]);
   const [pedidoExcluirLote, setPedidoExcluirLote] = useState<Pedido | null>(null);
+  const [menuObra, setMenuObra] = useState<EstadoMenuContexto | null>(null);
+  const [editarSolicitado, setEditarSolicitado] = useState<{ id: string; n: number } | null>(null);
   const menuListaRef = useRef<HTMLDivElement>(null);
 
   const [modalNovaObra, setModalNovaObra] = useState(false);
@@ -127,24 +132,79 @@ export function App({ api }: AppProps) {
       .join("|");
   }, [bootstrap]);
 
+  // Intervalo escolhido em Personalizar: ausente = automático (padrão), 0 = manual, 1440 = 1 vez por dia ao abrir.
+  const intervaloSync = bootstrap?.config.syncIntervalMinutes?.value;
+  const temPlanilhas = (bootstrap?.config.spreadsheets.value.length ?? 0) > 0;
+
+  /** Drive e, se houver planilhas vinculadas, a planilha também. */
+  const sincronizarTudo = useCallback(async () => {
+    await sincronizarDrive();
+    if (api.sincronizarPlanilhas && temPlanilhas) {
+      try {
+        await api.sincronizarPlanilhas();
+        setBootstrap(await api.obterBootstrap());
+      } catch {
+        // A planilha é opcional: o erro aparece quando a pessoa sincroniza à mão.
+      }
+    }
+    try {
+      localStorage.setItem("obra_ultima_sync", String(Date.now()));
+    } catch {
+      // Sem armazenamento (testes): só deixa de lembrar a hora.
+    }
+  }, [api, sincronizarDrive, temPlanilhas]);
+
+  // Alterações locais seguem para o Drive logo depois, exceto no modo manual e no diário.
   useEffect(() => {
-    if (!bootstrap?.googleConnectedEmail) return;
+    if (!bootstrap?.googleConnectedEmail || intervaloSync === 0 || intervaloSync === 1440) return;
     const idTimer = window.setTimeout(() => {
       void sincronizarDrive();
     }, 2500);
     return () => window.clearTimeout(idTimer);
-  }, [bootstrap?.googleConnectedEmail, chaveAlteracoesObras, sincronizarDrive]);
+  }, [bootstrap?.googleConnectedEmail, chaveAlteracoesObras, sincronizarDrive, intervaloSync]);
 
   useEffect(() => {
-    if (!bootstrap?.googleConnectedEmail) return;
-    const aoFocar = () => void sincronizarDrive();
-    window.addEventListener("focus", aoFocar);
-    const idIntervalo = window.setInterval(() => void sincronizarDrive(), 45_000);
+    if (!bootstrap?.googleConnectedEmail || intervaloSync === 0) return;
+    const ultima = () => {
+      try {
+        return Number(localStorage.getItem("obra_ultima_sync") ?? 0);
+      } catch {
+        return 0;
+      }
+    };
+    if (intervaloSync === undefined) {
+      const aoFocar = () => void sincronizarDrive();
+      window.addEventListener("focus", aoFocar);
+      const idIntervalo = window.setInterval(() => void sincronizarDrive(), 45_000);
+      return () => {
+        window.removeEventListener("focus", aoFocar);
+        window.clearInterval(idIntervalo);
+      };
+    }
+    if (intervaloSync === 1440) {
+      const hojeIso = new Date().toLocaleDateString("sv-SE");
+      try {
+        if (localStorage.getItem("obra_sync_dia") !== hojeIso) {
+          localStorage.setItem("obra_sync_dia", hojeIso);
+          void sincronizarTudo();
+        }
+      } catch {
+        void sincronizarTudo();
+      }
+      return;
+    }
+    const ms = intervaloSync * 60_000;
+    const seVencido = () => {
+      if (Date.now() - ultima() >= ms) void sincronizarTudo();
+    };
+    seVencido();
+    window.addEventListener("focus", seVencido);
+    const idIntervalo = window.setInterval(() => void sincronizarTudo(), ms);
     return () => {
-      window.removeEventListener("focus", aoFocar);
+      window.removeEventListener("focus", seVencido);
       window.clearInterval(idIntervalo);
     };
-  }, [bootstrap?.googleConnectedEmail, sincronizarDrive]);
+  }, [bootstrap?.googleConnectedEmail, intervaloSync, sincronizarDrive, sincronizarTudo]);
 
   const idioma = resolverIdioma(bootstrap?.config.language.value ?? "pt-BR");
   const t = useCallback(
@@ -296,7 +356,69 @@ export function App({ api }: AppProps) {
     },
   };
 
+  const rotuloCodigo = rotuloDaConfig(bootstrap.config);
+
+  /** Menu de botão direito de uma obra da lista. */
+  const abrirMenuObra = (e: React.MouseEvent, o: Obra) => {
+    e.preventDefault();
+    setMenuObra({
+      x: e.clientX,
+      y: e.clientY,
+      itens: [
+        {
+          rotulo: t("lista.menu_editar"),
+          icone: Pencil,
+          agir: () => {
+            setModoSelecaoObras(false);
+            setVisao("obras");
+            setObraSelecionadaId(o.id);
+            setEditarSolicitado({ id: o.id, n: Date.now() });
+          },
+        },
+        {
+          rotulo: t("lista.menu_selecionar"),
+          icone: CheckSquare,
+          agir: () => {
+            setModoSelecaoObras(true);
+            setObrasSelecionadasIds((prev) => (prev.includes(o.id) ? prev : [...prev, o.id]));
+          },
+        },
+        {
+          rotulo: t("lista.menu_arquivar"),
+          icone: Archive,
+          agir: async () => {
+            const ids = modoSelecaoObras && obrasSelecionadasIds.includes(o.id) ? [...obrasSelecionadasIds] : [o.id];
+            for (const id of ids) await api.arquivarObra(id);
+            setObrasSelecionadasIds([]);
+            setModoSelecaoObras(false);
+            await carregarTudo();
+            notificarSucesso(t("toast.obra_arquivada"));
+          },
+        },
+        {
+          rotulo: t("comum.excluir"),
+          icone: Trash2,
+          perigo: true,
+          agir: () => {
+            const ids = modoSelecaoObras && obrasSelecionadasIds.includes(o.id) ? [...obrasSelecionadasIds] : [o.id];
+            setPedidoExcluirLote({
+              pergunta: `${t("comum.excluir")} (${ids.length})?`,
+              agir: async () => {
+                for (const id of ids) await api.moverObraLixeira(id);
+                setObrasSelecionadasIds([]);
+                setModoSelecaoObras(false);
+                await carregarTudo();
+                notificarSucesso(t("toast.obras_lixeira", { n: ids.length }));
+              },
+            });
+          },
+        },
+      ],
+    });
+  };
+
   return (
+    <RotuloCodigoContext.Provider value={rotuloCodigo}>
     <div className="relative flex h-screen w-screen overflow-hidden bg-[var(--color-background)] text-[var(--color-foreground)]">
       {/* Barra lateral fixa Fluent */}
       <aside style={{ width: lateral.largura }} className="flex max-w-[60vw] shrink-0 flex-col bg-[var(--color-surface)]">
@@ -525,6 +647,7 @@ export function App({ api }: AppProps) {
                         <li key={o.id}>
                           <button
                             type="button"
+                            onContextMenu={(e) => abrirMenuObra(e, o)}
                             onClick={() => {
                               if (modoSelecaoObras) {
                                 setObrasSelecionadasIds((prev) =>
@@ -554,7 +677,7 @@ export function App({ api }: AppProps) {
                               )}
                             </div>
                             <p className="mt-0.5 truncate text-[11px] text-[var(--color-muted-foreground)]">
-                              {o.details.fo.value ? `FO ${o.details.fo.value.replace(/^FO\s*/i, "")} · ` : ""}
+                              {o.details.fo.value ? `${codigoComRotulo(o.details.fo.value, rotuloCodigo)} · ` : ""}
                               {o.details.client.value || o.details.address.value || t(ESTADO_OBRA_I18N[o.status])}
                             </p>
                           </button>
@@ -680,6 +803,32 @@ export function App({ api }: AppProps) {
               if (res.warnings.length > 0) notificarAviso(res.warnings.join(" · "));
             }}
             onLerFotoUrl={(oId, fId, min) => api.lerFotoDataUrl(oId, fId, min)}
+            onLerVideoUrl={(oId, vId) =>
+              api.lerVideoAcesso ? api.lerVideoAcesso(oId, vId) : Promise.resolve("")
+            }
+            onCopiarArquivo={async (tipo, id) => {
+              if (!api.copiarArquivoClipboard) return;
+              await api.copiarArquivoClipboard(obraAtual.id, tipo, id);
+              notificarSucesso(t("menu_ctx.copiado"));
+            }}
+            onCompartilharArquivo={async (tipo, id) => {
+              if (!api.compartilharArquivoWindows) return;
+              await api.compartilharArquivoWindows(obraAtual.id, tipo, id);
+            }}
+            onImprimirFoto={async (id) => {
+              if (!api.imprimirArquivoWindows) return;
+              await api.imprimirArquivoWindows(obraAtual.id, "photo", id);
+            }}
+            onCopiarEnderecoDrive={(fileId) => {
+              if (!fileId) {
+                notificarAviso(t("menu_ctx.sem_link_drive"));
+                return;
+              }
+              const url = `https://drive.google.com/file/d/${fileId}/view`;
+              void navigator.clipboard?.writeText(url).catch(() => undefined);
+              notificarAviso(t("menu_ctx.aviso_privado"));
+            }}
+            onNotificar={(msg) => notificarSucesso(msg)}
             onLerMiniaturaAnexo={(oId, aId) => api.lerMiniaturaAnexo(oId, aId)}
             logoEmpresaUrl={logotipoEmpresaUrl}
             onLerDesenho={(oId, png) => api.lerDesenhoDataUrl(oId, png)}
@@ -710,6 +859,7 @@ export function App({ api }: AppProps) {
             }}
             onMoverFotoLixeira={async (fotoId) => {
               const [atualizada, novaLix] = await api.moverFotoLixeira(obraAtual.id, fotoId);
+              invalidarCacheObra(obraAtual.id);
               substituirObraLocal(atualizada);
               setLixeira(novaLix);
               notificarSucesso(t("toast.foto_excluida"));
@@ -734,6 +884,7 @@ export function App({ api }: AppProps) {
               const atualizada = await api.adicionarNota(obraAtual.id, tipo, texto, comoAcesso);
               substituirObraLocal(atualizada);
               notificarSucesso(t("toast.nota_salva"));
+              return atualizada;
             }}
             onGravacao={async (tipo, titulo, base64, ms) => {
               substituirObraLocal(await api.salvarNotaMidia(obraAtual.id, tipo, titulo, base64, ms));
@@ -749,6 +900,11 @@ export function App({ api }: AppProps) {
               const atualizada = await api.excluirNota(obraAtual.id, notaId);
               substituirObraLocal(atualizada);
               notificarSucesso(t("toast.nota_excluida"));
+            }}
+            onReordenarNotas={async (notaIds) => {
+              if (!api.reordenarNotas) return;
+              const atualizada = await api.reordenarNotas(obraAtual.id, notaIds);
+              substituirObraLocal(atualizada);
             }}
             tecnicos={tecnicos}
             catalogo={{
@@ -775,11 +931,12 @@ export function App({ api }: AppProps) {
             }}
             onSalvarEquipamento={async (payload: EquipamentoPayload, fotos?: string[]) => {
               let atualizada = await api.salvarEquipamento(payload);
-              if (fotos) {
-                const antes = obraAtual.appliances.map((e) => e.id);
-                const criado = atualizada.appliances.find((e) => !antes.includes(e.id));
-                if (criado) {
-                  const res = await api.enviarFotosEquipamento(atualizada.id, criado.id, fotos);
+              if (fotos && fotos.length > 0) {
+                const alvoId =
+                  payload.applianceId ||
+                  atualizada.appliances.find((e) => !obraAtual.appliances.some((a) => a.id === e.id))?.id;
+                if (alvoId) {
+                  const res = await api.enviarFotosEquipamento(atualizada.id, alvoId, fotos);
                   atualizada = res.job;
                   const avisos = res.warnings ?? res.avisos ?? [];
                   if (avisos.length > 0) notificarAviso(avisos.join(" · "));
@@ -795,6 +952,8 @@ export function App({ api }: AppProps) {
             }}
             onAbrirGerenciarCategorias={() => setModalCategorias(true)}
             itensChecklist={atualizarItens(bootstrap.config.checklistItems?.value ?? ITENS_FABRICA)}
+            itensConferencia={bootstrap.config.reviewChecklist?.value}
+            editarSolicitado={editarSolicitado}
             onGerenciarItens={() => setModalItens(true)}
             onResponderItem={async (itemId, resposta) => {
               const atualizada = await api.responderItem(obraAtual.id, itemId, resposta);
@@ -1055,7 +1214,9 @@ export function App({ api }: AppProps) {
         }}
       />
       <DuplaConfirmacao pedido={pedidoExcluirLote} t={t} onFechar={() => setPedidoExcluirLote(null)} />
+      <MenuContexto estado={menuObra} onFechar={() => setMenuObra(null)} />
       <ToastContainer fecharLabel={t("comum.fechar")} />
     </div>
+    </RotuloCodigoContext.Provider>
   );
 }

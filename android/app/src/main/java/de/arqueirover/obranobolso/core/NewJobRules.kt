@@ -12,13 +12,12 @@ object RegrasObraNova {
     /** Valores guardados (iguais aos da planilha). */
     val INSTALACOES = listOf("INFERIOR", "SUPERIOR", "À FACE", "POUSADO", "EM PEDRA")
 
-    fun limparFo(fo: String) = fo.filter { it in '0'..'9' }.take(MAX_FO)
+    fun limparFo(fo: String, rotulo: String = CodigoObra.PADRAO) = CodigoObra.limparCodigo(fo, rotulo)
 
     /** "FO 123 – CLIENTE / DONO", em maiúsculas; partes vazias ficam de fora. */
-    fun nomeAutomatico(fo: String, cliente: String, dono: String): String {
-        val numero = fo.trim().replace(Regex("^fo", RegexOption.IGNORE_CASE), "").trim()
+    fun nomeAutomatico(fo: String, cliente: String, dono: String, rotulo: String = CodigoObra.PADRAO): String {
         val pessoas = listOf(cliente.trim(), dono.trim()).filter { it.isNotEmpty() }.joinToString(" / ")
-        return listOf(if (numero.isEmpty()) "" else "FO $numero", pessoas)
+        return listOf(CodigoObra.comRotulo(fo, rotulo), pessoas)
             .filter { it.isNotEmpty() }
             .joinToString(" – ")
             .uppercase(Locale.ROOT)
@@ -88,6 +87,11 @@ data class DadosNovaObra(
     val morada: String = "",
     val coordenada: String = "",
     val observacoes: String = "",
+    /** Nome do código escolhido em Personalizar (padrão FO). */
+    val rotuloCodigo: String = CodigoObra.PADRAO,
 ) {
-    val nome get() = RegrasObraNova.nomeAutomatico(fo, cliente, donoDaObra)
+    /** Nome da obra segundo o nome do código escolhido (padrão FO). */
+    fun nomeCom(rotulo: String) = RegrasObraNova.nomeAutomatico(fo, cliente, donoDaObra, rotulo)
+
+    val nome get() = nomeCom(rotuloCodigo)
 }
