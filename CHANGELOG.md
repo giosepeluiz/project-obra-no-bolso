@@ -25,6 +25,7 @@ Nova aba **Personalizar** nas Configurações: a pessoa ou a empresa adapta o ap
 - **Detecção otimizada nas colunas da planilha (PC e Android):** reconhecimento ampliado de colunas/aliases (`OBS`/`OBSERVAÇÕES`, `LOCALIZAÇÃO`/`GPS`, `ENDEREÇO`, `LAVA LOICA`/`CUBA`, `TOMADAS`, `MEDIDAS`, `ESPESSURA`), pré-preenchimento inteligente de **Placa**, **Lava-loiça** e **Tomada de bancada** (modelo, origem cliente/empresa, medida de corte, instalação normalizada e ativação automática do item Tomada), extração de URLs/coordenadas do texto da morada e envio automático de observações/pormenores para **Notas**.
 
 ### Corrigido
+- **Android:** o app travava ao atualizar da 0.13.1 ("Migration didn't properly handle: fotos"): o banco novo esperava um valor padrão que a migração não criava nas colunas `equipamentoId` e `notaId`. Corrigido; os dados existentes são mantidos.
 - **Textos do Android:** recuperados os textos próprios do Android que a geração automática de idiomas tinha trocado por textos do PC (`localização do Windows`, espaços do conector "e") e os marcadores `%1$d` que tinham virado `{n}` e apareciam literalmente na tela.
 - **Deduplicação de obras vindas da planilha entre dispositivos:** PC e Android passaram a gerar ID canônico determinístico (`sheet-<hash>`) e a remover rascunhos locais duplicados (`soPlanilha`) quando outro aparelho edita e envia a obra para o Google Drive (Room v11 com migração automática `10 -> 11`).
 
