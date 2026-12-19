@@ -7,7 +7,7 @@ import { diasAteLixeira } from "../lifecycle";
 import { Confirmar } from "./ConfirmDialog";
 import { Vazio, cartao, type Pedido } from "./ui";
 
-export function ArquivoView({ obras, idioma, onDesarquivar }: { obras: Obra[]; idioma: IdiomaApp; onDesarquivar: (id: string) => Promise<void> }) {
+export function ArquivoView({ obras, idioma, diasNaLista, onDesarquivar }: { obras: Obra[]; idioma: IdiomaApp; diasNaLista: number | null; onDesarquivar: (id: string) => Promise<void> }) {
   const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   return (
@@ -22,7 +22,7 @@ export function ArquivoView({ obras, idioma, onDesarquivar }: { obras: Obra[]; i
             <li key={o.id} className={`${cartao} flex items-center justify-between gap-3`}>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{o.details.name.value}</p>
-                <p className="text-xs text-[var(--color-muted-foreground)]">{t("arquivo.vai_para_lixeira", { n: diasAteLixeira(o.cycleAt) })}</p>
+                <p className="text-xs text-[var(--color-muted-foreground)]">{t("arquivo.vai_para_lixeira", { n: diasAteLixeira(o, diasNaLista) })}</p>
               </div>
               <button
                 type="button"

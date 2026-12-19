@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Business
@@ -229,6 +230,26 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
         valor = config.intervaloBaseMin.toString(),
         opcoes = nomesBase,
         onEscolher = { v -> v.toIntOrNull()?.let { scope.launch { prefs.atualizarIntervaloBase(it) } } },
+        comVazio = false,
+    )
+    HorizontalDivider()
+
+    // 2c. Depois de quanto tempo a obra vai sozinha para o Arquivo (começa em "nunca").
+    TituloSecao(Icons.Rounded.Archive, stringResource(R.string.personalizar_arquivo_titulo))
+    Text(stringResource(R.string.personalizar_arquivo_desc), style = MaterialTheme.typography.bodySmall)
+    val nomesArquivo = RegrasLocal.OPCOES_DIAS_ARQUIVO.map { d ->
+        d.toString() to when (d) {
+            0 -> stringResource(R.string.personalizar_arquivo_nunca)
+            1 -> stringResource(R.string.personalizar_arquivo_1dia)
+            RegrasLocal.DIAS_NA_LISTA.toInt() -> stringResource(R.string.personalizar_arquivo_padrao)
+            else -> stringResource(R.string.personalizar_arquivo_dias).replace("{n}", d.toString())
+        }
+    }
+    CampoEscolha(
+        rotulo = stringResource(R.string.personalizar_arquivo_titulo),
+        valor = config.diasArquivo.toString(),
+        opcoes = nomesArquivo,
+        onEscolher = { v -> v.toIntOrNull()?.let { scope.launch { prefs.atualizarDiasArquivo(it) } } },
         comVazio = false,
     )
     HorizontalDivider()

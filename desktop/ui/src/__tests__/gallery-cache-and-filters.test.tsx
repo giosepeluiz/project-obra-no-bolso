@@ -5,6 +5,7 @@ import { Galeria } from "../components/Gallery";
 import { EquipamentosPainel } from "../components/AppliancesPanel";
 import { NotasPainel } from "../components/NotesPanel";
 import { limparCacheMidia } from "../photoCache";
+import { arquivada, diasAteLixeira, diasNaLista } from "../lifecycle";
 import type { CategoriaEquipamento, Obra } from "../types";
 
 const agora = "2026-12-17T10:00:00.000Z";
@@ -195,5 +196,86 @@ describe("Galeria v0.14: cache, filtros, vídeos e menu de contexto", () => {
     fireEvent.dragOver(items[0]);
     fireEvent.drop(items[0]);
     expect(reordenar).toHaveBeenCalledWith(["n2", "n1"]);
+  });
+
+  it("com foto marcada o clique marca em vez de abrir, o botão direito baixa e Ctrl+roda muda o tamanho", async () => {
+    limparCacheMidia();
+    localStorage.removeItem("obra.tamanhoMiniatura");
+    const user = userEvent.setup();
+    const obra = obraExemplo();
+    const exportar = vi.fn(async () => {});
+    const baixarVideo = vi.fn(async () => {});
+    render(
+      <Galeria
+        obra={obra}
+        fotos={obra.photos}
+        videos={obra.accessVideos}
+        idioma="pt-BR"
+        barraFixa
+        onLerFotoUrl={async () => "data:image/png;base64,AA=="}
+        onLerVideoUrl={async () => "data:video/mp4;base64,AA=="}
+        onExportarFotos={exportar}
+        onMoverFotoLixeira={async () => {}}
+        onBaixarVideo={baixarVideo}
+      />
+    );
+    const fotos = screen.getAllByRole("button", { name: /FO 1736 - FRAGMENTO RUSTICO/i });
+    // Sem seleção, o botão direito já oferece Baixar só esta foto.
+    fireEvent.contextMenu(fotos[0]);
+    await user.click(screen.getByRole("menuitem", { name: "Baixar" }));
+    expect(exportar).toHaveBeenLastCalledWith(["f-obra"], false);
+
+    // Marca a primeira pela caixinha: a partir daí clicar nas outras marca, não abre o visor.
+    await user.click(screen.getAllByRole("checkbox")[0]);
+    await user.click(fotos[1]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("2 selecionada(s)")).toBeInTheDocument();
+    await user.click(fotos[1]);
+    expect(screen.getByText("1 selecionada(s)")).toBeInTheDocument();
+
+    // Botão direito numa foto fora da seleção: baixa as marcadas mais ela, ou em ZIP.
+    fireEvent.contextMenu(fotos[2]);
+    await user.click(screen.getByRole("menuitem", { name: "Baixar selecionadas (2)" }));
+    expect(exportar).toHaveBeenLastCalledWith(["f-obra", "f-eq"], false);
+    fireEvent.contextMenu(fotos[2]);
+    await user.click(screen.getByRole("menuitem", { name: "Baixar ZIP" }));
+    expect(exportar).toHaveBeenLastCalledWith(["f-obra", "f-eq"], true);
+
+    // A barra de seleção fica presa no topo.
+    expect(screen.getByText("1 selecionada(s)").parentElement?.parentElement?.className).toContain("sticky");
+
+    // Vídeo também tem Baixar no botão direito.
+    fireEvent.contextMenu(screen.getByText("acesso.mp4"));
+    await user.click(screen.getByRole("menuitem", { name: "Baixar" }));
+    expect(baixarVideo).toHaveBeenCalledWith("v-1");
+
+    // Ctrl + roda: maior para cima, menor para baixo, com limites; sem Ctrl não muda.
+    const grade = screen.getAllByRole("list")[0];
+    const raiz = grade.parentElement as HTMLElement;
+    const colunas = () => grade.style.gridTemplateColumns;
+    expect(colunas()).toContain("130px");
+    fireEvent.wheel(raiz, { deltaY: -100, ctrlKey: true });
+    expect(colunas()).toContain("150px");
+    fireEvent.wheel(raiz, { deltaY: -100 });
+    expect(colunas()).toContain("150px");
+    for (let i = 0; i < 30; i++) fireEvent.wheel(raiz, { deltaY: 100, ctrlKey: true });
+    expect(colunas()).toContain("80px");
+    for (let i = 0; i < 30; i++) fireEvent.wheel(raiz, { deltaY: -100, ctrlKey: true });
+    expect(colunas()).toContain("320px");
+    expect(localStorage.getItem("obra.tamanhoMiniatura")).toBe("320");
+  });
+
+  it("prazo do Arquivo: padrão 2 dias, nunca, e arquivada à mão vale sempre", () => {
+    const dia = 86_400_000;
+    const ha = (d: number) => new Date(Date.now() - d * dia).toISOString();
+    expect(diasNaLista(undefined)).toBe(2);
+    expect(diasNaLista(0)).toBeNull();
+    expect(diasNaLista(7)).toBe(7);
+    expect(arquivada({ cycleAt: ha(3) }, 2)).toBe(true);
+    expect(arquivada({ cycleAt: ha(1) }, 2)).toBe(false);
+    expect(arquivada({ cycleAt: ha(400) }, null)).toBe(false);
+    expect(arquivada({ cycleAt: ha(0), archivedAt: ha(0) }, null)).toBe(true);
+    expect(arquivada({ cycleAt: "lixo" }, 1)).toBe(false);
+    expect(diasAteLixeira({ cycleAt: ha(0), archivedAt: ha(5) }, null)).toBe(10);
   });
 });

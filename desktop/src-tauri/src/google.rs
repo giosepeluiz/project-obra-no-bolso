@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use chrono::Local;
 use obra_core::drive::{
     construir_url_autorizacao, gerar_pkce, validar_requisicao_callback, ClienteDrive,
-    CofreCredenciais, CofreSistema, ErroDrive, PlanilhaDrive, ESCOPOS_MINIMOS,
+    CofreCredenciais, CofreSistema, ErroDrive, PerfilConta, PlanilhaDrive, ESCOPOS_MINIMOS,
 };
 use obra_core::upload::md5_hex;
 use obra_core::items::ItensObra;
@@ -44,6 +44,88 @@ const USERINFO_ENDPOINT: &str = "https://www.googleapis.com/oauth2/v3/userinfo";
 const SERVICO_COFRE: &str = "de.arqueirover.obranobolso";
 const CONTA_COFRE: &str = "google-drive";
 const TIMEOUT_LOGIN_SEGS: u64 = 180;
+const ARQUIVO_PERFIL: &str = "perfil_google.json";
+/// Foto de perfil até 512 KB, e só dos servidores de imagem do Google.
+const MAX_FOTO_BYTES: usize = 512 * 1024;
+
+/// Marcado quando o Google recusa a renovação do acesso (`invalid_grant`): a conta continua
+/// ligada nas Configurações, mas é preciso tocar em "Reconectar". Os dados não são apagados.
+static PRECISA_RECONECTAR: AtomicBool = AtomicBool::new(false);
+
+/// Nome e foto da conta, guardados só neste computador (a foto vai em `data:` para a CSP).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PerfilGoogle {
+    #[serde(default)]
+    pub nome: String,
+    #[serde(default)]
+    pub foto: Option<String>,
+}
+
+pub fn ler_perfil_google(estado: &EstadoApp) -> PerfilGoogle {
+    std::fs::read(estado.dir_dados.join(ARQUIVO_PERFIL))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// A conta está ligada mas o acesso caiu (o Google recusou a renovação ou o cofre do sistema não tem o token).
+pub fn precisa_reconectar(conectado: bool) -> bool {
+    if !conectado {
+        return false;
+    }
+    PRECISA_RECONECTAR.load(Ordering::Relaxed) || !matches!(cofre_padrao().ler_refresh_token(), Ok(Some(_)))
+}
+
+/// Só aceita fotos servidas por HTTPS pelos domínios de imagem do Google.
+pub(crate) fn url_foto_confiavel(url: &str) -> bool {
+    reqwest::Url::parse(url).is_ok_and(|u| {
+        u.scheme() == "https"
+            && u.host_str().is_some_and(|h| h == "googleusercontent.com" || h.ends_with(".googleusercontent.com"))
+    })
+}
+
+async fn baixar_foto_perfil(url: &str) -> Option<String> {
+    use base64::Engine as _;
+    if !url_foto_confiavel(url) {
+        return None;
+    }
+    let cliente = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().ok()?;
+    let resp = cliente.get(url).send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let tipo = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let mime = ["image/jpeg", "image/png", "image/webp"].into_iter().find(|m| tipo.starts_with(m))?;
+    let bytes = resp.bytes().await.ok()?;
+    if bytes.is_empty() || bytes.len() > MAX_FOTO_BYTES {
+        return None;
+    }
+    Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes)))
+}
+
+async fn gravar_perfil(estado: &EstadoApp, perfil: &PerfilConta) {
+    let foto = if perfil.foto_url.is_empty() { None } else { baixar_foto_perfil(&perfil.foto_url).await };
+    let dados = PerfilGoogle { nome: perfil.nome.chars().take(120).collect(), foto };
+    if let Ok(json) = serde_json::to_vec(&dados) {
+        let _ = std::fs::write(estado.dir_dados.join(ARQUIVO_PERFIL), json);
+    }
+}
+
+/// Renova o acesso; se o Google recusar, marca que é preciso reconectar.
+async fn renovar_ou_marcar(cliente: &mut ClienteDrive, cofre: &dyn CofreCredenciais) -> Result<String, ErroDrive> {
+    let r = cliente.renovar_token(cofre).await;
+    if matches!(r, Err(ErroDrive::InvalidGrant)) {
+        PRECISA_RECONECTAR.store(true, Ordering::Relaxed);
+    } else if r.is_ok() {
+        PRECISA_RECONECTAR.store(false, Ordering::Relaxed);
+    }
+    r
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CredenciaisGoogleDesktop {
@@ -330,10 +412,13 @@ pub async fn conectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoog
         .await
         .map_err(mapear_erro)?;
 
-    let email = cliente
-        .obter_email_usuario(USERINFO_ENDPOINT, &cofre)
+    let perfil = cliente
+        .obter_perfil_usuario(USERINFO_ENDPOINT, &cofre)
         .await
         .map_err(mapear_erro)?;
+    let email = perfil.email.clone();
+    gravar_perfil(estado, &perfil).await;
+    PRECISA_RECONECTAR.store(false, Ordering::Relaxed);
     let pasta_raiz_id = cliente
         .garantir_pasta_raiz(&nome_raiz, &cofre)
         .await
@@ -360,6 +445,8 @@ pub async fn conectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoog
 
 pub fn desconectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoogleDrive, ErroDesktop> {
     let _ = cofre_padrao().apagar_refresh_token();
+    let _ = std::fs::remove_file(estado.dir_dados.join(ARQUIVO_PERFIL));
+    PRECISA_RECONECTAR.store(false, Ordering::Relaxed);
     {
         let banco = estado
             .banco
@@ -386,7 +473,7 @@ pub async fn buscar_planilhas_drive_impl(_estado: &EstadoApp) -> Result<Vec<Plan
         &creds.client_secret,
     )
     .map_err(mapear_erro)?;
-    cliente.renovar_token(&cofre).await.map_err(mapear_erro)?;
+    renovar_ou_marcar(&mut cliente, &cofre).await.map_err(mapear_erro)?;
     cliente.listar_planilhas(&cofre).await.map_err(mapear_erro)
 }
 
@@ -775,6 +862,7 @@ pub fn parse_obra_remota(
         planilha: None,
         excluido_em: None,
         ciclo_em: Some(criado_em),
+        arquivada_em: None,
         drive_pasta_id: Some(pasta_id.to_string()),
         drive_obra_json_id: Some(obra_json_id.to_string()),
         sincronizada_versao: versao,
@@ -859,7 +947,7 @@ pub async fn processar_exclusoes_drive_se_conectado(estado: &EstadoApp) {
     ) else {
         return;
     };
-    if cliente.renovar_token(&cofre).await.is_err() {
+    if renovar_ou_marcar(&mut cliente, &cofre).await.is_err() {
         return;
     }
     let raiz_id = match raiz_salva.filter(|s| !s.is_empty()) {
@@ -914,7 +1002,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
         &creds.client_secret,
     )
     .map_err(mapear_erro)?;
-    cliente.renovar_token(&cofre).await.map_err(mapear_erro)?;
+    renovar_ou_marcar(&mut cliente, &cofre).await.map_err(mapear_erro)?;
 
     let raiz_id = match raiz_salva.filter(|s| !s.is_empty()) {
         Some(id) => match cliente.consultar_arquivo_meta(&id, "id,trashed", &cofre).await {
@@ -1481,6 +1569,10 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
         .garantir_pasta_com_propriedade("_CONFIG", &raiz_id, None, Some(("tipo", "pasta_config")), &cofre)
         .await
     {
+        // Preferências (tema, idioma, Personalizar...) num arquivo só delas, junto com o Android.
+        let cfg_atual = sincronizar_preferencias(estado, &mut cliente, &pasta_cfg_id, &cofre)
+            .await
+            .unwrap_or(cfg_atual);
         if let Ok(cfg_bytes) = serde_json::to_vec_pretty(&cfg_atual) {
             let _ = cliente
                 .enviar_ou_atualizar_json(
@@ -1857,7 +1949,7 @@ pub async fn escolher_planilha_drive_impl(
         &creds.client_secret,
     )
     .map_err(mapear_erro)?;
-    let token = cliente.renovar_token(&cofre).await.map_err(mapear_erro)?;
+    let token = renovar_ou_marcar(&mut cliente, &cofre).await.map_err(mapear_erro)?;
 
     let state = gerar_pkce().state;
 
@@ -2149,7 +2241,7 @@ async fn obter_token_opcional() -> Option<String> {
         &creds.client_secret,
     )
     .ok()?;
-    cliente.renovar_token(&cofre).await.ok()
+    renovar_ou_marcar(&mut cliente, &cofre).await.ok()
 }
 
 pub async fn validar_e_vincular_planilha_impl(
@@ -2284,6 +2376,59 @@ pub async fn sincronizar_planilhas_impl(estado: &EstadoApp) -> Result<ResumoPlan
     })
 }
 
+/// Baixa `_CONFIG/preferences.json`, aplica o que chegou mais novo e envia a junção.
+/// Devolve a configuração já atualizada. Falha de rede não apaga nada: fica para a próxima.
+async fn sincronizar_preferencias(
+    estado: &EstadoApp,
+    cliente: &mut ClienteDrive,
+    pasta_cfg_id: &str,
+    cofre: &dyn CofreCredenciais,
+) -> Result<ConfigSincronizada, ErroDesktop> {
+    use obra_core::preferences::{ler_arquivo, mesclar, ARQUIVO_PREFERENCIAS};
+    let arquivo_id = cliente
+        .buscar_arquivo_por_nome(pasta_cfg_id, ARQUIVO_PREFERENCIAS, cofre)
+        .await
+        .map_err(mapear_erro)?;
+    let remoto = match &arquivo_id {
+        Some(id) => ler_arquivo(&cliente.baixar_arquivo_bytes(id, cofre).await.map_err(mapear_erro)?),
+        None => None,
+    };
+    // Lê de novo agora: a pessoa pode ter mudado algo enquanto as obras sincronizavam.
+    let cfg = estado.garantir_config()?;
+    let local = crate::preferencias::entradas_locais(estado, &cfg);
+    let r = mesclar(&local, remoto.as_ref());
+    let (nova, aplicadas) = crate::preferencias::aplicar(&cfg, &r.aplicar, |c| {
+        crate::commands::validar_personalizacao(c).is_ok()
+    });
+    if !aplicadas.is_empty() {
+        {
+            let banco = estado
+                .banco
+                .lock()
+                .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+            banco
+                .salvar_config(&nova, &agora_utc_iso())
+                .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        }
+        crate::preferencias::anotar_datas_recebidas(estado, &r.aplicar, &aplicadas);
+    }
+    if remoto.as_ref() != Some(&r.arquivo) {
+        let bytes = serde_json::to_vec_pretty(&r.arquivo).map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
+        cliente
+            .enviar_ou_atualizar_json(
+                pasta_cfg_id,
+                ARQUIVO_PREFERENCIAS,
+                &bytes,
+                arquivo_id.as_deref(),
+                Some(serde_json::json!({ "tipo": "preferences_sync" })),
+                cofre,
+            )
+            .await
+            .map_err(mapear_erro)?;
+    }
+    Ok(nova)
+}
+
 #[tauri::command]
 pub fn status_google_drive_cmd(estado: State<'_, EstadoApp>) -> Result<StatusGoogleDrive, String> {
     status_google_drive_impl(&estado).map_err(|e| e.to_string())
@@ -2334,6 +2479,28 @@ pub async fn sincronizar_planilhas_cmd(estado: State<'_, EstadoApp>) -> Result<R
 mod testes {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn foto_de_perfil_so_dos_servidores_do_google() {
+        assert!(url_foto_confiavel("https://lh3.googleusercontent.com/a/abc=s96-c"));
+        // Erros de propósito: http, outro domínio, domínio parecido, esquema estranho.
+        assert!(!url_foto_confiavel("http://lh3.googleusercontent.com/a/abc"));
+        assert!(!url_foto_confiavel("https://exemplo.com/foto.jpg"));
+        assert!(!url_foto_confiavel("https://googleusercontent.com.mal.com/x"));
+        assert!(!url_foto_confiavel("https://malgoogleusercontent.com/x"));
+        assert!(!url_foto_confiavel("file:///C:/Windows/win.ini"));
+        assert!(!url_foto_confiavel(""));
+    }
+
+    #[test]
+    fn perfil_ilegivel_ou_ausente_vira_vazio_e_desligado_nao_pede_reconectar() {
+        let dir = tempdir().unwrap();
+        let estado = EstadoApp::abrir_em(dir.path(), true).unwrap();
+        assert_eq!(ler_perfil_google(&estado), PerfilGoogle::default());
+        std::fs::write(dir.path().join(ARQUIVO_PERFIL), b"{lixo").unwrap();
+        assert_eq!(ler_perfil_google(&estado), PerfilGoogle::default());
+        assert!(!precisa_reconectar(false));
+    }
 
     #[test]
     fn extrai_credenciais_toml_e_mantem_escopo_nao_sensivel() {
@@ -2484,7 +2651,7 @@ client_secret = "segredo-publico-desktop"
             &creds.client_secret,
         )
         .unwrap();
-        if cliente.renovar_token(&cofre).await.is_err() {
+        if renovar_ou_marcar(&mut cliente, &cofre).await.is_err() {
             println!("TOKEN_DRIVE_AUSENTE_OU_EXPIRADO");
             return;
         }

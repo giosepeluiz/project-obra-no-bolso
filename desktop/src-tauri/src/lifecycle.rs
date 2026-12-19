@@ -1,7 +1,9 @@
 //! Ciclo automático, apagar definitivamente e espaço em disco.
 use std::path::Path;
 
-use obra_core::lifecycle::{etapa, Etapa};
+use obra_core::lifecycle::{dias_na_lista, etapa_com, Etapa};
+#[cfg(test)]
+use obra_core::lifecycle::etapa;
 use serde::Serialize;
 use tauri::State;
 
@@ -16,6 +18,8 @@ fn banco_erro(e: impl ToString) -> ErroDesktop {
 /// Passa para a Lixeira o que já cumpriu o prazo. Obras antigas começam a contar agora.
 pub fn aplicar_ciclo(estado: &EstadoApp) -> Result<(), ErroDesktop> {
     let agora = agora_utc_iso();
+    // Prazo escolhido em Personalizar (ausente = 2 dias; 0 = nunca vai sozinha para o Arquivo).
+    let dias = dias_na_lista(estado.garantir_config()?.dias_arquivo.map(|d| d.valor));
     let mut vencidas = Vec::new();
     {
         let banco = estado.banco.lock().map_err(|_| banco_erro("Falha ao travar banco"))?;
@@ -28,7 +32,9 @@ pub fn aplicar_ciclo(estado: &EstadoApp) -> Result<(), ErroDesktop> {
                     obra.ciclo_em = Some(agora.clone());
                     banco.salvar_obra(&obra, None).map_err(banco_erro)?;
                 }
-                Some(inicio) if etapa(inicio, &agora) == Etapa::Lixeira => vencidas.push(obra.id.clone()),
+                Some(inicio) if etapa_com(inicio, &agora, dias, obra.arquivada_em.as_deref()) == Etapa::Lixeira => {
+                    vencidas.push(obra.id.clone())
+                }
                 Some(_) => {}
             }
         }
@@ -48,23 +54,22 @@ pub fn desarquivar_impl(estado: &EstadoApp, obra_id: &str) -> Result<(), ErroDes
         .filter(|o| o.excluido_em.is_none())
         .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
     obra.ciclo_em = Some(agora.clone());
+    obra.arquivada_em = None;
     obra.atualizado_em = agora;
     obra.versao += 1;
     banco.salvar_obra(&obra, None).map_err(banco_erro)
 }
 
-/// Manda a obra para o Arquivo já, sem esperar os 2 dias; a contagem até a Lixeira recomeça do prazo cheio.
+/// Manda a obra para o Arquivo já, sem esperar o prazo; a contagem até a Lixeira começa agora.
 pub fn arquivar_impl(estado: &EstadoApp, obra_id: &str) -> Result<(), ErroDesktop> {
     let agora = agora_utc_iso();
-    let inicio = (chrono::Utc::now() - chrono::Duration::days(obra_core::lifecycle::DIAS_NA_LISTA) - chrono::Duration::seconds(1))
-        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let banco = estado.banco.lock().map_err(|_| banco_erro("Falha ao travar banco"))?;
     let mut obra = banco
         .ler_obra(obra_id)
         .map_err(banco_erro)?
         .filter(|o| o.excluido_em.is_none())
         .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
-    obra.ciclo_em = Some(inicio);
+    obra.arquivada_em = Some(agora.clone());
     obra.atualizado_em = agora;
     obra.versao += 1;
     banco.salvar_obra(&obra, None).map_err(banco_erro)

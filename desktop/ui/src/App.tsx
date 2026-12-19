@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invalidarCacheObra } from "./photoCache";
-import { Archive, ArrowUpDown, Check, CheckCheck, CheckSquare, ChevronsLeft, ClipboardList, Filter, HardDrive, Layers, ListChecks, PanelLeftClose, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
+import { Archive, ArrowUpDown, Check, CheckCheck, CheckSquare, ChevronsLeft, ClipboardList, Filter, HardDrive, Layers, ListChecks, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
 import { MenuContexto, type EstadoMenuContexto } from "./components/ContextMenu";
 import { RotuloCodigoContext, codigoComRotulo, rotuloDaConfig } from "./jobLabel";
 import { BotaoIcone, DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio } from "./components/ui";
@@ -28,7 +28,7 @@ import { ObraDetalhe } from "./components/JobDetail";
 import { NovaObraModal } from "./components/NewJobModal";
 import { LixeiraView } from "./components/TrashView";
 import { ArquivoView } from "./components/ArchiveView";
-import { arquivada } from "./lifecycle";
+import { arquivada, diasNaLista } from "./lifecycle";
 import { ConfiguracoesModal } from "./components/SettingsModal";
 import { GerenciarCategoriasModal } from "./components/ManageCategoriesModal";
 import { ITENS_FABRICA, atualizarItens, nomeDoItem } from "./checklist";
@@ -241,6 +241,8 @@ export function App({ api }: AppProps) {
   // Base de encastres, conforme Personalizar: sem escolha = sempre que o app abre; 1440 = uma vez
   // por dia; 10080 = uma vez por semana; 0 = só quando a pessoa pedir.
   const intervaloBase = bootstrap?.config.baseRefreshMinutes?.value;
+  // Prazo até a obra ir sozinha para o Arquivo (Personalizar); null = nunca.
+  const diasArquivo = diasNaLista(bootstrap?.config.archiveAfterDays?.value);
   const configCarregada = bootstrap !== null;
   const baseAoAbrir = useRef(false);
   useEffect(() => {
@@ -261,7 +263,7 @@ export function App({ api }: AppProps) {
     if (!bootstrap) return [];
     const hojeIso = new Date().toLocaleDateString("sv-SE");
     return organizarObras(
-      bootstrap.jobs.filter((o) => !arquivada(o.cycleAt)),
+      bootstrap.jobs.filter((o) => !arquivada(o, diasArquivo)),
       {
         busca,
         filtro,
@@ -312,7 +314,7 @@ export function App({ api }: AppProps) {
 
   const obraAtual: Obra | null = useMemo(() => {
     if (!bootstrap || !obraSelecionadaId) return null;
-    return bootstrap.jobs.find((o) => o.id === obraSelecionadaId && !arquivada(o.cycleAt)) ?? null;
+    return bootstrap.jobs.find((o) => o.id === obraSelecionadaId && !arquivada(o, diasArquivo)) ?? null;
   }, [bootstrap, obraSelecionadaId]);
 
   const substituirObraLocal = useCallback((atualizada: Obra) => {
@@ -435,8 +437,7 @@ export function App({ api }: AppProps) {
   return (
     <RotuloCodigoContext.Provider value={rotuloCodigo}>
     <div className="relative flex h-screen w-screen gap-3 overflow-hidden bg-[var(--color-background)] p-3 text-[var(--color-foreground)]">
-      {/* Barra de ícones: logotipo, ação principal em destaque e destinos (igual à barra do Android). */}
-      {layout.trilhoAberto && (
+      {/* Barra de ícones: logotipo, ação principal em destaque e destinos (igual à barra do Android). Nunca é recolhida. */}
       <nav aria-label={t("app.nome")} className="painel anim-entrar flex w-[72px] shrink-0 flex-col items-center gap-2 py-4">
         {logotipoEmpresaUrl ? (
           <img src={logotipoEmpresaUrl} alt={t("logo.empresa")} className="logo-empresa mb-2 h-10 w-12 object-contain" />
@@ -455,7 +456,7 @@ export function App({ api }: AppProps) {
         {(
           [
             ["obras", t("nav.obras"), ClipboardList, 0],
-            ["arquivo", t("nav.arquivo"), Archive, bootstrap.jobs.filter((o) => arquivada(o.cycleAt)).length],
+            ["arquivo", t("nav.arquivo"), Archive, bootstrap.jobs.filter((o) => arquivada(o, diasArquivo)).length],
             ["lixeira", t("lixeira.titulo"), Trash2, lixeira.items.length],
             ["config", t("config.titulo"), Settings, 0],
           ] as const
@@ -468,7 +469,12 @@ export function App({ api }: AppProps) {
               aria-label={rotulo}
               title={rotulo}
               aria-current={ativo ? "page" : undefined}
-              onClick={() => (id === "config" ? setModalConfig(true) : setVisao(id))}
+              onClick={() => {
+                if (id === "config") return setModalConfig(true);
+                setVisao(id);
+                // Com a lista recolhida, tocar em Obras/Arquivo/Lixeira volta a mostrá-la.
+                if (!layout.listaAberta) mudarLayout({ listaAberta: true });
+              }}
               className={`relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl ${id === "config" ? "order-last" : ""} ${
                 ativo ? "bg-[#1F3A5F] text-[#F2B705] shadow-sm" : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
               }`}
@@ -482,35 +488,36 @@ export function App({ api }: AppProps) {
             </button>
           );
         })}
-        {/* Recolher ou mostrar a lista de obras (fica sempre aqui, para nunca ficar sem saída). */}
-        <button
-          type="button"
-          aria-label={layout.listaAberta ? t("layout.ocultar_lista") : t("layout.mostrar_lista")}
-          title={layout.listaAberta ? t("layout.ocultar_lista") : t("layout.mostrar_lista")}
-          aria-expanded={layout.listaAberta}
-          onClick={() => mudarLayout({ listaAberta: !layout.listaAberta })}
-          className="mt-auto inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
-        >
-          {layout.listaAberta ? <PanelLeftClose className="h-5 w-5" aria-hidden="true" /> : <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />}
-        </button>
+        {/* Com a lista recolhida, o botão para mostrá-la fica aqui (para nunca ficar sem saída). */}
+        {!layout.listaAberta && (
+          <button
+            type="button"
+            aria-label={t("layout.mostrar_lista")}
+            title={t("layout.mostrar_lista")}
+            aria-expanded={false}
+            onClick={() => mudarLayout({ listaAberta: true })}
+            className="mt-auto inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
+          >
+            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
       </nav>
-      )}
 
       {/* Lista de obras num painel próprio */}
       {layout.listaAberta && (<>
       <aside style={{ width: larguraLista }} className="painel flex shrink-0 flex-col overflow-hidden">
         <div className="border-b border-[var(--color-border)] p-4">
           <div className="flex items-center gap-2.5">
-            {/* Recolher ou mostrar a barra de ícones. */}
+            {/* Recolher a lista de obras. */}
             <button
               type="button"
-              aria-label={layout.trilhoAberto ? t("layout.ocultar_trilho") : t("layout.mostrar_trilho")}
-              title={layout.trilhoAberto ? t("layout.ocultar_trilho") : t("layout.mostrar_trilho")}
-              aria-expanded={layout.trilhoAberto}
-              onClick={() => mudarLayout({ trilhoAberto: !layout.trilhoAberto })}
+              aria-label={t("layout.ocultar_lista")}
+              title={t("layout.ocultar_lista")}
+              aria-expanded={true}
+              onClick={() => mudarLayout({ listaAberta: false })}
               className="-ml-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
             >
-              <ChevronsLeft className={`h-4 w-4 transition-transform ${layout.trilhoAberto ? "" : "rotate-180"}`} aria-hidden="true" />
+              <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <div className="min-w-0 flex-1">
               <p className="font-marca truncate text-lg text-[var(--color-foreground)]">
@@ -521,9 +528,11 @@ export function App({ api }: AppProps) {
               <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[var(--color-muted-foreground)]">
                 <HardDrive className="h-3 w-3 shrink-0" />
                 <span className="truncate">
-                  {bootstrap.googleConnectedEmail
-                    ? t("armazenamento.drive_ligado")
-                    : t("armazenamento.modo_local")}
+                  {bootstrap.googleNeedsReconnect
+                    ? t("armazenamento.drive_reconectar")
+                    : bootstrap.googleConnectedEmail
+                      ? t("armazenamento.drive_ligado")
+                      : t("armazenamento.modo_local")}
                 </span>
               </p>
             </div>
@@ -802,7 +811,8 @@ export function App({ api }: AppProps) {
           />
         ) : visao === "arquivo" ? (
           <ArquivoView
-            obras={bootstrap.jobs.filter((o) => arquivada(o.cycleAt))}
+            obras={bootstrap.jobs.filter((o) => arquivada(o, diasArquivo))}
+            diasNaLista={diasArquivo}
             idioma={idioma}
             onDesarquivar={async (id) => {
               await api.desarquivarObra(id);
@@ -900,6 +910,13 @@ export function App({ api }: AppProps) {
                 const n = await api.exportarFotosSelecionadas(obraAtual.id, fotoIds, pasta, false);
                 notificarSucesso(t("toast.fotos_baixadas", { n, destino: pasta }));
               }
+            }}
+            onBaixarVideo={async (videoId) => {
+              if (!api.exportarVideo) return;
+              const pasta = await api.selecionarPastaDialogo();
+              if (!pasta) return;
+              const final = await api.exportarVideo(obraAtual.id, videoId, pasta);
+              notificarSucesso(t("toast.video_baixado", { destino: final }));
             }}
             onExportarPastaObra={async () => {
               const pasta = await api.selecionarPastaDialogo();

@@ -68,7 +68,7 @@ class RegrasLocalTest {
         assertEquals(1.0f, fatorFonte("medio"), 0.001f)
         assertEquals(1.15f, fatorFonte("grande"), 0.001f)
         assertEquals(1.30f, fatorFonte("muito_grande"), 0.001f)
-        assertEquals("0.15.0", BuildConfig.VERSION_NAME)
+        assertEquals("0.16.0", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -116,5 +116,41 @@ class RegrasLocalTest {
         assertTrue(Catalogo.usaRotuloFlush("tanque"))
         assertTrue(Catalogo.usaRotuloFlush("placa"))
         assertFalse(Catalogo.usaRotuloFlush("tomada-bancada"))
+    }
+    @Test
+    fun prazoDoArquivoPadraoNuncaEArquivadaAMao() {
+        val inicio = "2026-01-01T10:00:00Z"
+        val em = { iso: String -> java.time.Instant.parse(iso) }
+        assertEquals(2L, RegrasLocal.diasNaLista(2))
+        assertNull(RegrasLocal.diasNaLista(0))
+        assertEquals(2L, RegrasLocal.diasNaLista(999)) // fora da lista vira padrão
+        // Padrão, 2 dias, igual ao comportamento antigo.
+        assertFalse(RegrasLocal.arquivada(inicio, em("2026-01-03T09:59:59Z")))
+        assertTrue(RegrasLocal.arquivada(inicio, em("2026-01-03T10:00:00Z")))
+        assertTrue(RegrasLocal.vencida(inicio, em("2026-01-18T10:00:00Z")))
+        // Nunca: nem Arquivo nem Lixeira, por mais tempo que passe.
+        assertFalse(RegrasLocal.arquivada(inicio, em("2030-01-01T00:00:00Z"), diasNaLista = null))
+        assertFalse(RegrasLocal.vencida(inicio, em("2030-01-01T00:00:00Z"), diasNaLista = null))
+        // Arquivada à mão no PC vale mesmo com "nunca"; a Lixeira conta dali.
+        val a = "2026-03-01T00:00:00Z"
+        assertTrue(RegrasLocal.arquivada(inicio, em("2026-03-02T00:00:00Z"), null, a))
+        assertEquals(14L, RegrasLocal.diasAteLixeira(inicio, em("2026-03-02T00:00:00Z"), null, a))
+        assertTrue(RegrasLocal.vencida(inicio, em("2026-03-16T00:00:00Z"), null, a))
+        // Datas ilegíveis nunca empurram para fora.
+        assertFalse(RegrasLocal.arquivada("lixo", em("2030-01-01T00:00:00Z"), 1, "lixo"))
+    }
+
+    @Test
+    fun desarquivarEArquivarValemEmTodosOsAparelhos() {
+        val pcArquivou = "2026-12-01T08:00:00Z" to "2026-12-10T09:00:00.000Z"
+        val androidDesarquivou = "2026-12-12T10:00:00Z" to null
+        // Nos dois sentidos, o desarquivar mais recente ganha.
+        assertEquals(androidDesarquivou, RegrasLocal.cicloVencedor(pcArquivou, androidDesarquivou))
+        assertEquals(androidDesarquivou, RegrasLocal.cicloVencedor(androidDesarquivou, pcArquivou))
+        // Arquivar de novo depois ganha do desarquivar.
+        val pcArquivouDeNovo = "2026-12-12T10:00:00Z" to "2026-12-13T08:00:00Z"
+        assertEquals(pcArquivouDeNovo, RegrasLocal.cicloVencedor(androidDesarquivou, pcArquivouDeNovo))
+        // Data ilegível vinda de fora não desfaz nada.
+        assertEquals(pcArquivouDeNovo, RegrasLocal.cicloVencedor(pcArquivouDeNovo, "amanhã" to null))
     }
 }

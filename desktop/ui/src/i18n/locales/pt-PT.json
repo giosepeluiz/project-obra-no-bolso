@@ -384,7 +384,7 @@
   "relatorio.cliente": "Cliente e local",
   "relatorio.anexos": "Anexos",
   "relatorio.nao_se_aplica": "Não se aplica",
-  "arquivo.explicacao": "As obras chegam aqui 2 dias depois de criadas e vão para a Lixeira após 15 dias.",
+  "arquivo.explicacao": "As obras chegam aqui depois do prazo escolhido em Personalizar (2 dias, se não mudar) ou quando as arquiva, e vão para a Lixeira após 15 dias.",
   "arquivo.desarquivar": "Desarquivar",
   "lixeira.apagar": "Apagar para sempre",
   "lixeira.apagar_selecionados": "Apagar selecionados",
@@ -699,5 +699,16 @@
   "personalizar.abas_titulo": "Secções da obra",
   "personalizar.abas_desc": "Onde ficam Fotos, Notas, Equipamentos e as outras secções quando uma obra está aberta. Vale só para este computador.",
   "personalizar.abas_topo": "Separadores no topo",
-  "personalizar.abas_direita": "Barra à direita"
+  "personalizar.abas_direita": "Barra à direita",
+  "personalizar.arquivo_titulo": "Ir para o Arquivo",
+  "personalizar.arquivo_desc": "Depois de quanto tempo a obra sai da lista e vai sozinha para o Arquivo. No Arquivo fica 15 dias antes de ir para a Lixeira.",
+  "personalizar.arquivo_nunca": "Nunca",
+  "personalizar.arquivo_1dia": "Depois de 1 dia",
+  "personalizar.arquivo_padrao": "Depois de 2 dias (predefinição)",
+  "personalizar.arquivo_dias": "Depois de {n} dias",
+  "config.google_reconectar": "Reconectar à conta Google",
+  "config.google_reconectar_aviso": "O Google pediu para entrar de novo. Toque em Reconectar à conta Google: nada do que está no computador é apagado.",
+  "armazenamento.drive_reconectar": "Drive: reconectar",
+  "fotos.baixar_selecionadas_n": "Transferir selecionadas ({n})",
+  "toast.video_baixado": "Vídeo guardado em {destino}"
 }

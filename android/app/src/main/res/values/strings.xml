@@ -398,7 +398,6 @@
     <string name="desenho_cor_roxo" formatted="false">Roxo</string>
     <string name="desenho_cor_castanho" formatted="false">Marrom</string>
     <string name="desenho_cor_cinza" formatted="false">Cinza</string>
-    <string name="arquivo_explicacao" formatted="false">As obras chegam aqui 2 dias depois de criadas e vão para a Lixeira após 15 dias.</string>
     <string name="arquivo_desarquivar" formatted="false">Desarquivar</string>
     <string name="arquivo_vai_para_lixeira">Vai para a Lixeira em %1$d dia(s)</string>
     <string name="arquivo_confirmar">Desarquivar %1$s? A contagem de dias recomeça.</string>
@@ -770,4 +769,16 @@
     <string name="personalizar_abas_topo" formatted="false">Abas no topo</string>
     <string name="personalizar_abas_direita" formatted="false">Barra à direita</string>
     <string name="sobre_autoria" formatted="false">Desenvolvido por Giosepe Luiz dos Santos, com colaboração de Anthropic Claude Opus 5.5, Claude Sonnet 5.5 (Claude Code), Google Gemini Neon e ferramentas de criação.</string>
+    <string name="personalizar_arquivo_titulo" formatted="false">Ir para o Arquivo</string>
+    <string name="personalizar_arquivo_desc" formatted="false">Depois de quanto tempo a obra sai da lista e vai sozinha para o Arquivo. No Arquivo ela fica 15 dias antes de ir para a Lixeira.</string>
+    <string name="personalizar_arquivo_nunca" formatted="false">Nunca</string>
+    <string name="personalizar_arquivo_1dia" formatted="false">Depois de 1 dia</string>
+    <string name="personalizar_arquivo_padrao" formatted="false">Depois de 2 dias (padrão)</string>
+    <string name="personalizar_arquivo_dias" formatted="false">Depois de {n} dias</string>
+    <string name="arquivo_explicacao" formatted="false">As obras chegam aqui depois do prazo escolhido em Personalizar (2 dias, se você não mudar) ou quando você arquiva, e vão para a Lixeira após 15 dias.</string>
+    <string name="config_google_reconectar" formatted="false">Reconectar à conta Google</string>
+    <string name="config_google_reconectar_aviso" formatted="false">O Google pediu para entrar de novo. Toque em Reconectar à conta Google: nada do que está no computador é apagado.</string>
+    <string name="armazenamento_drive_reconectar" formatted="false">Drive: reconectar</string>
+    <string name="fotos_baixar_selecionadas_n" formatted="false">Baixar selecionadas ({n})</string>
+    <string name="toast_video_baixado" formatted="false">Vídeo salvo em {destino}</string>
 </resources>

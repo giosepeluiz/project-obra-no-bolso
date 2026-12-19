@@ -2,6 +2,25 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.16.0] - 2026-12-19
+
+### Adicionado
+- **Prazo do Arquivo (PC e Android):** em Personalizar, escolha depois de quanto tempo a obra sai da lista e vai sozinha para o Arquivo: **nunca**, 1 dia, 2 dias (padrão), 7, 15 ou 30 dias. No Arquivo ela continua 15 dias antes da Lixeira. Arquivar à mão no PC vale mesmo com "nunca", e a contagem até a Lixeira começa nesse momento.
+- **Baixar pelo botão direito na galeria (PC):** "Baixar" para a foto ou o vídeo clicado e, com fotos marcadas, "Baixar selecionadas" e "Baixar ZIP".
+- **Ctrl + roda do mouse na galeria (PC):** aumenta ou diminui as miniaturas, e o tamanho fica guardado.
+- **Preferências sincronizadas entre PC e Android:** tema, tamanho da fonte, idioma, animações, técnico da agenda e tudo de Personalizar (nome do código, checklist de conferência, sincronização, base de encastres e prazo do Arquivo) passam a andar entre os aparelhos por um arquivo próprio no Drive (`_CONFIG/preferences.json`). Cada opção guarda quando foi mudada, e vale a mudança mais recente. O que é de um aparelho só (layout do PC, dados móveis, conta Google) continua local. Na primeira sincronização, as opções que já tinham sido mudadas no PC prevalecem; as que estão no padrão no PC e foram mudadas só no Android ficam como estão em cada aparelho até a próxima mudança.
+- **Conta Google com nome, e-mail e foto (PC):** as Configurações mostram a conta ligada com a foto de perfil, e o botão **Reconectar à conta Google** refaz o login sem apagar nada. Se o Google pedir para entrar de novo, aparece um aviso e a barra mostra "Drive: reconectar".
+
+### Mudado
+- **Barra de ações da galeria fixa (PC):** selecionar todas, filtro, contagem, baixar, ZIP, excluir e modos de visualização ficam presos no topo ao rolar.
+- **Com uma foto marcada, clicar marca (PC):** a partir da primeira foto selecionada, clicar em outra marca ou desmarca em vez de abrir. No Android já era assim.
+- **Barra de ícones sempre visível (PC):** só a lista de obras recolhe, pelo botão « no topo dela; para reabrir, use o botão no fim da barra de ícones ou clique em Obras, Arquivo ou Lixeira.
+
+### Corrigido
+- **Desarquivar (e arquivar) vale em todos os aparelhos:** antes, desarquivar no PC não chegava ao celular e, no sentido contrário, o PC podia manter a obra no Arquivo. Agora vale o que foi feito por último, em qualquer aparelho.
+- **Configurações entre aparelhos:** PC e Android gravavam o `config.json` do Drive em formatos diferentes, um por cima do outro, e nenhum dos dois lia o arquivo. As preferências agora usam o arquivo novo, que os dois leem.
+- **Copiar o arquivo original no PC:** o programa não trava mais nem pisca uma janela de terminal. O mesmo vale para compartilhar e imprimir.
+
 ## [0.15.0] - 2026-12-19
 
 ### Mudado

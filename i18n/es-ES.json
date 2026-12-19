@@ -384,7 +384,7 @@
   "relatorio.cliente": "Cliente y lugar",
   "relatorio.anexos": "Adjuntos",
   "relatorio.nao_se_aplica": "No aplica",
-  "arquivo.explicacao": "Las obras llegan aquí 2 días después de crearse y van a la Papelera a los 15 días.",
+  "arquivo.explicacao": "Las obras llegan aquí tras el plazo elegido en Personalizar (2 días si no lo cambias) o cuando las archivas, y van a la Papelera tras 15 días.",
   "arquivo.desarquivar": "Desarchivar",
   "lixeira.apagar": "Eliminar para siempre",
   "lixeira.apagar_selecionados": "Eliminar seleccionados",
@@ -699,5 +699,16 @@
   "personalizar.abas_titulo": "Secciones de la obra",
   "personalizar.abas_desc": "Dónde van Fotos, Notas, Equipos y las demás secciones cuando una obra está abierta. Solo para este ordenador.",
   "personalizar.abas_topo": "Pestañas arriba",
-  "personalizar.abas_direita": "Barra a la derecha"
+  "personalizar.abas_direita": "Barra a la derecha",
+  "personalizar.arquivo_titulo": "Pasar al Archivo",
+  "personalizar.arquivo_desc": "Cuánto tiempo pasa hasta que la obra sale de la lista y va sola al Archivo. En el Archivo queda 15 días antes de ir a la Papelera.",
+  "personalizar.arquivo_nunca": "Nunca",
+  "personalizar.arquivo_1dia": "Después de 1 día",
+  "personalizar.arquivo_padrao": "Después de 2 días (predeterminado)",
+  "personalizar.arquivo_dias": "Después de {n} días",
+  "config.google_reconectar": "Reconectar la cuenta de Google",
+  "config.google_reconectar_aviso": "Google pidió que vuelvas a entrar. Pulsa Reconectar la cuenta de Google: no se borra nada del ordenador.",
+  "armazenamento.drive_reconectar": "Drive: reconectar",
+  "fotos.baixar_selecionadas_n": "Descargar seleccionadas ({n})",
+  "toast.video_baixado": "Vídeo guardado en {destino}"
 }

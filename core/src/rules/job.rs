@@ -124,6 +124,7 @@ pub fn criar_obra(
         anexos: Vec::new(),
         conclusao: ConclusaoObra::default(),
         ciclo_em: Some(agora.to_string()),
+        arquivada_em: None,
         drive_pasta_id: None,
         drive_obra_json_id: None,
         sincronizada_versao: 0,

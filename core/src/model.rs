@@ -624,6 +624,9 @@ pub struct Obra {
     /// Início do ciclo Obras → Arquivo → Lixeira (criação ou última restauração).
     #[serde(default, rename = "cycleAt", alias = "cicloEm")]
     pub ciclo_em: Option<String>,
+    /// Quando a pessoa mandou a obra para o Arquivo à mão (vale mesmo com "nunca arquivar").
+    #[serde(default, rename = "archivedAt", alias = "arquivadaEm", skip_serializing_if = "Option::is_none")]
+    pub arquivada_em: Option<String>,
     #[serde(default, rename = "driveFolderId", alias = "drivePastaId")]
     pub drive_pasta_id: Option<String>,
     #[serde(default, rename = "driveJobJsonId", alias = "driveObraJsonId")]
@@ -848,6 +851,9 @@ pub struct ConfigSincronizada {
     /// `1440` = uma vez por dia; `10080` = uma vez por semana.
     #[serde(default, rename = "baseRefreshMinutes", alias = "intervaloBaseMin")]
     pub intervalo_base_min: Option<ChaveConfig<u32>>,
+    /// Depois de quantos dias a obra vai sozinha para o Arquivo: ausente = 2; `0` = nunca.
+    #[serde(default, rename = "archiveAfterDays", alias = "diasArquivo")]
+    pub dias_arquivo: Option<ChaveConfig<u32>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

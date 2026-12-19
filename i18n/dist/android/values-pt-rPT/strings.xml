@@ -37,13 +37,14 @@
     <string name="app_versao_beta_fmt" formatted="false">Versão {versao} (beta)</string>
     <string name="app_versao_fmt" formatted="false">Versão {versao}</string>
     <string name="armazenamento_drive_ligado" formatted="false">Drive ligado</string>
+    <string name="armazenamento_drive_reconectar" formatted="false">Drive: reconectar</string>
     <string name="armazenamento_enviando_n" formatted="false">{n, plural, one {A enviar 1 ficheiro} other {A enviar # ficheiros}}</string>
     <string name="armazenamento_modo_local" formatted="false">Modo local · guardado neste aparelho</string>
     <string name="armazenamento_so_aparelho" formatted="false">Só no telemóvel</string>
     <string name="arquivo_confirmar" formatted="false">Desarquivar {nome}? A contagem de dias recomeça.</string>
     <string name="arquivo_desarquivar" formatted="false">Desarquivar</string>
     <string name="arquivo_em_breve" formatted="false">Espaço reservado para uma próxima função.</string>
-    <string name="arquivo_explicacao" formatted="false">As obras chegam aqui 2 dias depois de criadas e vão para a Lixeira após 15 dias.</string>
+    <string name="arquivo_explicacao" formatted="false">As obras chegam aqui depois do prazo escolhido em Personalizar (2 dias, se não mudar) ou quando as arquiva, e vão para a Lixeira após 15 dias.</string>
     <string name="arquivo_vai_para_lixeira" formatted="false">Vai para a Lixeira em {n} dia(s)</string>
     <string name="arquivo_vazio" formatted="false">Nenhuma obra arquivada.</string>
     <string name="atualizacao_atualizada" formatted="false">Está na versão mais recente.</string>
@@ -208,6 +209,8 @@
     <string name="config_google_nao_configurado" formatted="false">O início de sessão Google ainda não foi configurado neste build. Copie config/google.example.toml para config/google.local.toml, preencha e compile de novo.</string>
     <string name="config_google_nenhuma_planilha" formatted="false">Ainda não foi encontrada nenhuma folha autorizada nesta conta.</string>
     <string name="config_google_pasta_associada" formatted="false">Pasta associada no Drive: {nome}</string>
+    <string name="config_google_reconectar" formatted="false">Reconectar à conta Google</string>
+    <string name="config_google_reconectar_aviso" formatted="false">O Google pediu para entrar de novo. Toque em Reconectar à conta Google: nada do que está no computador é apagado.</string>
     <string name="config_idioma" formatted="false">Idioma</string>
     <string name="config_importar_dados" formatted="false">Importar dados locais (JSON)</string>
     <string name="config_logo_direita" formatted="false">À direita</string>
@@ -335,6 +338,7 @@
     <string name="falha_titulo" formatted="false">A aplicação fechou sozinha</string>
     <string name="fotos_anterior" formatted="false">Anterior</string>
     <string name="fotos_baixar_originais" formatted="false">Guardar originais JPEG</string>
+    <string name="fotos_baixar_selecionadas_n" formatted="false">Transferir selecionadas ({n})</string>
     <string name="fotos_baixar_zip" formatted="false">Descarregar ZIP</string>
     <string name="fotos_confirmar_lixeira" formatted="false">Eliminar {n} fotografia(s) permanentemente?</string>
     <string name="fotos_enviar_ou_arrastar" formatted="false">Arraste fotos, vídeos ou PDFs para aqui ou clique em Enviar ficheiros</string>
@@ -528,6 +532,12 @@
     <string name="personalizar_abas_direita" formatted="false">Barra à direita</string>
     <string name="personalizar_abas_titulo" formatted="false">Secções da obra</string>
     <string name="personalizar_abas_topo" formatted="false">Separadores no topo</string>
+    <string name="personalizar_arquivo_1dia" formatted="false">Depois de 1 dia</string>
+    <string name="personalizar_arquivo_desc" formatted="false">Depois de quanto tempo a obra sai da lista e vai sozinha para o Arquivo. No Arquivo fica 15 dias antes de ir para a Lixeira.</string>
+    <string name="personalizar_arquivo_dias" formatted="false">Depois de {n} dias</string>
+    <string name="personalizar_arquivo_nunca" formatted="false">Nunca</string>
+    <string name="personalizar_arquivo_padrao" formatted="false">Depois de 2 dias (predefinição)</string>
+    <string name="personalizar_arquivo_titulo" formatted="false">Ir para o Arquivo</string>
     <string name="personalizar_base_desc" formatted="false">Quando a aplicação descarrega a lista de medidas de equipamentos. A cópia no aparelho continua a funcionar sem internet.</string>
     <string name="personalizar_base_dia" formatted="false">1 vez por dia</string>
     <string name="personalizar_base_manual" formatted="false">Só quando eu pedir</string>
@@ -700,5 +710,6 @@
     <string name="toast_pasta_obra_exportada" formatted="false">Pasta da obra exportada ({n} ficheiro(s)) em {destino}</string>
     <string name="toast_pdf_salvo" formatted="false">Relatório em PDF guardado com sucesso em {destino}</string>
     <string name="toast_sync_concluida" formatted="false">Sincronização com o Google Drive concluída!</string>
+    <string name="toast_video_baixado" formatted="false">Vídeo guardado em {destino}</string>
     <string name="toast_zip_baixado" formatted="false">Ficheiro ZIP com {n} foto(s) guardado em {destino}</string>
 </resources>

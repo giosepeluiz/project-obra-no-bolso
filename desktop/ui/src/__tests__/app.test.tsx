@@ -530,7 +530,7 @@ describe("Obra no Bolso Desktop UI", () => {
     });
   });
 
-  it("recolhe as barras da esquerda e põe as seções da obra numa barra à direita", async () => {
+  it("recolhe a lista de obras, mantém a barra de ícones e põe as seções da obra numa barra à direita", async () => {
     const user = userEvent.setup();
     redefinirLayout();
     render(<App api={criarMockApi()} />);
@@ -541,10 +541,15 @@ describe("Obra no Bolso Desktop UI", () => {
 
     await user.click(screen.getByRole("button", { name: "Recolher a lista de obras" }));
     expect(screen.queryByPlaceholderText(/Buscar/i)).not.toBeInTheDocument();
+    // A barra de ícones continua à vista e não tem botão para recolher.
+    expect(screen.getByRole("button", { name: /Adicionar Retificação/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /barra de ícones/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Mostrar a lista de obras" }));
-    await user.click(screen.getByRole("button", { name: "Recolher a barra de ícones" }));
-    expect(screen.queryByRole("button", { name: "Recolher a lista de obras" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Mostrar a barra de ícones" }));
+    expect(screen.getByPlaceholderText(/Buscar/i)).toBeInTheDocument();
+    // Tocar em Obras com a lista recolhida também a mostra de volta.
+    await user.click(screen.getByRole("button", { name: "Recolher a lista de obras" }));
+    await user.click(screen.getByRole("button", { name: "Obras" }));
+    expect(screen.getByPlaceholderText(/Buscar/i)).toBeInTheDocument();
 
     act(() => mudarLayout({ modoAbas: "direita" }));
     const lateral = screen.getByRole("tablist", { name: "COZINHA SILVA" });
@@ -768,6 +773,15 @@ describe("Obra no Bolso Desktop UI", () => {
     await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ baseRefreshMinutes: expect.objectContaining({ value: 10080 }) })));
     await user.selectOptions(base, "padrao");
     await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ baseRefreshMinutes: null })));
+
+    // Ir para o Arquivo: lista começa em "Nunca"; o padrão (2 dias) grava sem valor.
+    const arq = screen.getByLabelText("Ir para o Arquivo");
+    expect(arq).toHaveValue("padrao");
+    expect(Array.from((arq as HTMLSelectElement).options).map((o) => o.text)[0]).toBe("Nunca");
+    await user.selectOptions(arq, "0");
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ archiveAfterDays: expect.objectContaining({ value: 0 }) })));
+    await user.selectOptions(arq, "padrao");
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ archiveAfterDays: null })));
   });
 
   it("Personalizar: o checklist de conferência pode ocultar e adicionar itens, e a aba Conferência obedece", async () => {

@@ -195,21 +195,43 @@ fn configuracao_recusa_valores_fora_do_permitido() {
 
 #[test]
 fn arquivar_manual_leva_a_obra_ao_arquivo_e_desarquivar_traz_de_volta() {
-    use obra_core::lifecycle::{etapa, Etapa};
+    use obra_core::lifecycle::{etapa_com, Etapa};
     use obra_core::model::agora_utc_iso;
     use obra_no_bolso_desktop_lib::lifecycle::{arquivar_impl, desarquivar_impl};
     let dir = tempdir().unwrap();
     let estado = EstadoApp::abrir_em(dir.path(), true).unwrap();
     let id = criar_obra_impl(&estado, obra_basica("1")).unwrap().obra.id;
-    let ciclo = |e: &EstadoApp| {
-        obter_bootstrap_impl(e).unwrap().obras.into_iter().find(|o| o.id == id).unwrap().ciclo_em.unwrap()
+    // Vale com o padrão (2 dias) e com "nunca" (None): arquivar à mão funciona nos dois.
+    let fase = |e: &EstadoApp, dias: Option<i64>| {
+        let o = obter_bootstrap_impl(e).unwrap().obras.into_iter().find(|o| o.id == id).unwrap();
+        etapa_com(o.ciclo_em.as_deref().unwrap(), &agora_utc_iso(), dias, o.arquivada_em.as_deref())
     };
-    assert_eq!(etapa(&ciclo(&estado), &agora_utc_iso()), Etapa::Obras);
+    assert_eq!(fase(&estado, Some(2)), Etapa::Obras);
     arquivar_impl(&estado, &id).unwrap();
-    assert_eq!(etapa(&ciclo(&estado), &agora_utc_iso()), Etapa::Arquivo);
+    assert_eq!(fase(&estado, Some(2)), Etapa::Arquivo);
+    assert_eq!(fase(&estado, None), Etapa::Arquivo);
     desarquivar_impl(&estado, &id).unwrap();
-    assert_eq!(etapa(&ciclo(&estado), &agora_utc_iso()), Etapa::Obras);
+    assert_eq!(fase(&estado, Some(2)), Etapa::Obras);
+    assert_eq!(fase(&estado, None), Etapa::Obras);
     assert!(arquivar_impl(&estado, "nao-existe").is_err());
+}
+
+#[test]
+fn prazo_do_arquivo_aceita_so_as_opcoes_da_lista() {
+    let dir = tempdir().unwrap();
+    let estado = EstadoApp::abrir_em(dir.path(), true).unwrap();
+    let t = "2026-12-19T10:00:00Z";
+    let base = obter_bootstrap_impl(&estado).unwrap().config;
+    for errado in [3u32, 365, u32::MAX] {
+        let mut c = base.clone();
+        c.dias_arquivo = Some(ChaveConfig::nova(errado, "pc", t));
+        assert!(salvar_config_impl(&estado, c).is_err(), "{errado} dias deveria ser recusado");
+    }
+    for ok in [0u32, 1, 2, 7, 15, 30] {
+        let mut c = base.clone();
+        c.dias_arquivo = Some(ChaveConfig::nova(ok, "pc", t));
+        assert!(salvar_config_impl(&estado, c).is_ok(), "{ok} dias deveria ser aceito");
+    }
 }
 
 /// Gera os arquivos de exemplo que o Android leva como recursos (rode à mão quando o modelo mudar):

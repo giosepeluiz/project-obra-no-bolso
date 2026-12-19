@@ -139,4 +139,42 @@ describe("ConfiguracoesModal — Planilha vinculada e Técnico da agenda", () =>
     await user.click(btnExcluir);
     await waitFor(() => expect(screen.getByPlaceholderText(/id ou url da planilha/i)).toBeInTheDocument());
   });
+  it("conta Google: mostra nome, e-mail e inicial, avisa quando é preciso reconectar e o botão refaz o login", async () => {
+    const user = userEvent.setup();
+    const conectar = vi.fn(async () => {});
+    const boot = { ...criarBootstrapTeste(false), googleName: "Giosepe Luiz", googlePhoto: null, googleNeedsReconnect: true };
+    render(
+      <ConfiguracoesModal
+        aberto={true}
+        abaInicial="opcoes"
+        bootstrap={boot}
+        idioma="pt-BR"
+        logotipoEmpresaUrl={null}
+        lerBase={async () => ({ total: 0, updatedAt: null })}
+        atualizarBase={async () => ({ total: 0, updatedAt: null })}
+        usoDisco={async () => ({ media: 0, total: 0, freeDisk: 0, totalDisk: 0 })}
+        onRemoverLogotipoEmpresa={() => {}}
+        onFechar={() => {}}
+        onSalvarConfig={async () => {}}
+        onAdicionarPlanilha={async () => {}}
+        onRemoverPlanilha={async () => {}}
+        onSelecionarLogotipoEmpresa={async () => {}}
+        onAbrirGerenciarCategorias={() => {}}
+        onExportarDados={async () => {}}
+        onImportarDados={async () => {}}
+        onApagarDadosLocais={async () => {}}
+        onAbrirLink={() => {}}
+        onConectarGoogle={conectar}
+        onSincronizarDrive={async () => {}}
+      />
+    );
+    expect(screen.getByText("Giosepe Luiz")).toBeInTheDocument();
+    expect(screen.getByText("giosepe.luiz8@gmail.com")).toBeInTheDocument();
+    expect(screen.getByText("G")).toBeInTheDocument();
+    expect(screen.getByText(/O Google pediu para entrar de novo/)).toBeInTheDocument();
+    // Com o acesso caído, "Sincronizar agora" some até reconectar.
+    expect(screen.queryByRole("button", { name: /sincronizar agora/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reconectar à conta Google" }));
+    expect(conectar).toHaveBeenCalledTimes(1);
+  });
 });

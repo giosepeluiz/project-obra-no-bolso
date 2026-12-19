@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
                 val escolha = prefs.configFlow.first().intervaloBaseMin
                 if (escolha == IntervaloBase.AO_ABRIR) runCatching { BaseEncastres.atualizar(applicationContext, true) }
                 while (true) {
-                    runCatching { repository.aplicarCiclo() }
+                    runCatching { repository.aplicarCiclo(RegrasLocal.diasNaLista(prefs.configFlow.first().diasArquivo)) }
                     val min = prefs.configFlow.first().intervaloBaseMin
                     if (min > 0) runCatching { BaseEncastres.atualizar(applicationContext, false, min * 60_000L) }
                     delay(3_600_000)
@@ -241,7 +241,10 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         BackHandler(enabled = abaPrincipal != 0) { abaPrincipal = 0 }
-                        val (arquivadas, naLista) = remember(obras, relogio) { obras.partition { RegrasLocal.arquivada(it.cicloEm) } }
+                        val (arquivadas, naLista) = remember(obras, relogio, config.diasArquivo) {
+                            val dias = RegrasLocal.diasNaLista(config.diasArquivo)
+                            obras.partition { RegrasLocal.arquivada(it.cicloEm, diasNaLista = dias, arquivadaEm = it.arquivadaEm) }
+                        }
                         Scaffold(
                             bottomBar = {
                                 fun destino(i: Int, icone: androidx.compose.ui.graphics.vector.ImageVector, rotulo: String, contador: Int = 0) =
@@ -289,7 +292,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                     )
-                                    1 -> ArquivoScreen(arquivadas) { obra ->
+                                    1 -> ArquivoScreen(arquivadas, RegrasLocal.diasNaLista(config.diasArquivo)) { obra ->
                                         scope.launch {
                                             repository.desarquivar(obra.id)
                                             ToastBus.sucesso(ctxApp.getString(R.string.toast_obra_desarquivada))

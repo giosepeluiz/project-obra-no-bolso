@@ -1,7 +1,7 @@
 // Aba "Personalizar": a pessoa ou a empresa adapta o app ao próprio trabalho.
 // Tudo parte do padrão atual e volta a ele com um clique.
 import { useEffect, useState } from "react";
-import { ClipboardCheck, Download, LayoutPanelTop, FileSpreadsheet, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Archive, ClipboardCheck, Download, LayoutPanelTop, FileSpreadsheet, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
 import type { ChaveConfig, ConfigSincronizada, IdiomaApp } from "../types";
 import { apiTauri } from "../api/tauri";
 import { traduzir } from "../i18n";
@@ -15,6 +15,8 @@ import { mudarLayout, useLayout, type ModoAbas } from "../layout";
 export const OPCOES_SINCRONIA: (number | "padrao")[] = ["padrao", 5, 15, 30, 60, 1440, 0];
 /** Atualização da base de encastres: sem escolha = sempre que o app abre. */
 export const OPCOES_BASE: (number | "padrao")[] = ["padrao", 1440, 10080, 0];
+/** Dias até ir sozinha para o Arquivo; começa em "nunca" e "padrao" = 2 dias. */
+export const OPCOES_ARQUIVO: (number | "padrao")[] = [0, 1, "padrao", 7, 15, 30];
 
 /** Miniatura simples da tela da obra: onde ficam as seções em cada modo. */
 function Miniatura({ modo }: { modo: ModoAbas }) {
@@ -81,7 +83,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
   }, []);
 
   /** Grava uma chave nova ou antiga da configuração com a versão seguinte. */
-  async function gravar<V>(chave: "jobCodeLabel" | "reviewChecklist" | "syncIntervalMinutes" | "baseRefreshMinutes", valor: V | null) {
+  async function gravar<V>(chave: "jobCodeLabel" | "reviewChecklist" | "syncIntervalMinutes" | "baseRefreshMinutes" | "archiveAfterDays", valor: V | null) {
     const atual = cfg[chave] as ChaveConfig<unknown> | null | undefined;
     const nova = valor === null ? null : { value: valor, updatedAt: new Date().toISOString(), updatedBy: cfg.language.updatedBy, version: (atual?.version ?? 0) + 1 };
     try {
@@ -100,6 +102,10 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
   const valorBase = cfg.baseRefreshMinutes?.value;
   const nomeBase = (o: number | "padrao") =>
     o === "padrao" ? t("personalizar.base_padrao") : o === 0 ? t("personalizar.base_manual") : o === 1440 ? t("personalizar.base_dia") : t("personalizar.base_semana");
+
+  const valorArquivo = cfg.archiveAfterDays?.value;
+  const nomeArquivo = (o: number | "padrao") =>
+    o === "padrao" ? t("personalizar.arquivo_padrao") : o === 0 ? t("personalizar.arquivo_nunca") : o === 1 ? t("personalizar.arquivo_1dia") : t("personalizar.arquivo_dias", { n: o });
 
   async function importar() {
     const [arq] = await apiTauri.selecionarArquivosDialogo(false, [{ name: "JSON, CSV, Excel", extensions: ["json", "csv", "txt", "xlsx"] }]);
@@ -214,6 +220,21 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
           {OPCOES_BASE.map((o) => (
             <option key={String(o)} value={String(o)}>
               {nomeBase(o)}
+            </option>
+          ))}
+        </select>
+      </Cartao>
+
+      <Cartao icone={<Archive className="h-4 w-4" />} titulo={t("personalizar.arquivo_titulo")} descricao={t("personalizar.arquivo_desc")}>
+        <select
+          aria-label={t("personalizar.arquivo_titulo")}
+          value={valorArquivo === undefined || valorArquivo === 2 ? "padrao" : String(valorArquivo)}
+          onChange={(e) => void gravar("archiveAfterDays", e.target.value === "padrao" ? null : Number(e.target.value))}
+          className={`${campo} max-w-sm`}
+        >
+          {OPCOES_ARQUIVO.map((o) => (
+            <option key={String(o)} value={String(o)}>
+              {nomeArquivo(o)}
             </option>
           ))}
         </select>

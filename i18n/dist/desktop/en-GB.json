@@ -384,7 +384,7 @@
   "relatorio.cliente": "Client and site",
   "relatorio.anexos": "Attachments",
   "relatorio.nao_se_aplica": "Not applicable",
-  "arquivo.explicacao": "Jobs arrive here 2 days after being created and go to the Bin after 15 days.",
+  "arquivo.explicacao": "Jobs arrive here after the time chosen in Customise (2 days unless you change it) or when you archive them, and go to the Bin after 15 days.",
   "arquivo.desarquivar": "Unarchive",
   "lixeira.apagar": "Delete forever",
   "lixeira.apagar_selecionados": "Delete selected",
@@ -699,5 +699,16 @@
   "personalizar.abas_titulo": "Job sections",
   "personalizar.abas_desc": "Where Photos, Notes, Appliances and the other sections go when a job is open. Applies to this computer only.",
   "personalizar.abas_topo": "Tabs at the top",
-  "personalizar.abas_direita": "Bar on the right"
+  "personalizar.abas_direita": "Bar on the right",
+  "personalizar.arquivo_titulo": "Move to Archive",
+  "personalizar.arquivo_desc": "How long before a job leaves the list and moves to the Archive on its own. It stays in the Archive for 15 days before going to the Bin.",
+  "personalizar.arquivo_nunca": "Never",
+  "personalizar.arquivo_1dia": "After 1 day",
+  "personalizar.arquivo_padrao": "After 2 days (default)",
+  "personalizar.arquivo_dias": "After {n} days",
+  "config.google_reconectar": "Reconnect Google account",
+  "config.google_reconectar_aviso": "Google asked you to sign in again. Choose Reconnect Google account: nothing on this computer is deleted.",
+  "armazenamento.drive_reconectar": "Drive: reconnect",
+  "fotos.baixar_selecionadas_n": "Download selected ({n})",
+  "toast.video_baixado": "Video saved to {destino}"
 }

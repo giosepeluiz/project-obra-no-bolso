@@ -254,6 +254,8 @@ export interface ItemChecklist {
 export interface Obra {
   items?: ItensObra;
   cycleAt?: string | null;
+  /** Arquivada à mão (vale mesmo com "nunca arquivar"). */
+  archivedAt?: string | null;
   driveFolderId?: string | null;
   driveJobJsonId?: string | null;
   syncedVersion?: number;
@@ -332,6 +334,8 @@ export interface ConfigSincronizada {
   syncIntervalMinutes?: ChaveConfig<number> | null;
   /** Quando atualizar a base de encastres: ausente = ao abrir; 0 = a pedido; 1440 = por dia; 10080 = por semana. */
   baseRefreshMinutes?: ChaveConfig<number> | null;
+  /** Dias até a obra ir sozinha para o Arquivo: ausente = 2; 0 = nunca. */
+  archiveAfterDays?: ChaveConfig<number> | null;
 }
 
 export interface ItemConferenciaConfig {
@@ -421,6 +425,11 @@ export interface BootstrapApp {
   googleConnectedEmail?: string | null;
   googleConfigured?: boolean;
   googleRootFolderId?: string | null;
+  googleName?: string | null;
+  /** Foto da conta em `data:` (nunca um endereço externo, por causa da CSP). */
+  googlePhoto?: string | null;
+  /** Conta ligada, mas o acesso caiu: mostrar "Reconectar". */
+  googleNeedsReconnect?: boolean;
   config: ConfigSincronizada;
   jobs: Obra[];
   trashCount: number;

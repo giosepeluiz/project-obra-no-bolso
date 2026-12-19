@@ -263,6 +263,7 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         itens_conferencia: None,
         intervalo_sincronia_min: Some(ChaveConfig::nova(15, "pc", agora)),
         intervalo_base_min: None,
+        dias_arquivo: None,
         categorias_equipamento: ChaveConfig::nova(categorias_iniciais("pc", agora), "pc", agora),
     };
     let mut cfg_pc = base.clone();
@@ -502,4 +503,34 @@ fn merge_obra_combina_itens_entre_pc_e_android_sem_perdas() {
     assert_eq!(merged.fotos.len(), 2);
     assert_eq!(merged.notas.len(), 1);
     assert_eq!(merged.drive_pasta_id.as_deref(), Some("drv-pasta"));
+}
+
+#[test]
+fn desarquivar_e_arquivar_valem_em_todos_os_aparelhos() {
+    let base = criar_obra("OBRA ARQUIVO", TipoObra::Obra, "pc", "pc-1", "2026-12-01T08:00:00Z");
+    // PC arquivou à mão no dia 10.
+    let mut pc = base.clone();
+    pc.arquivada_em = Some("2026-12-10T09:00:00.000Z".into());
+    pc.versao = 2;
+    // Android desarquivou depois, no dia 12 (data sem milissegundos, como o Android grava).
+    let mut android = pc.clone();
+    android.arquivada_em = None;
+    android.ciclo_em = Some("2026-12-12T10:00:00Z".into());
+    android.versao = 3;
+    // No PC, a junção com o Drive traz o desarquivar do Android.
+    let m = merge_obra(&pc, &android);
+    assert_eq!(m.arquivada_em, None);
+    assert_eq!(m.ciclo_em.as_deref(), Some("2026-12-12T10:00:00Z"));
+    // E no sentido contrário também não volta a ficar arquivada.
+    let m2 = merge_obra(&android, &pc);
+    assert_eq!(m2.arquivada_em, None);
+    assert_eq!(m2.ciclo_em.as_deref(), Some("2026-12-12T10:00:00Z"));
+    // Arquivar de novo depois do desarquivar ganha.
+    let mut pc2 = m.clone();
+    pc2.arquivada_em = Some("2026-12-13T08:00:00.000Z".into());
+    assert_eq!(merge_obra(&android, &pc2).arquivada_em.as_deref(), Some("2026-12-13T08:00:00.000Z"));
+    // Data ilegível vinda de fora não desfaz nada.
+    let mut lixo = android.clone();
+    lixo.ciclo_em = Some("amanhã".into());
+    assert_eq!(merge_obra(&pc2, &lixo).arquivada_em.as_deref(), Some("2026-12-13T08:00:00.000Z"));
 }

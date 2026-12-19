@@ -21,6 +21,15 @@ export interface AcoesFoto extends AcoesVideo {
   onImprimirFoto?: (fotoId: string) => Promise<void>;
 }
 
+// Tamanho das miniaturas (Ctrl + roda do mouse), guardado só neste computador.
+const TAMANHO_MIN = 80;
+const TAMANHO_MAX = 320;
+const TAMANHO_PADRAO = 130;
+const tamanhoInicial = (): number => {
+  const n = Number(globalThis.localStorage?.getItem("obra.tamanhoMiniatura"));
+  return Number.isFinite(n) && n >= TAMANHO_MIN && n <= TAMANHO_MAX ? n : TAMANHO_PADRAO;
+};
+
 const visaoInicial = (): Visao => {
   const v = globalThis.localStorage?.getItem("obra.visaoGaleria");
   return v === "detalhes" || v === "lista" ? v : "miniaturas";
@@ -32,6 +41,7 @@ export function Galeria({
   videos = [],
   categorias = [],
   mostrarFiltros = false,
+  barraFixa = false,
   filtroInicial = "todas",
   idioma,
   driveConectado = false,
@@ -43,12 +53,15 @@ export function Galeria({
   onCompartilharArquivo,
   onImprimirFoto,
   onCopiarEnderecoDrive,
+  onBaixarVideo,
 }: AcoesFoto & {
   obra: Obra;
   fotos: Foto[];
   videos?: VideoAcesso[];
   categorias?: CategoriaEquipamento[];
   mostrarFiltros?: boolean;
+  /** Barra de seleção presa no topo da área que rola (aba Fotos e vídeos). */
+  barraFixa?: boolean;
   filtroInicial?: string;
   idioma: IdiomaApp;
   driveConectado?: boolean;
@@ -63,6 +76,25 @@ export function Galeria({
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [menuCtx, setMenuCtx] = useState<EstadoMenuContexto | null>(null);
   const swipeX = useRef<number | null>(null);
+  const [tamanho, setTamanho] = useState<number>(tamanhoInicial);
+  const raiz = useRef<HTMLDivElement | null>(null);
+
+  // Ctrl + roda muda o tamanho das miniaturas. O ouvinte não é passivo para impedir o zoom da janela.
+  useEffect(() => {
+    const el = raiz.current;
+    if (!el) return;
+    const roda = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setTamanho((atual) => {
+        const novo = Math.min(TAMANHO_MAX, Math.max(TAMANHO_MIN, atual + (e.deltaY < 0 ? 20 : -20)));
+        globalThis.localStorage?.setItem("obra.tamanhoMiniatura", String(novo));
+        return novo;
+      });
+    };
+    el.addEventListener("wheel", roda, { passive: false });
+    return () => el.removeEventListener("wheel", roda);
+  });
 
   useEffect(() => {
     setFiltro(filtroInicial || "todas");
@@ -197,7 +229,15 @@ export function Galeria({
   if (fotos.length === 0 && videos.length === 0) return null;
 
   const itensMenuFoto = (f: Foto): ItemMenuContexto[] => {
-    const itens: ItemMenuContexto[] = [];
+    const itens: ItemMenuContexto[] = [
+      { rotulo: t("comum.baixar"), icone: Download, agir: () => onExportarFotos([f.id], false) },
+    ];
+    // "Baixar selecionadas" só aparece com seleção; inclui a foto clicada se ela não estiver marcada.
+    if (selecionadas.length > 0) {
+      const ids = selecionadas.includes(f.id) ? selecionadas : [...selecionadas, f.id];
+      itens.push({ rotulo: t("fotos.baixar_selecionadas_n", { n: ids.length }), icone: Download, agir: () => onExportarFotos(ids, false) });
+      itens.push({ rotulo: t("fotos.baixar_zip"), icone: Archive, agir: () => onExportarFotos(ids, true) });
+    }
     if (onCopiarArquivo) {
       itens.push({ rotulo: t("menu_ctx.copiar"), icone: Copy, agir: () => onCopiarArquivo("photo", f.id) });
     }
@@ -224,10 +264,14 @@ export function Galeria({
   const detalhe = (f: Foto) =>
     `${formatarDataHora(f.capturedAt, idioma)} · ${Math.max(1, Math.round(f.bytes / 1024))} KB · ${f.format.toUpperCase()}`;
 
+  // Com alguma foto marcada, o clique marca/desmarca em vez de abrir o visor.
+  const emSelecao = selecionadas.length > 0;
+  const clicar = (f: Foto, i: number) => (emSelecao ? marcar(f.id) : setAberta(i));
+
   const miniatura = (f: Foto, i: number, classe: string) => {
     const url = urls[f.id];
     return (
-      <button type="button" onClick={() => setAberta(i)} aria-label={nomes[f.id]} className={`shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface-muted)] ${classe}`}>
+      <button type="button" onClick={() => clicar(f, i)} aria-label={nomes[f.id]} aria-pressed={emSelecao ? selecionadas.includes(f.id) : undefined} className={`shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface-muted)] ${classe}`}>
         {url ? (
           <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : (
@@ -244,8 +288,9 @@ export function Galeria({
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div ref={raiz} className="space-y-3">
+      {/* Barra fixa no topo da área que rola (as margens negativas cobrem o recuo do painel). */}
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${barraFixa ? "sticky -top-5 z-20 -mx-5 -mt-5 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3" : ""}`}>
         <div className="flex flex-wrap items-center gap-2">
           {fotosFiltradas.length > 0 && (
             <BotaoIcone rotulo={todas ? t("fotos.limpar_selecao") : t("fotos.selecionar_todas")} icone={todas ? CheckSquare : Square} onClick={() => setMarcadas(todas ? [] : fotosFiltradas.map((f) => f.id))} />
@@ -289,7 +334,7 @@ export function Galeria({
       </div>
 
       {fotosFiltradas.length > 0 && (visao === "miniaturas" ? (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
+        <ul className="grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fill,minmax(${tamanho}px,1fr))` }}>
           {fotosFiltradas.map((f, i) => (
             <li
               key={f.id}
@@ -313,7 +358,7 @@ export function Galeria({
             <li key={f.id} onContextMenu={(e) => abrirMenuFoto(e, f)} className="flex items-center gap-3 px-3 py-2">
               {caixa(f)}
               {visao === "detalhes" && miniatura(f, i, "h-16 w-16 rounded-lg")}
-              <button type="button" onClick={() => setAberta(i)} className="min-w-0 flex-1 cursor-pointer text-left">
+              <button type="button" onClick={() => clicar(f, i)} className="min-w-0 flex-1 cursor-pointer text-left">
                 <span className="block truncate text-sm font-medium">{nomes[f.id]}</span>
                 {visao === "detalhes" && <span className="block text-xs text-[var(--color-muted-foreground)]">{detalhe(f)}</span>}
               </button>
@@ -336,6 +381,7 @@ export function Galeria({
             onCopiarArquivo={onCopiarArquivo}
             onCompartilharArquivo={onCompartilharArquivo}
             onCopiarEnderecoDrive={onCopiarEnderecoDrive}
+            onBaixarVideo={onBaixarVideo}
           />
         </section>
       )}

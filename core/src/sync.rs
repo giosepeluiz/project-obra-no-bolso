@@ -277,6 +277,7 @@ pub fn merge_config(local: &ConfigSincronizada, remoto: &ConfigSincronizada) -> 
             &remoto.intervalo_sincronia_min,
         ),
         intervalo_base_min: merge_opcional(&local.intervalo_base_min, &remoto.intervalo_base_min),
+        dias_arquivo: merge_opcional(&local.dias_arquivo, &remoto.dias_arquivo),
         categorias_equipamento: merge_chave_config(
             &local.categorias_equipamento,
             &remoto.categorias_equipamento,
@@ -412,6 +413,17 @@ fn merge_anexos(local: &[Anexo], remoto: &[Anexo]) -> Vec<Anexo> {
 }
 
 /// Mescla uma obra local e sua versão remota do Google Drive sem descartar edições de nenhum aparelho.
+/// Último evento do ciclo da obra (criação/restauração/desarquivar ou arquivar), em ms.
+/// Data ilegível conta como a mais antiga.
+fn evento_de_ciclo(o: &Obra) -> i64 {
+    let ms = |s: &Option<String>| {
+        s.as_deref()
+            .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+            .map_or(i64::MIN, |d| d.timestamp_millis())
+    };
+    ms(&o.ciclo_em).max(ms(&o.arquivada_em))
+}
+
 pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
     let remoto_mais_novo = candidato_vence(
         remoto.versao,
@@ -505,6 +517,8 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
         _ => local.conferencia.clone(),
     };
 
+    let ciclo_vencedor = if evento_de_ciclo(remoto) > evento_de_ciclo(local) { remoto } else { local };
+
     let (atualizado_em, atualizado_por) = if remoto_mais_novo {
         (remoto.atualizado_em.clone(), remoto.atualizado_por.clone())
     } else {
@@ -539,7 +553,10 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
         },
         planilha: local.planilha.clone().or_else(|| remoto.planilha.clone()),
         excluido_em: local.excluido_em.clone().or_else(|| remoto.excluido_em.clone()),
-        ciclo_em: local.ciclo_em.clone().or_else(|| remoto.ciclo_em.clone()),
+        // Ciclo e arquivamento andam juntos e vêm do lado com o evento mais recente
+        // (desarquivar/restaurar mexe no ciclo; arquivar, na data de arquivo).
+        ciclo_em: ciclo_vencedor.ciclo_em.clone().or_else(|| local.ciclo_em.clone()).or_else(|| remoto.ciclo_em.clone()),
+        arquivada_em: ciclo_vencedor.arquivada_em.clone(),
         drive_pasta_id: local.drive_pasta_id.clone().or_else(|| remoto.drive_pasta_id.clone()),
         drive_obra_json_id: local.drive_obra_json_id.clone().or_else(|| remoto.drive_obra_json_id.clone()),
         sincronizada_versao: local.sincronizada_versao.max(remoto.sincronizada_versao),

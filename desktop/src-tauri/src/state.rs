@@ -134,6 +134,7 @@ pub fn config_padrao_inicial(aparelho_id: &str, agora: &str) -> ConfigSincroniza
         itens_conferencia: None,
         intervalo_sincronia_min: None,
         intervalo_base_min: None,
+        dias_arquivo: None,
         categorias_equipamento: ChaveConfig::nova(
             categorias_iniciais(aparelho_id, agora),
             aparelho_id,

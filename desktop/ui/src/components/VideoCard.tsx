@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, Link2, Play, Share2, Video as VideoIcon, VolumeX } from "lucide-react";
+import { Copy, Download, Link2, Play, Share2, Video as VideoIcon, VolumeX } from "lucide-react";
 import type { IdiomaApp, VideoAcesso } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { carregarComCache, chaveVideoCache, obterMidiaCache } from "../photoCache";
@@ -11,9 +11,10 @@ export interface AcoesVideo {
   onCopiarArquivo?: (tipo: "photo" | "video", id: string) => Promise<void>;
   onCompartilharArquivo?: (tipo: "photo" | "video", id: string) => Promise<void>;
   onCopiarEnderecoDrive?: (fileId?: string | null) => void;
+  onBaixarVideo?: (videoId: string) => Promise<void>;
 }
 
-export function ListaVideos({ obraId, videos, idioma, driveConectado = false, onLerVideoUrl, onCopiarArquivo, onCompartilharArquivo, onCopiarEnderecoDrive }: AcoesVideo & {
+export function ListaVideos({ obraId, videos, idioma, driveConectado = false, onLerVideoUrl, onCopiarArquivo, onCompartilharArquivo, onCopiarEnderecoDrive, onBaixarVideo }: AcoesVideo & {
   obraId: string;
   videos: VideoAcesso[];
   idioma: IdiomaApp;
@@ -59,6 +60,9 @@ export function ListaVideos({ obraId, videos, idioma, driveConectado = false, on
 
   const itensMenu = (v: VideoAcesso): ItemMenuContexto[] => {
     const itens: ItemMenuContexto[] = [];
+    if (onBaixarVideo) {
+      itens.push({ rotulo: t("comum.baixar"), icone: Download, agir: () => onBaixarVideo(v.id) });
+    }
     if (onCopiarArquivo) {
       itens.push({ rotulo: t("menu_ctx.copiar"), icone: Copy, agir: () => onCopiarArquivo("video", v.id) });
     }

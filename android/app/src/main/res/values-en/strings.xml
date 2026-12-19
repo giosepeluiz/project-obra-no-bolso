@@ -398,7 +398,6 @@
     <string name="desenho_cor_roxo">Purple</string>
     <string name="desenho_cor_castanho">Brown</string>
     <string name="desenho_cor_cinza">Grey</string>
-    <string name="arquivo_explicacao">Jobs arrive here 2 days after being created and go to the Bin after 15 days.</string>
     <string name="arquivo_desarquivar">Unarchive</string>
     <string name="arquivo_vai_para_lixeira">Moves to the Bin in %1$d day(s)</string>
     <string name="arquivo_confirmar">Unarchive %1$s? The day count starts again.</string>
@@ -708,4 +707,16 @@
     <string name="personalizar_abas_topo" formatted="false">Tabs at the top</string>
     <string name="personalizar_abas_direita" formatted="false">Bar on the right</string>
     <string name="sobre_autoria" formatted="false">Developed by Giosepe Luiz dos Santos, in collaboration with Anthropic Claude Opus 5.5, Claude Sonnet 5.5 (Claude Code), Google Gemini Neon and creative tools.</string>
+    <string name="personalizar_arquivo_titulo" formatted="false">Move to Archive</string>
+    <string name="personalizar_arquivo_desc" formatted="false">How long before a job leaves the list and moves to the Archive on its own. It stays in the Archive for 15 days before going to the Bin.</string>
+    <string name="personalizar_arquivo_nunca" formatted="false">Never</string>
+    <string name="personalizar_arquivo_1dia" formatted="false">After 1 day</string>
+    <string name="personalizar_arquivo_padrao" formatted="false">After 2 days (default)</string>
+    <string name="personalizar_arquivo_dias" formatted="false">After {n} days</string>
+    <string name="arquivo_explicacao" formatted="false">Jobs arrive here after the time chosen in Customise (2 days unless you change it) or when you archive them, and go to the Bin after 15 days.</string>
+    <string name="config_google_reconectar" formatted="false">Reconnect Google account</string>
+    <string name="config_google_reconectar_aviso" formatted="false">Google asked you to sign in again. Choose Reconnect Google account: nothing on this computer is deleted.</string>
+    <string name="armazenamento_drive_reconectar" formatted="false">Drive: reconnect</string>
+    <string name="fotos_baixar_selecionadas_n" formatted="false">Download selected ({n})</string>
+    <string name="toast_video_baixado" formatted="false">Video saved to {destino}</string>
 </resources>

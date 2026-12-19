@@ -1,5 +1,7 @@
 package de.arqueirover.obranobolso.data
 
+import de.arqueirover.obranobolso.core.RegrasLocal
+
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -8,7 +10,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import de.arqueirover.obranobolso.core.CodigoObra
 import de.arqueirover.obranobolso.core.IntervaloSincronia
+import androidx.datastore.preferences.core.MutablePreferences
+import de.arqueirover.obranobolso.core.ChecklistConferencia
+import de.arqueirover.obranobolso.core.IntervaloBase
+import de.arqueirover.obranobolso.core.SincPreferencias
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "obra_config")
@@ -37,6 +46,8 @@ data class ConfigUsuario(
     val intervaloSincMin: Int = -1,
     /** Base de encastres: -1 sempre ao abrir (padrão), 0 só a pedido, 1440 por dia, 10080 por semana. */
     val intervaloBaseMin: Int = -1,
+    /** Dias até a obra ir sozinha para o Arquivo: 2 (padrão), 0 = nunca. */
+    val diasArquivo: Int = 2,
     /** Checklist de conferência editado (JSON igual ao do PC); vazio = lista padrão. */
     val checklistConferenciaJson: String = "",
 )
@@ -63,7 +74,22 @@ class PreferenciasStore(private val context: Context) {
         val ROTULO_CODIGO = stringPreferencesKey("rotulo_codigo")
         val INTERVALO_SINC = intPreferencesKey("intervalo_sinc_min")
         val INTERVALO_BASE = intPreferencesKey("intervalo_base_min")
+        val DIAS_ARQUIVO = intPreferencesKey("dias_arquivo")
         val CHECKLIST_CONFERENCIA = stringPreferencesKey("checklist_conferencia")
+        /** Quando cada opção sincronizada mudou (JSON chave → data), para a junção com o PC. */
+        val DATAS_PREFERENCIAS = stringPreferencesKey("datas_preferencias")
+    }
+
+    /** Anota agora na opção sincronizada `chave` (dentro do mesmo `edit`). */
+    private fun marcar(p: MutablePreferences, chave: String, quando: String = RegrasLocal.agoraIsoUtc()) {
+        val datas = runCatching { JSONObject(p[Chaves.DATAS_PREFERENCIAS] ?: "{}") }.getOrElse { JSONObject() }
+        p[Chaves.DATAS_PREFERENCIAS] = datas.put(chave, quando).toString()
+    }
+
+    suspend fun datasPreferencias(): Map<String, String> {
+        val texto = context.dataStore.data.first()[Chaves.DATAS_PREFERENCIAS] ?: return emptyMap()
+        val o = runCatching { JSONObject(texto) }.getOrNull() ?: return emptyMap()
+        return o.keys().asSequence().associateWith { o.optString(it) }
     }
 
     val configFlow: Flow<ConfigUsuario> = context.dataStore.data.map { p ->
@@ -88,14 +114,15 @@ class PreferenciasStore(private val context: Context) {
             rotuloCodigo = p[Chaves.ROTULO_CODIGO] ?: "FO",
             intervaloSincMin = p[Chaves.INTERVALO_SINC] ?: -1,
             intervaloBaseMin = p[Chaves.INTERVALO_BASE] ?: -1,
+            diasArquivo = p[Chaves.DIAS_ARQUIVO]?.takeIf { it in RegrasLocal.OPCOES_DIAS_ARQUIVO } ?: RegrasLocal.DIAS_NA_LISTA.toInt(),
             checklistConferenciaJson = p[Chaves.CHECKLIST_CONFERENCIA].orEmpty(),
         )
     }
 
-    suspend fun atualizarTema(v: String) = context.dataStore.edit { it[Chaves.TEMA] = v }
-    suspend fun atualizarFonte(v: String) = context.dataStore.edit { it[Chaves.FONTE] = v }
-    suspend fun atualizarIdioma(v: String) = context.dataStore.edit { it[Chaves.IDIOMA] = v }
-    suspend fun atualizarAnimacoes(v: Boolean) = context.dataStore.edit { it[Chaves.ANIMACOES] = v }
+    suspend fun atualizarTema(v: String) = context.dataStore.edit { it[Chaves.TEMA] = v; marcar(it, "theme") }
+    suspend fun atualizarFonte(v: String) = context.dataStore.edit { it[Chaves.FONTE] = v; marcar(it, "font") }
+    suspend fun atualizarIdioma(v: String) = context.dataStore.edit { it[Chaves.IDIOMA] = v; marcar(it, "language") }
+    suspend fun atualizarAnimacoes(v: Boolean) = context.dataStore.edit { it[Chaves.ANIMACOES] = v; marcar(it, "animations") }
     suspend fun atualizarJpegXl(v: Boolean) = context.dataStore.edit { it[Chaves.JXL] = v }
     suspend fun atualizarDadosMoveis(v: Boolean) = context.dataStore.edit { it[Chaves.DADOS_MOVEIS] = v }
     suspend fun atualizarPastaRaiz(v: String) = context.dataStore.edit { it[Chaves.PASTA_RAIZ] = v }
@@ -104,13 +131,14 @@ class PreferenciasStore(private val context: Context) {
     suspend fun atualizarLogotipoEmpresa(v: String) = context.dataStore.edit { it[Chaves.LOGO_EMPRESA] = v }
     suspend fun ocultarAvisoDados() = context.dataStore.edit { it[Chaves.AVISO_DADOS] = true }
     suspend fun atualizarPlanilhas(v: String) = context.dataStore.edit { it[Chaves.PLANILHAS] = v }
-    suspend fun atualizarTecnicoAgenda(v: String) = context.dataStore.edit { it[Chaves.TECNICO_AGENDA] = v }
+    suspend fun atualizarTecnicoAgenda(v: String) = context.dataStore.edit { it[Chaves.TECNICO_AGENDA] = v; marcar(it, "scheduleTechnician") }
     suspend fun atualizarAtualizacaoAutomatica(v: Boolean) = context.dataStore.edit { it[Chaves.ATUALIZACAO_AUTO] = v }
     suspend fun atualizarUltimaVerificacaoAtualizacao(v: String) = context.dataStore.edit { it[Chaves.ULTIMA_VERIF_ATUALIZACAO] = v }
     /** Vazio é permitido (mostra só o número); o padrão é guardado como ausente. */
     suspend fun atualizarRotuloCodigo(v: String) = context.dataStore.edit {
         val limpo = CodigoObra.limparRotulo(v)
         if (limpo == CodigoObra.PADRAO) it.remove(Chaves.ROTULO_CODIGO) else it[Chaves.ROTULO_CODIGO] = limpo
+        marcar(it, "jobCodeLabel")
     }
     suspend fun atualizarIntervaloBase(min: Int) = context.dataStore.edit {
         if (min == de.arqueirover.obranobolso.core.IntervaloBase.AO_ABRIR || !de.arqueirover.obranobolso.core.IntervaloBase.valido(min)) {
@@ -118,12 +146,85 @@ class PreferenciasStore(private val context: Context) {
         } else {
             it[Chaves.INTERVALO_BASE] = min
         }
+        marcar(it, "baseRefreshMinutes")
+    }
+    /** O padrão (2 dias) e valores fora da lista ficam como ausentes. */
+    suspend fun atualizarDiasArquivo(dias: Int) = context.dataStore.edit {
+        if (dias == RegrasLocal.DIAS_NA_LISTA.toInt() || dias !in RegrasLocal.OPCOES_DIAS_ARQUIVO) it.remove(Chaves.DIAS_ARQUIVO) else it[Chaves.DIAS_ARQUIVO] = dias
+        marcar(it, "archiveAfterDays")
     }
     suspend fun atualizarIntervaloSinc(min: Int) = context.dataStore.edit {
         if (min == IntervaloSincronia.AUTOMATICO || !IntervaloSincronia.valido(min)) it.remove(Chaves.INTERVALO_SINC) else it[Chaves.INTERVALO_SINC] = min
+        marcar(it, "syncIntervalMinutes")
     }
     suspend fun atualizarChecklistConferencia(json: String?) = context.dataStore.edit {
         if (json.isNullOrBlank()) it.remove(Chaves.CHECKLIST_CONFERENCIA) else it[Chaves.CHECKLIST_CONFERENCIA] = json
+        marcar(it, "reviewChecklist")
+    }
+
+    /**
+     * Aplica as opções que chegaram mais novas do PC, com a data delas (não "agora").
+     * Cada valor é conferido com as mesmas regras da tela; o inválido é ignorado.
+     * Devolve as chaves aplicadas.
+     */
+    suspend fun aplicarRecebidas(recebidas: Map<String, SincPreferencias.Entrada>): List<String> {
+        val aplicadas = mutableListOf<String>()
+        context.dataStore.edit { p ->
+            for ((chave, e) in recebidas) {
+                val v = e.valor
+                val nulo = v == JSONObject.NULL
+                val ok = when (chave) {
+                    "theme" -> (v as? String)?.takeIf { it in SincPreferencias.TEMAS }?.let { p[Chaves.TEMA] = it } != null
+                    "font" -> (v as? String)?.takeIf { it in SincPreferencias.FONTES }?.let { p[Chaves.FONTE] = it } != null
+                    "language" -> (v as? String)?.takeIf { it in SincPreferencias.IDIOMAS }?.let { p[Chaves.IDIOMA] = it } != null
+                    "animations" -> (v as? Boolean)?.let { p[Chaves.ANIMACOES] = it } != null
+                    "scheduleTechnician" -> (v as? String)?.takeIf { it.length <= 80 }?.let { p[Chaves.TECNICO_AGENDA] = it.trim() } != null
+                    "jobCodeLabel" -> when {
+                        nulo -> { p.remove(Chaves.ROTULO_CODIGO); true }
+                        v is String -> {
+                            val limpo = CodigoObra.limparRotulo(v)
+                            if (limpo == CodigoObra.PADRAO) p.remove(Chaves.ROTULO_CODIGO) else p[Chaves.ROTULO_CODIGO] = limpo
+                            true
+                        }
+                        else -> false
+                    }
+                    "reviewChecklist" -> when {
+                        nulo -> { p.remove(Chaves.CHECKLIST_CONFERENCIA); true }
+                        v is JSONArray -> {
+                            val lista = ChecklistConferencia.deJson(v.toString())
+                            if (lista != null && ChecklistConferencia.validar(lista) == null) {
+                                p[Chaves.CHECKLIST_CONFERENCIA] = v.toString(); true
+                            } else false
+                        }
+                        else -> false
+                    }
+                    "syncIntervalMinutes" -> when {
+                        nulo -> { p.remove(Chaves.INTERVALO_SINC); true }
+                        v is Number && IntervaloSincronia.valido(v.toInt()) && v.toInt() >= 0 -> { p[Chaves.INTERVALO_SINC] = v.toInt(); true }
+                        else -> false
+                    }
+                    "baseRefreshMinutes" -> when {
+                        nulo -> { p.remove(Chaves.INTERVALO_BASE); true }
+                        v is Number && IntervaloBase.valido(v.toInt()) && v.toInt() >= 0 -> { p[Chaves.INTERVALO_BASE] = v.toInt(); true }
+                        else -> false
+                    }
+                    "archiveAfterDays" -> when {
+                        nulo -> { p.remove(Chaves.DIAS_ARQUIVO); true }
+                        v is Number && v.toInt() in RegrasLocal.OPCOES_DIAS_ARQUIVO -> {
+                            if (v.toInt() == RegrasLocal.DIAS_NA_LISTA.toInt()) p.remove(Chaves.DIAS_ARQUIVO) else p[Chaves.DIAS_ARQUIVO] = v.toInt()
+                            true
+                        }
+                        else -> false
+                    }
+                    else -> false
+                }
+                if (ok) {
+                    marcar(p, chave, e.atualizadoEm)
+                    aplicadas += chave
+                }
+            }
+        }
+        return aplicadas
     }
     suspend fun atualizarContaGoogle(email: String?, pastaRaizId: String?) = context.dataStore.edit {
         if (email.isNullOrBlank()) it.remove(Chaves.CONTA_GOOGLE) else it[Chaves.CONTA_GOOGLE] = email

@@ -398,7 +398,6 @@
     <string name="desenho_cor_roxo">Morado</string>
     <string name="desenho_cor_castanho">Marrón</string>
     <string name="desenho_cor_cinza">Gris</string>
-    <string name="arquivo_explicacao">Las obras llegan aquí 2 días después de crearse y van a la Papelera a los 15 días.</string>
     <string name="arquivo_desarquivar">Desarchivar</string>
     <string name="arquivo_vai_para_lixeira">Va a la Papelera en %1$d día(s)</string>
     <string name="arquivo_confirmar">¿Desarchivar %1$s? La cuenta de días vuelve a empezar.</string>
@@ -708,4 +707,16 @@
     <string name="personalizar_abas_topo" formatted="false">Pestañas arriba</string>
     <string name="personalizar_abas_direita" formatted="false">Barra a la derecha</string>
     <string name="sobre_autoria" formatted="false">Desarrollado por Giosepe Luiz dos Santos, con colaboración de Anthropic Claude Opus 5.5, Claude Sonnet 5.5 (Claude Code), Google Gemini Neon y herramientas creativas.</string>
+    <string name="personalizar_arquivo_titulo" formatted="false">Pasar al Archivo</string>
+    <string name="personalizar_arquivo_desc" formatted="false">Cuánto tiempo pasa hasta que la obra sale de la lista y va sola al Archivo. En el Archivo queda 15 días antes de ir a la Papelera.</string>
+    <string name="personalizar_arquivo_nunca" formatted="false">Nunca</string>
+    <string name="personalizar_arquivo_1dia" formatted="false">Después de 1 día</string>
+    <string name="personalizar_arquivo_padrao" formatted="false">Después de 2 días (predeterminado)</string>
+    <string name="personalizar_arquivo_dias" formatted="false">Después de {n} días</string>
+    <string name="arquivo_explicacao" formatted="false">Las obras llegan aquí tras el plazo elegido en Personalizar (2 días si no lo cambias) o cuando las archivas, y van a la Papelera tras 15 días.</string>
+    <string name="config_google_reconectar" formatted="false">Reconectar la cuenta de Google</string>
+    <string name="config_google_reconectar_aviso" formatted="false">Google pidió que vuelvas a entrar. Pulsa Reconectar la cuenta de Google: no se borra nada del ordenador.</string>
+    <string name="armazenamento_drive_reconectar" formatted="false">Drive: reconectar</string>
+    <string name="fotos_baixar_selecionadas_n" formatted="false">Descargar seleccionadas ({n})</string>
+    <string name="toast_video_baixado" formatted="false">Vídeo guardado en {destino}</string>
 </resources>

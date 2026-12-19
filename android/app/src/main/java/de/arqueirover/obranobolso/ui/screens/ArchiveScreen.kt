@@ -35,7 +35,7 @@ import de.arqueirover.obranobolso.ui.common.Vazio
 
 /** Obras arquivadas: ficam 15 dias antes de irem para a Lixeira. */
 @Composable
-fun ArquivoScreen(obras: List<ObraEntity>, onDesarquivar: (ObraEntity) -> Unit) {
+fun ArquivoScreen(obras: List<ObraEntity>, diasNaLista: Long?, onDesarquivar: (ObraEntity) -> Unit) {
     var pedido by remember { mutableStateOf<ObraEntity?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.arquivo_titulo), style = MaterialTheme.typography.titleLarge)
@@ -50,7 +50,7 @@ fun ArquivoScreen(obras: List<ObraEntity>, onDesarquivar: (ObraEntity) -> Unit) 
                             Column(Modifier.weight(1f)) {
                                 Text(obra.nome, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    stringResource(R.string.arquivo_vai_para_lixeira, RegrasLocal.diasAteLixeira(obra.cicloEm).toInt()),
+                                    stringResource(R.string.arquivo_vai_para_lixeira, RegrasLocal.diasAteLixeira(obra.cicloEm, diasNaLista = diasNaLista, arquivadaEm = obra.arquivadaEm).toInt()),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

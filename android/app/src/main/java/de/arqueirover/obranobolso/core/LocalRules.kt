@@ -141,17 +141,40 @@ object RegrasLocal {
     const val DIAS_NA_LISTA = 2L
     const val DIAS_NO_ARQUIVO = 15L
 
-    private fun idadeSegundos(inicio: String?, agora: Instant): Long =
-        inicio?.let { runCatching { agora.epochSecond - Instant.parse(it).epochSecond }.getOrNull() } ?: 0L
+    /** Último evento do ciclo (criar/restaurar/desarquivar ou arquivar), em ms; ilegível = mais antigo. */
+    fun eventoDeCiclo(cicloEm: String?, arquivadaEm: String?): Long =
+        maxOf(instante(cicloEm)?.toEpochMilli() ?: Long.MIN_VALUE, instante(arquivadaEm)?.toEpochMilli() ?: Long.MIN_VALUE)
 
-    fun arquivada(inicio: String?, agora: Instant = Instant.now()): Boolean =
-        idadeSegundos(inicio, agora) >= DIAS_NA_LISTA * 86_400
+    /** Ciclo e arquivamento vêm juntos do lado com o evento mais recente (mesma regra do PC). */
+    fun cicloVencedor(local: Pair<String?, String?>, remoto: Pair<String?, String?>): Pair<String?, String?> =
+        if (eventoDeCiclo(remoto.first, remoto.second) > eventoDeCiclo(local.first, local.second)) remoto else local
 
-    fun vencida(inicio: String?, agora: Instant = Instant.now()): Boolean =
-        idadeSegundos(inicio, agora) >= (DIAS_NA_LISTA + DIAS_NO_ARQUIVO) * 86_400
+    /** Opções de "ir para o Arquivo depois de" (dias; 0 = nunca), iguais às do PC. */
+    val OPCOES_DIAS_ARQUIVO = listOf(0, 1, 2, 7, 15, 30)
 
-    fun diasAteLixeira(inicio: String?, agora: Instant = Instant.now()): Long =
-        (((DIAS_NA_LISTA + DIAS_NO_ARQUIVO) * 86_400 - idadeSegundos(inicio, agora) + 86_399) / 86_400).coerceAtLeast(1)
+    /** Escolha de Personalizar em prazo: 0 = nunca (null); fora da lista = padrão de 2 dias. */
+    fun diasNaLista(escolha: Int): Long? = when {
+        escolha == 0 -> null
+        escolha in OPCOES_DIAS_ARQUIVO -> escolha.toLong()
+        else -> DIAS_NA_LISTA
+    }
+
+    private fun instante(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it) }.getOrNull() }
+
+    /** Quando a obra entrou (ou entra) no Arquivo: arquivada à mão, ou início + prazo; null = não entra sozinha. */
+    private fun entradaNoArquivo(inicio: String?, diasNaLista: Long?, arquivadaEm: String?): Instant? =
+        instante(arquivadaEm) ?: diasNaLista?.let { d -> instante(inicio)?.plusSeconds(d * 86_400) }
+
+    fun arquivada(inicio: String?, agora: Instant = Instant.now(), diasNaLista: Long? = DIAS_NA_LISTA, arquivadaEm: String? = null): Boolean =
+        entradaNoArquivo(inicio, diasNaLista, arquivadaEm)?.let { !agora.isBefore(it) } ?: false
+
+    fun vencida(inicio: String?, agora: Instant = Instant.now(), diasNaLista: Long? = DIAS_NA_LISTA, arquivadaEm: String? = null): Boolean =
+        entradaNoArquivo(inicio, diasNaLista, arquivadaEm)?.let { agora.epochSecond - it.epochSecond >= DIAS_NO_ARQUIVO * 86_400 } ?: false
+
+    fun diasAteLixeira(inicio: String?, agora: Instant = Instant.now(), diasNaLista: Long? = DIAS_NA_LISTA, arquivadaEm: String? = null): Long {
+        val entrada = entradaNoArquivo(inicio, diasNaLista, arquivadaEm) ?: agora
+        return ((DIAS_NO_ARQUIVO * 86_400 - (agora.epochSecond - entrada.epochSecond) + 86_399) / 86_400).coerceAtLeast(1)
+    }
 
     /** Catálogo inicial em Kotlin puro, usado quando a biblioteca nativa não está disponível. */
     fun categoriasIniciaisFallback(agoraIso: String): List<CategoriaEquipamentoEntity> {

@@ -146,7 +146,7 @@ object SincronizadorDrive {
                     }
                 }
 
-                atualizarIndiceEConfig(token, raizId, db, cfg)
+                atualizarIndiceEConfig(token, raizId, db, cfg, prefs)
                 _estado.update {
                     it.copy(
                         sincronizando = false,
@@ -241,6 +241,9 @@ object SincronizadorDrive {
             val criadoEm = jsonStr(root, "createdAt", "criadoEm").ifBlank { RegrasLocal.agoraIsoUtc() }
             val atualizadoEm = jsonStr(root, "updatedAt", "atualizadoEm").ifBlank { criadoEm }
             val versaoRemota = jsonLong(root, "version", "versao", 1L).coerceAtLeast(1L)
+            // Ciclo da obra no Drive: (início do ciclo, arquivada à mão em).
+            val remotoCiclo: Pair<String?, String?> =
+                jsonStr(root, "cycleAt", "cicloEm").ifBlank { null } to jsonStr(root, "archivedAt", "arquivadaEm").ifBlank { null }
 
             val locObj = jsonObj(root, "location", "localizacao")
             val capObj = locObj?.let { jsonObj(it, "captured", "capturada") ?: jsonObj(it, "expected", "prevista") }
@@ -327,6 +330,7 @@ object SincronizadorDrive {
                         telefoneDono = lerCampoDados("ownerPhone", "telefoneDono"),
                         frentes = lerCampoDados("edges", "frentes"),
                         cicloEm = jsonStr(root, "cycleAt", "cicloEm").ifBlank { criadoEm },
+                        arquivadaEm = jsonStr(root, "archivedAt", "arquivadaEm").takeIf { it.isNotBlank() },
                         conferenciaJson = confJson,
                         drivePastaId = pastaId,
                         driveObraJsonId = obraJsonId,
@@ -365,8 +369,16 @@ object SincronizadorDrive {
                         driveObraJsonId = obraJsonId,
                         sincronizadaVersao = versaoRemota,
                         origem = jsonStr(root, "origin", "origem").ifBlank { local.origem },
-                    ),
+                    ).let { atualizada ->
+                        val (ciclo, arquivada) = RegrasLocal.cicloVencedor(local.cicloEm to local.arquivadaEm, remotoCiclo)
+                        atualizada.copy(cicloEm = ciclo ?: local.cicloEm, arquivadaEm = arquivada)
+                    },
                 )
+            } else if (RegrasLocal.cicloVencedor(local.cicloEm to local.arquivadaEm, remotoCiclo) == remotoCiclo &&
+                (remotoCiclo.first != local.cicloEm || remotoCiclo.second != local.arquivadaEm)
+            ) {
+                // Mesmo sem versão mais nova, um desarquivar/arquivar mais recente no outro aparelho vale aqui.
+                dao.salvar(local.copy(cicloEm = remotoCiclo.first ?: local.cicloEm, arquivadaEm = remotoCiclo.second))
             } else if (local.drivePastaId.isBlank() || local.driveObraJsonId.isBlank() || local.origem.isBlank()) {
                 dao.salvar(
                     local.copy(
@@ -855,6 +867,7 @@ object SincronizadorDrive {
         raizId: String,
         db: AppDatabase,
         cfg: ConfigUsuario,
+        prefs: PreferenciasStore,
     ) {
         val obras = db.obraDao().listarAtivas().filter { !it.soPlanilha }
         val arrObras = JSONArray()
@@ -894,6 +907,9 @@ object SincronizadorDrive {
             propChave = "tipo",
             propValor = "pasta_config",
         )
+        // Preferências (tema, idioma, Personalizar...) num arquivo só delas, junto com o PC.
+        runCatching { sincronizarPreferencias(token, pastaConfigId, prefs) }
+
         val configJson = JSONObject()
             .put("schema", 1)
             .put("theme", cfg.tema)
@@ -913,6 +929,26 @@ object SincronizadorDrive {
             fileIdExistente = null,
             appProps = mapOf("tipo" to "config_sync"),
         )
+    }
+
+    /** Baixa `_CONFIG/preferences.json`, aplica o que chegou mais novo e envia a junção. */
+    private suspend fun sincronizarPreferencias(token: String, pastaConfigId: String, prefs: PreferenciasStore) {
+        val arquivoId = buscarArquivoPorNome(token, pastaConfigId, SincPreferencias.ARQUIVO)
+        val remoto = arquivoId?.let { SincPreferencias.lerArquivo(baixarArquivoBytes(token, it)) }
+        // Lê de novo agora: a pessoa pode ter mudado algo enquanto as obras sincronizavam.
+        val local = SincPreferencias.entradasLocais(prefs.configFlow.first(), prefs.datasPreferencias())
+        val r = SincPreferencias.mesclar(local, remoto)
+        if (r.aplicar.isNotEmpty()) prefs.aplicarRecebidas(r.aplicar)
+        if (remoto == null || remoto.toString() != r.arquivo.toString()) {
+            enviarOuAtualizarJson(
+                token = token,
+                pastaPaiId = pastaConfigId,
+                nomeArquivo = SincPreferencias.ARQUIVO,
+                jsonTexto = r.arquivo.toString(2),
+                fileIdExistente = arquivoId,
+                appProps = mapOf("tipo" to "preferences_sync"),
+            )
+        }
     }
 
     /** Monta `job.json` no esquema oficial unificado em inglês (`core/src/model.rs::Obra`). */
@@ -988,6 +1024,7 @@ object SincronizadorDrive {
             .put("review", confObj)
             .put("completion", JSONObject().put("completedAt", obra.concluidaEm ?: JSONObject.NULL))
             .put("cycleAt", obra.cicloEm ?: obra.criadoEm)
+            .apply { obra.arquivadaEm?.let { put("archivedAt", it) } }
             .put("driveFolderId", pastaObraId)
 
         val arrFotos = JSONArray()

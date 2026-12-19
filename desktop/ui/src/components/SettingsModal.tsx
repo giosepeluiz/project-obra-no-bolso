@@ -100,6 +100,22 @@ export function ConfiguracoesModal({
   const [confirmarApagar, setConfirmarApagar] = useState(false);
   const [avisoLocal, setAvisoLocal] = useState<string | null>(null);
   const [conectandoGoogle, setConectandoGoogle] = useState(false);
+  // Entrar ou reconectar: o mesmo login no navegador; nada local é apagado.
+  async function conectarGoogle() {
+    setAvisoLocal(null);
+    if (!onConectarGoogle) {
+      setAvisoLocal(t("config.google_nao_configurado"));
+      return;
+    }
+    setConectandoGoogle(true);
+    try {
+      await onConectarGoogle();
+    } catch (e) {
+      setAvisoLocal(e instanceof Error ? e.message : String(e));
+    } finally {
+      setConectandoGoogle(false);
+    }
+  }
   const [buscandoPlanilhas, setBuscandoPlanilhas] = useState(false);
   const [resumoPlanilha, setResumoPlanilha] = useState<string | null>(null);
   const [erroPlanilha, setErroPlanilha] = useState<string | null>(null);
@@ -420,67 +436,71 @@ export function ConfiguracoesModal({
                   <p className="text-xs text-[var(--color-muted-foreground)]">
                     {t("config.aviso_google_depois")}
                   </p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span
-                      className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                        bootstrap.googleConnectedEmail
-                          ? "bg-[var(--status-ok-bg)] text-[var(--status-ok-fg)]"
-                          : "bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]"
-                      }`}
-                    >
-                      {bootstrap.googleConnectedEmail ?? t("armazenamento.modo_local")}
-                    </span>
-                    {bootstrap.googleConnectedEmail ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {onSincronizarDrive && (
-                          <button
-                            type="button"
-                            disabled={sincronizandoDrive}
-                            onClick={() => void onSincronizarDrive()}
-                            className={`${botaoPrimario} !h-9 !px-3 !text-xs`}
-                          >
-                            <RefreshCw className={`h-3.5 w-3.5 ${sincronizandoDrive ? "animate-spin" : ""}`} aria-hidden="true" />
-                            <span>{sincronizandoDrive ? t("drive.sincronizando") : t("drive.sincronizar_agora")}</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPedidoGoogle({
-                              pergunta: t("config.google_confirmar_desconectar"),
-                              agir: async () => {
-                                setAvisoLocal(null);
-                                await onDesconectarGoogle?.();
-                              },
-                            })
-                          }
-                          className={`${botaoSecundario} !h-9 !px-3 !text-xs`}
-                        >
-                          {t("config.google_desconectar")}
-                        </button>
+                  {/* Conta: foto, nome e e-mail; "Reconectar" refaz o login sem apagar nada. */}
+                  {bootstrap.googleConnectedEmail && (
+                    <div className="flex items-center gap-3">
+                      {bootstrap.googlePhoto ? (
+                        <img src={bootstrap.googlePhoto} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                      ) : (
+                        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-sm font-bold text-[var(--color-on-primary)]">
+                          {(bootstrap.googleName || bootstrap.googleConnectedEmail).trim().charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        {bootstrap.googleName && <p className="truncate text-sm font-semibold">{bootstrap.googleName}</p>}
+                        <p className="truncate text-xs text-[var(--color-muted-foreground)]">{bootstrap.googleConnectedEmail}</p>
                       </div>
-                    ) : (
+                    </div>
+                  )}
+                  {bootstrap.googleNeedsReconnect && (
+                    <p role="alert" className="rounded-md bg-[var(--status-warn-bg)] px-3 py-2 text-xs font-medium text-[var(--status-warn-fg)]">
+                      {t("config.google_reconectar_aviso")}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!bootstrap.googleConnectedEmail && (
+                      <span className="rounded-md bg-[var(--status-warn-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-warn-fg)]">
+                        {t("armazenamento.modo_local")}
+                      </span>
+                    )}
+                    {bootstrap.googleConnectedEmail && onSincronizarDrive && !bootstrap.googleNeedsReconnect && (
                       <button
                         type="button"
-                        disabled={conectandoGoogle}
-                        onClick={async () => {
-                          setAvisoLocal(null);
-                          if (!onConectarGoogle) {
-                            setAvisoLocal(t("config.google_nao_configurado"));
-                            return;
-                          }
-                          setConectandoGoogle(true);
-                          try {
-                            await onConectarGoogle();
-                          } catch (e) {
-                            setAvisoLocal(e instanceof Error ? e.message : String(e));
-                          } finally {
-                            setConectandoGoogle(false);
-                          }
-                        }}
-                        className={`${botaoPrimario} !h-9 !px-3.5 !text-xs`}
+                        disabled={sincronizandoDrive}
+                        onClick={() => void onSincronizarDrive()}
+                        className={`${botaoPrimario} !h-9 !px-3 !text-xs`}
                       >
-                        {conectandoGoogle ? t("config.google_conectando") : t("config.conectar_google")}
+                        <RefreshCw className={`h-3.5 w-3.5 ${sincronizandoDrive ? "animate-spin" : ""}`} aria-hidden="true" />
+                        <span>{sincronizandoDrive ? t("drive.sincronizando") : t("drive.sincronizar_agora")}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={conectandoGoogle}
+                      onClick={() => void conectarGoogle()}
+                      className={`${bootstrap.googleConnectedEmail && !bootstrap.googleNeedsReconnect ? botaoSecundario : botaoPrimario} !h-9 !px-3.5 !text-xs`}
+                    >
+                      {conectandoGoogle
+                        ? t("config.google_conectando")
+                        : bootstrap.googleConnectedEmail
+                          ? t("config.google_reconectar")
+                          : t("config.conectar_google")}
+                    </button>
+                    {bootstrap.googleConnectedEmail && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPedidoGoogle({
+                            pergunta: t("config.google_confirmar_desconectar"),
+                            agir: async () => {
+                              setAvisoLocal(null);
+                              await onDesconectarGoogle?.();
+                            },
+                          })
+                        }
+                        className={`${botaoSecundario} !h-9 !px-3 !text-xs`}
+                      >
+                        {t("config.google_desconectar")}
                       </button>
                     )}
                   </div>

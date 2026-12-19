@@ -37,13 +37,14 @@
     <string name="app_versao_beta_fmt" formatted="false">Version {versao} (beta)</string>
     <string name="app_versao_fmt" formatted="false">Version {versao}</string>
     <string name="armazenamento_drive_ligado" formatted="false">Drive connected</string>
+    <string name="armazenamento_drive_reconectar" formatted="false">Drive: reconnect</string>
     <string name="armazenamento_enviando_n" formatted="false">{n, plural, one {Uploading 1 file} other {Uploading # files}}</string>
     <string name="armazenamento_modo_local" formatted="false">Local mode · saved on this device</string>
     <string name="armazenamento_so_aparelho" formatted="false">On device only</string>
     <string name="arquivo_confirmar" formatted="false">Unarchive {nome}? The day count starts again.</string>
     <string name="arquivo_desarquivar" formatted="false">Unarchive</string>
     <string name="arquivo_em_breve" formatted="false">Reserved for an upcoming feature.</string>
-    <string name="arquivo_explicacao" formatted="false">Jobs arrive here 2 days after being created and go to the Bin after 15 days.</string>
+    <string name="arquivo_explicacao" formatted="false">Jobs arrive here after the time chosen in Customise (2 days unless you change it) or when you archive them, and go to the Bin after 15 days.</string>
     <string name="arquivo_vai_para_lixeira" formatted="false">Moves to the Bin in {n} day(s)</string>
     <string name="arquivo_vazio" formatted="false">No archived jobs.</string>
     <string name="atualizacao_atualizada" formatted="false">You are on the latest version.</string>
@@ -208,6 +209,8 @@
     <string name="config_google_nao_configurado" formatted="false">Google sign-in is not configured in this build yet. Copy config/google.example.toml to config/google.local.toml, fill it in and rebuild.</string>
     <string name="config_google_nenhuma_planilha" formatted="false">No authorised spreadsheets found in this account yet.</string>
     <string name="config_google_pasta_associada" formatted="false">Linked Drive folder: {nome}</string>
+    <string name="config_google_reconectar" formatted="false">Reconnect Google account</string>
+    <string name="config_google_reconectar_aviso" formatted="false">Google asked you to sign in again. Choose Reconnect Google account: nothing on this computer is deleted.</string>
     <string name="config_idioma" formatted="false">Language</string>
     <string name="config_importar_dados" formatted="false">Import local data (JSON)</string>
     <string name="config_logo_direita" formatted="false">Right</string>
@@ -335,6 +338,7 @@
     <string name="falha_titulo" formatted="false">The app closed by itself</string>
     <string name="fotos_anterior" formatted="false">Previous</string>
     <string name="fotos_baixar_originais" formatted="false">Save original JPEGs</string>
+    <string name="fotos_baixar_selecionadas_n" formatted="false">Download selected ({n})</string>
     <string name="fotos_baixar_zip" formatted="false">Download ZIP</string>
     <string name="fotos_confirmar_lixeira" formatted="false">Permanently delete {n} photo(s)?</string>
     <string name="fotos_enviar_ou_arrastar" formatted="false">Drag photos, videos or PDFs here or click Upload files</string>
@@ -528,6 +532,12 @@
     <string name="personalizar_abas_direita" formatted="false">Bar on the right</string>
     <string name="personalizar_abas_titulo" formatted="false">Job sections</string>
     <string name="personalizar_abas_topo" formatted="false">Tabs at the top</string>
+    <string name="personalizar_arquivo_1dia" formatted="false">After 1 day</string>
+    <string name="personalizar_arquivo_desc" formatted="false">How long before a job leaves the list and moves to the Archive on its own. It stays in the Archive for 15 days before going to the Bin.</string>
+    <string name="personalizar_arquivo_dias" formatted="false">After {n} days</string>
+    <string name="personalizar_arquivo_nunca" formatted="false">Never</string>
+    <string name="personalizar_arquivo_padrao" formatted="false">After 2 days (default)</string>
+    <string name="personalizar_arquivo_titulo" formatted="false">Move to Archive</string>
     <string name="personalizar_base_desc" formatted="false">When the app downloads the appliance measurement list. The copy on the device keeps working offline.</string>
     <string name="personalizar_base_dia" formatted="false">Once a day</string>
     <string name="personalizar_base_manual" formatted="false">Only when I ask</string>
@@ -700,5 +710,6 @@
     <string name="toast_pasta_obra_exportada" formatted="false">Job folder exported ({n} file(s)) to {destino}</string>
     <string name="toast_pdf_salvo" formatted="false">PDF report saved successfully to {destino}</string>
     <string name="toast_sync_concluida" formatted="false">Google Drive sync completed!</string>
+    <string name="toast_video_baixado" formatted="false">Video saved to {destino}</string>
     <string name="toast_zip_baixado" formatted="false">ZIP archive with {n} photo(s) saved to {destino}</string>
 </resources>

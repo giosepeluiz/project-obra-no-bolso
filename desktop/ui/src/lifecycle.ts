@@ -3,11 +3,32 @@ export const DIAS_NA_LISTA = 2;
 export const DIAS_NO_ARQUIVO = 15;
 const DIA = 86_400_000;
 
-const idade = (inicio?: string | null) => (inicio ? Date.now() - Date.parse(inicio) : 0);
+/** Prazo escolhido em Personalizar: ausente = 2 dias; 0 = nunca vai sozinha para o Arquivo (null). */
+export const diasNaLista = (escolha?: number | null): number | null =>
+  escolha === undefined || escolha === null ? DIAS_NA_LISTA : escolha === 0 ? null : escolha;
 
-export const arquivada = (inicio?: string | null) => idade(inicio) >= DIAS_NA_LISTA * DIA;
+type ObraCiclo = { cycleAt?: string | null; archivedAt?: string | null };
 
-export const diasAteLixeira = (inicio?: string | null) => Math.max(1, Math.ceil(((DIAS_NA_LISTA + DIAS_NO_ARQUIVO) * DIA - idade(inicio)) / DIA));
+/** Momento em que a obra entrou (ou entra) no Arquivo; null = não entra sozinha. */
+function entradaNoArquivo(o: ObraCiclo, dias: number | null): number | null {
+  if (o.archivedAt) {
+    const a = Date.parse(o.archivedAt);
+    if (!Number.isNaN(a)) return a;
+  }
+  if (dias === null || !o.cycleAt) return null;
+  const inicio = Date.parse(o.cycleAt);
+  return Number.isNaN(inicio) ? null : inicio + dias * DIA;
+}
+
+export const arquivada = (o: ObraCiclo, dias: number | null = DIAS_NA_LISTA) => {
+  const entrada = entradaNoArquivo(o, dias);
+  return entrada !== null && Date.now() >= entrada;
+};
+
+export const diasAteLixeira = (o: ObraCiclo, dias: number | null = DIAS_NA_LISTA) => {
+  const entrada = entradaNoArquivo(o, dias) ?? Date.now();
+  return Math.max(1, Math.ceil((entrada + DIAS_NO_ARQUIVO * DIA - Date.now()) / DIA));
+};
 
 export function tamanhoLegivel(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

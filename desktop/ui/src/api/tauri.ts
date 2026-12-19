@@ -101,6 +101,7 @@ export interface ApiDesktop {
   copiarArquivoClipboard?: (obraId: string, tipo: "photo" | "video", itemId: string) => Promise<void>;
   compartilharArquivoWindows?: (obraId: string, tipo: "photo" | "video", itemId: string) => Promise<void>;
   imprimirArquivoWindows?: (obraId: string, tipo: "photo", itemId: string) => Promise<void>;
+  exportarVideo?: (obraId: string, videoId: string, destino: string) => Promise<string>;
   lerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
   exportarFotosSelecionadas: (
     obraId: string,
@@ -206,6 +207,7 @@ export const apiTauri: ApiDesktop = {
     invoke("compartilhar_arquivo_windows_cmd", { obraId, tipo, itemId }),
   imprimirArquivoWindows: (obraId, tipo, itemId) =>
     invoke("imprimir_arquivo_windows_cmd", { obraId, tipo, itemId }),
+  exportarVideo: (obraId, videoId, destino) => invoke("exportar_video_cmd", { obraId, videoId, destino }),
   exportarFotosSelecionadas: (obraId, fotoIds, destino, emZip) =>
     invoke("exportar_fotos_selecionadas_cmd", { obraId, fotoIds, destino, emZip }),
   exportarPastaObraPc: (obraId, pastaDestinoRaiz) =>

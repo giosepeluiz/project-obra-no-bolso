@@ -75,6 +75,14 @@ pub struct BootstrapApp {
     pub conta_google_conectada: Option<String>,
     #[serde(rename = "googleConfigured")]
     pub google_configurado: bool,
+    /// Nome e foto (`data:`) da conta Google, quando conectada.
+    #[serde(rename = "googleName")]
+    pub google_nome: Option<String>,
+    #[serde(rename = "googlePhoto")]
+    pub google_foto: Option<String>,
+    /// A conta continua ligada, mas o acesso caiu: mostrar "Reconectar".
+    #[serde(rename = "googleNeedsReconnect")]
+    pub google_reconectar: bool,
     #[serde(rename = "googleRootFolderId")]
     pub google_pasta_raiz_id: Option<String>,
     pub config: ConfigSincronizada,
@@ -254,7 +262,12 @@ pub fn obter_bootstrap_impl(estado: &EstadoApp) -> Result<BootstrapApp, ErroDesk
         .ler_sincronia_google()
         .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
 
+    let conectado = conta_google.as_deref().is_some_and(|e| !e.is_empty());
+    let perfil = if conectado { crate::google::ler_perfil_google(estado) } else { Default::default() };
     Ok(BootstrapApp {
+        google_nome: Some(perfil.nome).filter(|n| !n.is_empty()),
+        google_foto: perfil.foto,
+        google_reconectar: crate::google::precisa_reconectar(conectado),
         versao: VERSAO_APP.to_string(),
         beta: APP_BETA,
         sistema_operacional: std::env::consts::OS.to_string(),
@@ -1776,6 +1789,7 @@ pub fn restaurar_itens_lixeira_impl(
             {
                 obra.excluido_em = None;
                 obra.ciclo_em = Some(agora.clone());
+                obra.arquivada_em = None;
                 obra.atualizado_em = agora.clone();
                 obra.versao += 1;
                 lixeira.itens.retain(|i| i.item_id != *id);
@@ -1870,7 +1884,7 @@ pub const INTERVALOS_SINCRONIA_MIN: [u32; 6] = [0, 5, 15, 30, 60, 1440];
 pub const INTERVALOS_BASE_MIN: [u32; 3] = [0, 1440, 10080];
 
 /// Confere o que a pessoa pode personalizar: rótulo do código, sincronia e checklist de conferência.
-fn validar_personalizacao(config: &ConfigSincronizada) -> Result<(), ErroDesktop> {
+pub(crate) fn validar_personalizacao(config: &ConfigSincronizada) -> Result<(), ErroDesktop> {
     let erro = |m: &str| Err(ErroDesktop::Validacao(m.into()));
     if let Some(r) = &config.rotulo_fo {
         if r.valor.chars().count() > obra_core::rules::name::MAX_ROTULO_FO || r.valor.chars().any(char::is_control) {
@@ -1885,6 +1899,11 @@ fn validar_personalizacao(config: &ConfigSincronizada) -> Result<(), ErroDesktop
     if let Some(i) = &config.intervalo_base_min {
         if !INTERVALOS_BASE_MIN.contains(&i.valor) {
             return erro("Intervalo de atualização da base inválido.");
+        }
+    }
+    if let Some(d) = &config.dias_arquivo {
+        if !obra_core::lifecycle::OPCOES_DIAS_ARQUIVO.contains(&d.valor) {
+            return erro("Prazo para ir ao Arquivo inválido.");
         }
     }
     if let Some(c) = &config.itens_conferencia {
@@ -1920,6 +1939,10 @@ pub fn salvar_config_impl(
         return Err(ErroDesktop::Validacao("O nome do técnico é obrigatório e pode ter até 80 letras.".into()));
     }
     validar_personalizacao(&config)?;
+    // Anota quando cada opção sincronizada mudou, para a junção com o Android.
+    if let Ok(antes) = estado.garantir_config() {
+        crate::preferencias::registrar_mudancas(estado, &antes, &config);
+    }
     let agora = agora_utc_iso();
     let banco = estado
         .banco
@@ -3819,6 +3842,26 @@ fn resolver_arquivo_original_temp(
     }
 }
 
+/// Roda um script do PowerShell sem abrir janela de console (CREATE_NO_WINDOW) e diz se deu certo.
+#[cfg(target_os = "windows")]
+pub(crate) fn powershell_oculto(script: &str, sta: bool, envs: &[(&str, &std::ffi::OsStr)]) -> Result<bool, ErroDesktop> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut cmd = std::process::Command::new("powershell.exe");
+    cmd.args(["-NoProfile", "-NonInteractive"]);
+    if sta {
+        cmd.arg("-STA");
+    }
+    cmd.args(["-Command", script]).creation_flags(CREATE_NO_WINDOW);
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    let status = cmd.status().map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    Ok(status.success())
+}
+
+/// Copia o original para a área de transferência. Roda fora da thread da janela (ver o comando),
+/// então a interface não trava enquanto o PowerShell carrega.
 pub fn copiar_arquivo_clipboard_impl(
     estado: &EstadoApp,
     obra_id: &str,
@@ -3826,41 +3869,84 @@ pub fn copiar_arquivo_clipboard_impl(
     item_id: &str,
 ) -> Result<(), ErroDesktop> {
     let (caminho, apagar_tmp) = resolver_arquivo_original_temp(estado, obra_id, tipo, item_id)?;
+    copiar_caminho_clipboard(&caminho, apagar_tmp, tipo == "photo")
+}
+
+fn copiar_caminho_clipboard(caminho: &Path, apagar_tmp: bool, eh_foto: bool) -> Result<(), ErroDesktop> {
     #[cfg(target_os = "windows")]
     {
-        let script = if tipo == "photo" {
+        let script = if eh_foto {
             "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $img = [System.Drawing.Image]::FromFile($env:OBRA_CLIP_PATH); try { [System.Windows.Forms.Clipboard]::SetImage($img) } finally { $img.Dispose() }"
         } else {
             "Add-Type -AssemblyName System.Windows.Forms; $sc = New-Object System.Collections.Specialized.StringCollection; $null = $sc.Add($env:OBRA_CLIP_PATH); [System.Windows.Forms.Clipboard]::SetFileDropList($sc)"
         };
-        let status = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", script])
-            .env("OBRA_CLIP_PATH", &caminho)
-            .status()
-            .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+        let ok = powershell_oculto(script, true, &[("OBRA_CLIP_PATH", caminho.as_os_str())]);
         if apagar_tmp {
-            let _ = std::fs::remove_file(&caminho);
+            let _ = std::fs::remove_file(caminho);
         }
-        if !status.success() {
+        if !ok? {
             return Err(ErroDesktop::Arquivo("Não foi possível copiar para a área de transferência.".into()));
         }
         Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (caminho, apagar_tmp);
+        let _ = (caminho, apagar_tmp, eh_foto);
         Err(ErroDesktop::Validacao("Cópia de arquivo disponível apenas no Windows.".into()))
     }
 }
 
 #[tauri::command]
-pub fn copiar_arquivo_clipboard_cmd(
+pub async fn copiar_arquivo_clipboard_cmd(
     estado: State<'_, EstadoApp>,
     obra_id: String,
     tipo: String,
     item_id: String,
 ) -> Result<(), String> {
-    copiar_arquivo_clipboard_impl(&estado, &obra_id, &tipo, &item_id).map_err(err_str)
+    // Comando assíncrono: a parte lenta (PowerShell) vai para uma thread de trabalho.
+    let (caminho, apagar_tmp) = resolver_arquivo_original_temp(&estado, &obra_id, &tipo, &item_id).map_err(err_str)?;
+    let eh_foto = tipo == "photo";
+    tauri::async_runtime::spawn_blocking(move || copiar_caminho_clipboard(&caminho, apagar_tmp, eh_foto))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err_str)
+}
+
+/// Copia o vídeo original para a pasta escolhida, sem sobrescrever (acrescenta " (2)", " (3)"...).
+pub fn exportar_video_impl(estado: &EstadoApp, obra_id: &str, video_id: &str, destino: &Path) -> Result<PathBuf, ErroDesktop> {
+    if !destino.is_dir() {
+        return Err(ErroDesktop::Validacao("Pasta de destino inválida.".into()));
+    }
+    let (orig, _) = resolver_arquivo_original_temp(estado, obra_id, "video", video_id)?;
+    let nome = orig
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| ErroDesktop::Validacao("Nome de vídeo inválido.".into()))?
+        .to_string();
+    let (base, ext) = match nome.rsplit_once('.') {
+        Some((b, e)) => (b.to_string(), format!(".{e}")),
+        None => (nome.clone(), String::new()),
+    };
+    let mut alvo = destino.join(&nome);
+    let mut n = 2;
+    while alvo.exists() {
+        alvo = destino.join(format!("{base} ({n}){ext}"));
+        n += 1;
+    }
+    std::fs::copy(&orig, &alvo).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    Ok(alvo)
+}
+
+#[tauri::command]
+pub fn exportar_video_cmd(
+    estado: State<'_, EstadoApp>,
+    obra_id: String,
+    video_id: String,
+    destino: String,
+) -> Result<String, String> {
+    exportar_video_impl(&estado, &obra_id, &video_id, Path::new(&destino))
+        .map(|p| p.to_string_lossy().to_string())
+        .map_err(err_str)
 }
 
 pub fn compartilhar_arquivo_windows_impl(
@@ -3913,13 +3999,13 @@ public static class WinShare {
 "@ -ReferencedAssemblies @("System.Runtime.WindowsRuntime")
 [WinShare]::Share([long]$env:OBRA_HWND, $env:OBRA_SHARE_PATH)
 "#;
-            if let Ok(out) = std::process::Command::new("powershell")
-                .args(["-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", script])
-                .env("OBRA_HWND", h.to_string())
-                .env("OBRA_SHARE_PATH", &caminho)
-                .status()
-            {
-                compartilhou = out.success();
+            let hwnd_txt = h.to_string();
+            if let Ok(ok) = powershell_oculto(
+                script,
+                true,
+                &[("OBRA_HWND", std::ffi::OsStr::new(&hwnd_txt)), ("OBRA_SHARE_PATH", caminho.as_os_str())],
+            ) {
+                compartilhou = ok;
             }
         }
         if !compartilhou {
@@ -3936,7 +4022,8 @@ public static class WinShare {
     }
 }
 
-#[tauri::command]
+// Fora da thread da janela: o PowerShell demora a carregar e não deve travar a interface.
+#[tauri::command(async)]
 pub fn compartilhar_arquivo_windows_cmd(
     window: tauri::WebviewWindow,
     estado: State<'_, EstadoApp>,
@@ -3966,18 +4053,12 @@ pub fn imprimir_arquivo_windows_impl(
     let (caminho, _tmp) = resolver_arquivo_original_temp(estado, obra_id, "photo", item_id)?;
     #[cfg(target_os = "windows")]
     {
-        let status = std::process::Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-WindowStyle",
-                "Hidden",
-                "-Command",
-                "Start-Process -FilePath $env:OBRA_PRINT_PATH -Verb Print",
-            ])
-            .env("OBRA_PRINT_PATH", &caminho)
-            .status()
-            .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-        if !status.success() {
+        let ok = powershell_oculto(
+            "Start-Process -FilePath $env:OBRA_PRINT_PATH -Verb Print",
+            false,
+            &[("OBRA_PRINT_PATH", caminho.as_os_str())],
+        )?;
+        if !ok {
             return Err(ErroDesktop::Arquivo("Não foi possível enviar para impressão.".into()));
         }
         Ok(())
@@ -3989,7 +4070,8 @@ pub fn imprimir_arquivo_windows_impl(
     }
 }
 
-#[tauri::command]
+// Fora da thread da janela: o PowerShell demora a carregar e não deve travar a interface.
+#[tauri::command(async)]
 pub fn imprimir_arquivo_windows_cmd(
     estado: State<'_, EstadoApp>,
     obra_id: String,

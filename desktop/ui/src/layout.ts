@@ -1,5 +1,5 @@
 // Preferências de layout da janela do PC (só deste computador, guardadas no localStorage):
-// barras abertas ou recolhidas, larguras e onde ficam as abas da obra.
+// lista de obras aberta ou recolhida, larguras e onde ficam as abas da obra.
 // As larguras são guardadas como fração da janela, para tudo crescer e encolher junto ao
 // redimensionar; o tamanho final em pixels respeita sempre um mínimo e um máximo.
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -7,8 +7,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 export type ModoAbas = "topo" | "direita";
 
 export interface Layout {
-  /** Barra de ícones à esquerda. */
-  trilhoAberto: boolean;
   /** Painel da lista de obras. */
   listaAberta: boolean;
   /** Largura da lista como fração da janela. */
@@ -23,7 +21,6 @@ export interface Layout {
 
 const CHAVE = "obra.layout.v1";
 const PADRAO: Layout = {
-  trilhoAberto: true,
   listaAberta: true,
   listaFracao: 0.25,
   modoAbas: "topo",
@@ -42,11 +39,9 @@ function ler(): Layout {
     const bruto = JSON.parse(globalThis.localStorage?.getItem(CHAVE) ?? "null") as Partial<Layout> | null;
     if (!bruto || typeof bruto !== "object") return PADRAO;
     const fracao = (v: unknown, p: number) => (typeof v === "number" && v > 0.05 && v < 0.8 ? v : p);
-    const listaAberta = bruto.listaAberta !== false;
+    // A barra de ícones é sempre visível; só a lista de obras recolhe.
     return {
-      // Nunca as duas barras fechadas: o botão de reabrir uma fica na outra.
-      trilhoAberto: bruto.trilhoAberto !== false || !listaAberta,
-      listaAberta,
+      listaAberta: bruto.listaAberta !== false,
       listaFracao: fracao(bruto.listaFracao, PADRAO.listaFracao),
       modoAbas: bruto.modoAbas === "direita" ? "direita" : "topo",
       direitaAberta: bruto.direitaAberta !== false,

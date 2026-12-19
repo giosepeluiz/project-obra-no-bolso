@@ -404,6 +404,7 @@ fn config_indice_lixeira_e_catalogo_em_ingles_com_fallback_pt() {
         itens_conferencia: None,
         intervalo_sincronia_min: Some(ChaveConfig::nova(15, "pc-1", t)),
         intervalo_base_min: None,
+        dias_arquivo: None,
     };
     let cfg_json = serde_json::to_string(&cfg).unwrap();
     assert_sem_chaves_legadas(

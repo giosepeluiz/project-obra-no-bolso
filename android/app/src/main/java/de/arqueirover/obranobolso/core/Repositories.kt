@@ -867,19 +867,19 @@ class ObraRepository(
         val agora = RegrasLocal.agoraIsoUtc()
         if (item.tipo == "obra") {
             db.obraDao().buscarPorId(item.obraId)?.let {
-                db.obraDao().salvar(it.copy(excluidoEm = null, atualizadoEm = agora, cicloEm = agora))
+                db.obraDao().salvar(it.copy(excluidoEm = null, atualizadoEm = agora, cicloEm = agora, arquivadaEm = null))
             }
         }
         db.lixeiraDao().remover(item.itemId)
     }
 
     /** Passa para a Lixeira somente obras inteiras que cumpriram o prazo e limpa resíduos não-obra. */
-    suspend fun aplicarCiclo() {
+    suspend fun aplicarCiclo(diasNaLista: Long? = RegrasLocal.DIAS_NA_LISTA) {
         db.lixeiraDao().removerNaoObras()
         db.obraDao().listarAtivas().forEach { obra ->
             when {
                 obra.cicloEm == null -> db.obraDao().salvar(obra.copy(cicloEm = RegrasLocal.agoraIsoUtc()))
-                RegrasLocal.vencida(obra.cicloEm) -> moverObraParaLixeira(obra)
+                RegrasLocal.vencida(obra.cicloEm, diasNaLista = diasNaLista, arquivadaEm = obra.arquivadaEm) -> moverObraParaLixeira(obra)
             }
         }
     }
@@ -887,7 +887,9 @@ class ObraRepository(
     suspend fun desarquivar(obraId: String) {
         val obra = db.obraDao().buscarPorId(obraId)?.takeIf { it.excluidoEm == null } ?: return
         val agora = RegrasLocal.agoraIsoUtc()
-        db.obraDao().salvar(obra.copy(cicloEm = agora, atualizadoEm = agora, versao = obra.versao + 1))
+        db.obraDao().salvar(obra.copy(cicloEm = agora, arquivadaEm = null, atualizadoEm = agora, versao = obra.versao + 1))
+        // Envia já, para o desarquivar chegar aos outros aparelhos.
+        SincronizadorDrive.agendarAgora(context)
     }
 
     private fun bytesDe(arquivo: File): Long = arquivo.walkBottomUp().filter { it.isFile }.sumOf { it.length() }

@@ -46,6 +46,7 @@ interface Props {
   onCompartilharArquivo?: (tipo: "photo" | "video", id: string) => Promise<void>;
   onImprimirFoto?: (fotoId: string) => Promise<void>;
   onCopiarEnderecoDrive?: (fileId?: string | null) => void;
+  onBaixarVideo?: (videoId: string) => Promise<void>;
   onNotificar?: (texto: string) => void;
   onLerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
   onExportarFotos: (fotoIds: string[], emZip: boolean) => Promise<void>;
@@ -100,6 +101,7 @@ export function ObraDetalhe({
   onCompartilharArquivo,
   onImprimirFoto,
   onCopiarEnderecoDrive,
+  onBaixarVideo,
   onNotificar,
   onLerMiniaturaAnexo,
   onExportarFotos,
@@ -177,6 +179,7 @@ export function ObraDetalhe({
     onCompartilharArquivo,
     onImprimirFoto,
     onCopiarEnderecoDrive,
+    onBaixarVideo,
   };
 
   const criadaNoPc = obra.origin === "pc" || (!obra.origin && obra.status === "prepared");
@@ -308,6 +311,7 @@ export function ObraDetalhe({
                 videos={videos}
                 categorias={categorias}
                 mostrarFiltros
+                barraFixa
                 filtroInicial={filtroGaleria}
                 idioma={idioma}
                 driveConectado={driveConectado}

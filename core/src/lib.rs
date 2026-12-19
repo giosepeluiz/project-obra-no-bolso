@@ -13,6 +13,7 @@ pub mod model;
 pub mod spreadsheet;
 pub mod rules;
 pub mod sync;
+pub mod preferences;
 
 /// Fonte única da versão do aplicativo.
 pub const VERSAO_APP: &str = env!("CARGO_PKG_VERSION");

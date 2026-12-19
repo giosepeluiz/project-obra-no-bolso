@@ -6,6 +6,7 @@ pub mod lifecycle;
 pub mod commands;
 pub mod state;
 pub mod google;
+pub mod preferencias;
 mod ocr;
 mod pdf;
 pub mod scanner;
@@ -41,6 +42,7 @@ pub fn run() {
             commands::ler_foto_data_url_cmd,
             commands::ler_video_acesso_cmd,
             commands::copiar_arquivo_clipboard_cmd,
+            commands::exportar_video_cmd,
             commands::compartilhar_arquivo_windows_cmd,
             commands::imprimir_arquivo_windows_cmd,
             commands::ler_miniatura_anexo_cmd,

@@ -44,6 +44,8 @@ data class ObraEntity(
     @ColumnInfo(defaultValue = "") val frentes: String = "",
     /** Início do ciclo Obras → Arquivo → Lixeira (criação ou última restauração). */
     val cicloEm: String? = null,
+    /** Arquivada à mão no PC (vale mesmo com "nunca arquivar"); nula = segue o prazo. */
+    val arquivadaEm: String? = null,
     @ColumnInfo(defaultValue = "{}") val conferenciaJson: String = "{}",
     @ColumnInfo(defaultValue = "") val drivePastaId: String = "",
     @ColumnInfo(defaultValue = "") val driveObraJsonId: String = "",

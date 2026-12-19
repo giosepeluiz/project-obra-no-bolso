@@ -46,6 +46,14 @@ pub enum ErroDrive {
     Rede(String),
 }
 
+/// Dados públicos da conta Google mostrados nas Configurações.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PerfilConta {
+    pub email: String,
+    pub nome: String,
+    pub foto_url: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct ParPkce {
     pub code_verifier: String,
@@ -502,6 +510,15 @@ impl ClienteDrive {
         userinfo_url: &str,
         cofre: &dyn CofreCredenciais,
     ) -> Result<String, ErroDrive> {
+        Ok(self.obter_perfil_usuario(userinfo_url, cofre).await?.email)
+    }
+
+    /// Nome, e-mail e endereço da foto da conta (escopos `openid email profile`, não sensíveis).
+    pub async fn obter_perfil_usuario(
+        &mut self,
+        userinfo_url: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<PerfilConta, ErroDrive> {
         for tentativa in 0..2 {
             let resp = self
                 .http
@@ -512,12 +529,12 @@ impl ClienteDrive {
                 .map_err(|e| ErroDrive::Rede(e.to_string()))?;
             match mapear_erro_drive(resp).await {
                 Ok(json) => {
-                    return json
-                        .get("email")
-                        .and_then(|v| v.as_str())
-                        .filter(|s| !s.is_empty())
-                        .map(ToString::to_string)
-                        .ok_or_else(|| ErroDrive::Rede("E-mail da conta ausente na resposta.".into()));
+                    let texto = |k: &str| json.get(k).and_then(|v| v.as_str()).map(str::trim).unwrap_or("").to_string();
+                    let email = texto("email");
+                    if email.is_empty() {
+                        return Err(ErroDrive::Rede("E-mail da conta ausente na resposta.".into()));
+                    }
+                    return Ok(PerfilConta { email, nome: texto("name"), foto_url: texto("picture") });
                 }
                 Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
                     self.renovar_token(cofre).await?;
