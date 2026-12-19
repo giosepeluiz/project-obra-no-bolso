@@ -1,5 +1,7 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.MenuSuspenso
+import de.arqueirover.obranobolso.ui.common.BotaoSegurar
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,7 +52,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -258,7 +259,7 @@ fun ListaObrasScreen(
                         )
                     }
                 }
-                DropdownMenu(expanded = menuFiltro, onDismissRequest = { menuFiltro = false }) {
+                MenuSuspenso(expanded = menuFiltro, onDismissRequest = { menuFiltro = false }) {
                     listOf(
                         FiltroListaObras.TODAS to R.string.lista_filtro_todas,
                         FiltroListaObras.HOJE to R.string.lista_agenda_hoje,
@@ -296,7 +297,7 @@ fun ListaObrasScreen(
                         )
                     }
                 }
-                DropdownMenu(expanded = menuAgrupar, onDismissRequest = { menuAgrupar = false }) {
+                MenuSuspenso(expanded = menuAgrupar, onDismissRequest = { menuAgrupar = false }) {
                     listOf(
                         AgrupamentoObras.DATA to R.string.lista_agrupar_data,
                         AgrupamentoObras.ESTADO to R.string.lista_agrupar_estado,
@@ -329,7 +330,7 @@ fun ListaObrasScreen(
                         )
                     }
                 }
-                DropdownMenu(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }) {
+                MenuSuspenso(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }) {
                     listOf(
                         OrdemObras.DATA_ASC to R.string.lista_ordenar_data_asc,
                         OrdemObras.DATA_DESC to R.string.lista_ordenar_data_desc,
@@ -590,7 +591,6 @@ fun LixeiraScreen(
     var apagar by remember { mutableStateOf<Pair<List<ItemLixeiraEntity>, String>?>(null) }
     var modalLimpar by remember { mutableStateOf(false) }
     var espacoTotal by remember { mutableStateOf("") }
-    var textoConfirm by remember { mutableStateOf("") }
     val escolhidos = itens.filter { it.itemId in marcados }
 
     // O tamanho é medido antes de perguntar, para a pessoa saber o que ganha.
@@ -604,7 +604,6 @@ fun LixeiraScreen(
             Button(
                 enabled = itens.isNotEmpty(),
                 onClick = {
-                    textoConfirm = ""
                     espacoTotal = ""
                     modalLimpar = true
                     scope.launch { espacoTotal = Formatter.formatShortFileSize(contexto, tamanho(itens)) }
@@ -682,32 +681,21 @@ fun LixeiraScreen(
     if (modalLimpar) {
         AlertDialog(
             onDismissRequest = { modalLimpar = false },
+            icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
             title = { Text(stringResource(R.string.lixeira_limpar)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.lixeira_confirmar_limpar))
                     if (espacoTotal.isNotEmpty()) Text(stringResource(R.string.lixeira_espaco, espacoTotal), fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(
-                        value = textoConfirm,
-                        onValueChange = { textoConfirm = it },
-                        placeholder = { Text("LIMPAR") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             },
             confirmButton = {
-                Button(
-                    enabled = RegrasLocal.validarConfirmacaoLimpar(textoConfirm),
-                    onClick = {
-                        onLimparTudo(textoConfirm)
-                        modalLimpar = false
-                        marcados = emptySet()
-                    },
-                    shape = FormaBotao,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                ) { Text(stringResource(R.string.comum_confirmar)) }
+                // Sem digitar nada: a confirmação é segurar o botão até a barra encher.
+                BotaoSegurar(descricao = stringResource(R.string.comum_confirmar)) {
+                    onLimparTudo(RegrasLocal.CONFIRMACAO_LIMPAR)
+                    modalLimpar = false
+                    marcados = emptySet()
+                }
             },
             dismissButton = {
                 TextButton(onClick = { modalLimpar = false }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {

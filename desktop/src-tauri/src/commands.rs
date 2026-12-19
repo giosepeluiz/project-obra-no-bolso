@@ -1866,6 +1866,9 @@ pub fn limpar_lixeira_definitivo_impl(
 /// Intervalos de sincronia aceitos, em minutos (`0` = só manual; `1440` = uma vez por dia, ao abrir).
 pub const INTERVALOS_SINCRONIA_MIN: [u32; 6] = [0, 5, 15, 30, 60, 1440];
 
+/// Intervalos aceitos para atualizar a base de encastres (`0` = só a pedido; sem valor = ao abrir).
+pub const INTERVALOS_BASE_MIN: [u32; 3] = [0, 1440, 10080];
+
 /// Confere o que a pessoa pode personalizar: rótulo do código, sincronia e checklist de conferência.
 fn validar_personalizacao(config: &ConfigSincronizada) -> Result<(), ErroDesktop> {
     let erro = |m: &str| Err(ErroDesktop::Validacao(m.into()));
@@ -1877,6 +1880,11 @@ fn validar_personalizacao(config: &ConfigSincronizada) -> Result<(), ErroDesktop
     if let Some(i) = &config.intervalo_sincronia_min {
         if !INTERVALOS_SINCRONIA_MIN.contains(&i.valor) {
             return erro("Intervalo de sincronia inválido.");
+        }
+    }
+    if let Some(i) = &config.intervalo_base_min {
+        if !INTERVALOS_BASE_MIN.contains(&i.valor) {
+            return erro("Intervalo de atualização da base inválido.");
         }
     }
     if let Some(c) = &config.itens_conferencia {
@@ -3114,6 +3122,14 @@ pub(crate) fn preencher_equipamentos_planilha(
         if !info.presente {
             continue;
         }
+        // A tomada mencionada (mesmo só "SIM") marca "tem tomada"; o item de equipamento
+        // só nasce quando há dado de verdade. "OBRA" ou "DO CLIENTE" não criam item vazio.
+        if cat == "tomada-bancada" {
+            obra.itens.respostas.entry(ID_TOMADA.into()).or_default().tem = Some(true);
+        }
+        if !info.tem_informacao {
+            continue;
+        }
         obra.equipamentos.push(Equipamento {
             id: novo_id_v7(),
             categoria: cat.into(),
@@ -3140,9 +3156,6 @@ pub(crate) fn preencher_equipamentos_planilha(
             historico: Vec::new(),
             excluido_em: None,
         });
-        if cat == "tomada-bancada" {
-            obra.itens.respostas.entry(ID_TOMADA.into()).or_default().tem = Some(true);
-        }
     }
 }
 

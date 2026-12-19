@@ -293,4 +293,27 @@ class LeitorPlanilhaTest {
         assertTrue(tomada.presente)
         assertEquals("2 tomadas Pretas", tomada.modelo)
     }
+
+    @Test
+    fun obraEDoClienteSemDadoNaoCriamEquipamento() {
+        for (texto in listOf("OBRA", "obra", "DO CLIENTE", "Do cliente", "NO CLIENTE", "NA OBRA", "OBRA, DO CLIENTE",
+            "Cliente - obra", "NOSSA", "Fornecido pela empresa", "SIM", "X", "POUSADO", "OBRA pousado")) {
+            val r = LeitorPlanilha.interpretarEquipamentoPlanilha(texto, "", "")
+            assertTrue("$texto: continua mencionado", r.presente)
+            assertFalse("$texto: sem modelo nem medida não vira equipamento", r.temInformacao)
+            assertEquals("$texto: sem modelo", "", r.modelo)
+        }
+        for (texto in listOf("", "-", "NÃO", "sem")) {
+            val r = LeitorPlanilha.interpretarEquipamentoPlanilha(texto, "", "")
+            assertFalse(texto, r.presente || r.temInformacao)
+        }
+        val modelo = LeitorPlanilha.interpretarEquipamentoPlanilha("Franke ANX 120", "", "")
+        assertTrue(modelo.temInformacao)
+        assertEquals("Franke ANX 120", modelo.modelo)
+        val medidaCelula = LeitorPlanilha.interpretarEquipamentoPlanilha("OBRA 56x49", "", "")
+        assertTrue(medidaCelula.temInformacao)
+        assertEquals("56×49", medidaCelula.medidaCorte)
+        assertTrue(LeitorPlanilha.interpretarEquipamentoPlanilha("DO CLIENTE", "", "80x45").temInformacao)
+        assertFalse(LeitorPlanilha.interpretarEquipamentoPlanilha("OBRA", "Por baixo", "").temInformacao)
+    }
 }

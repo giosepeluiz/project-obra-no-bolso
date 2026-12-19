@@ -1,9 +1,9 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.MenuSuspenso
 import de.arqueirover.obranobolso.core.ObraRepository
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.AttachFile
@@ -130,7 +130,7 @@ fun BotaoAnexar(
         ) {
             Icon(Icons.Rounded.AttachFile, contentDescription = stringResource(R.string.anexo_anexar))
         }
-        DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+        MenuSuspenso(expanded = aberto, onDismissRequest = { aberto = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.anexo_tirar_fotos)) },
                 leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },

@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -378,17 +379,19 @@ fun ConfiguracoesScreen(
                 Icons.Rounded.PrivacyTip to R.string.config_privacidade,
                 Icons.Rounded.Info to R.string.config_sobre,
             ).forEachIndexed { i, (icone, nome) ->
+                // Só o ícone na barra; o nome da aba fica para o leitor de tela.
                 Tab(
                     selected = aba == i,
                     onClick = { aba = i },
-                    icon = { Icon(icone, contentDescription = null) },
-                    text = { Text(stringResource(nome), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) },
+                    icon = { Icon(icone, contentDescription = stringResource(nome)) },
                 )
             }
         }
 
         if (aba == 4) {
-            SobreScreen()
+            SobreScreen {
+                SecaoAtualizacoesAndroid(config = config, prefs = prefs, scope = scope)
+            }
             return@Column
         }
 
@@ -795,9 +798,48 @@ fun ConfiguracoesScreen(
             }
 
             if (aba == 3) {
-                Text(stringResource(R.string.privacidade_resumo), style = MaterialTheme.typography.bodyMedium)
-                HorizontalDivider()
-                SecaoAtualizacoesAndroid(config = config, prefs = prefs, scope = scope)
+                SecaoPrivacidade()
+            }
+        }
+    }
+}
+
+/** Política de privacidade em blocos curtos, do mais importante para o detalhe. */
+@Composable
+private fun SecaoPrivacidade() {
+    Titulo(Icons.Rounded.PrivacyTip, stringResource(R.string.config_privacidade))
+    Text(stringResource(R.string.priv_intro), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+    val blocos = listOf(
+        R.string.priv_nada_titulo to listOf(R.string.priv_nada_texto),
+        R.string.priv_aparelho_titulo to listOf(R.string.priv_aparelho_texto),
+        R.string.priv_rede_titulo to listOf(
+            R.string.priv_rede_drive, R.string.priv_rede_mapas, R.string.priv_rede_links,
+            R.string.priv_rede_atualizacoes, R.string.priv_rede_base,
+        ),
+        R.string.priv_permissoes_titulo to listOf(R.string.priv_permissoes_texto),
+        R.string.priv_saida_titulo to listOf(R.string.priv_saida_texto),
+        R.string.priv_controle_titulo to listOf(R.string.priv_controle_texto),
+        R.string.priv_contato_titulo to listOf(R.string.priv_contato_texto),
+    )
+    blocos.forEach { (titulo, textos) ->
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = FormaBotao,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(titulo),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                textos.forEach { id ->
+                    Text(
+                        (if (textos.size > 1) "• " else "") + stringResource(id),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
         }
     }

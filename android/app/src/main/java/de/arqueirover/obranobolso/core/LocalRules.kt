@@ -205,7 +205,10 @@ object RegrasLocal {
     fun podeApagarArquivoLocal(estadoEnvio: String): Boolean = estadoEnvio == "CONFIRMADO"
 
     /** Guarda de dupla confirmação da Lixeira. */
-    fun validarConfirmacaoLimpar(texto: String): Boolean = texto.trim() == "LIMPAR"
+    /** Valor interno que o código envia ao apagar de vez; a pessoa não digita nada (confirma segurando o botão). */
+    const val CONFIRMACAO_LIMPAR = "LIMPAR"
+
+    fun validarConfirmacaoLimpar(texto: String): Boolean = texto.trim() == CONFIRMACAO_LIMPAR
 
     /** Cria nota do Acesso à obra guardando registro único marcado com `origem = "acesso_obra"`. */
     fun criarNotaAcessoPonteiro(

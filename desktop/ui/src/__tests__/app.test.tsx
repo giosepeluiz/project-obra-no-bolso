@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { NovaObraPayload } from "../api/tauri";
 import { App } from "../App";
+import { tempoSegurar } from "../components/ui";
+import { mudarLayout, redefinirLayout } from "../layout";
 import type { ApiDesktop, EquipamentoPayload } from "../api/tauri";
 import type {
   BootstrapApp,
@@ -364,6 +366,14 @@ function criarMockApi(): ApiDesktop {
   };
 }
 
+// Confirmações destrutivas pedem para segurar o botão; nos testes o tempo é curto.
+tempoSegurar.ms = 20;
+async function segurar(botao: HTMLElement) {
+  fireEvent.pointerDown(botao, { button: 0 });
+  await act(() => new Promise((r) => setTimeout(r, 40)));
+  fireEvent.pointerUp(botao);
+}
+
 describe("Obra no Bolso Desktop UI", () => {
   it("renderiza em modo local, adiciona nota-ponteiro em Acesso à obra e reflete sem duplicar em Notas", async () => {
     const user = userEvent.setup();
@@ -418,7 +428,7 @@ describe("Obra no Bolso Desktop UI", () => {
     expect(within(dlg).getByText(/Google Drive API/i)).toBeInTheDocument();
   });
 
-  it("permite editar e excluir categoria de fábrica e exige digitar LIMPAR na Lixeira", async () => {
+  it("permite editar e excluir categoria de fábrica e esvazia a Lixeira segurando o botão, sem digitar nada", async () => {
     const user = userEvent.setup();
     render(<App api={criarMockApi()} />);
 
@@ -441,11 +451,14 @@ describe("Obra no Bolso Desktop UI", () => {
     await user.click(screen.getByRole("button", { name: /Limpar lixeira/i }));
     const dlgLimpar = screen.getByRole("dialog");
     const btnConfirmar = within(dlgLimpar).getByRole("button", { name: "Confirmar" });
-    expect(btnConfirmar).toBeDisabled();
+    expect(within(dlgLimpar).queryByRole("textbox")).not.toBeInTheDocument();
 
-    await user.type(within(dlgLimpar).getByPlaceholderText("LIMPAR"), "LIMPAR");
-    expect(btnConfirmar).toBeEnabled();
+    // Um clique rápido não apaga: só avisa para segurar.
     await user.click(btnConfirmar);
+    expect(await screen.findByText("Segure o botão até a barra encher para confirmar.")).toBeInTheDocument();
+    expect(screen.queryByText(/A Lixeira está vazia/i)).not.toBeInTheDocument();
+
+    await segurar(btnConfirmar);
 
     expect(await screen.findByText(/A Lixeira está vazia/i)).toBeInTheDocument();
   });
@@ -474,9 +487,11 @@ describe("Obra no Bolso Desktop UI", () => {
     expect(screen.getByText(/Confirmar limpeza do desenho/i)).toBeInTheDocument();
   });
 
-  it("filtra pela lista suspensa e ajusta a largura da barra, com limites", async () => {
+  it("filtra pela lista suspensa e ajusta a largura da barra, proporcional e com limites", async () => {
     const user = userEvent.setup();
-    globalThis.localStorage?.removeItem("obra.larguraLateral");
+    redefinirLayout();
+    globalThis.innerWidth = 1280;
+    globalThis.dispatchEvent(new Event("resize"));
     render(<App api={criarMockApi()} />);
 
     await screen.findByRole("heading", { name: "COZINHA SILVA" });
@@ -484,18 +499,61 @@ describe("Obra no Bolso Desktop UI", () => {
     await user.click(screen.getByRole("menuitemradio", { name: "Prédios" }));
     expect(screen.queryByText(/FO 1234|COZINHA SILVA/, { selector: "nav p" })).not.toBeInTheDocument();
 
+    // 25% de 1280 px = 320 px.
     const divisor = screen.getByRole("separator");
     expect(divisor).toHaveAttribute("aria-valuenow", "320");
     divisor.focus();
     await user.keyboard("{ArrowRight}");
     expect(divisor).toHaveAttribute("aria-valuenow", "336");
+    // Erro de propósito: arrastar muito além dos limites, dos dois lados.
     await user.keyboard("{ArrowLeft>40/}");
-    expect(divisor).toHaveAttribute("aria-valuenow", "280");
+    expect(divisor).toHaveAttribute("aria-valuenow", "240");
     await user.keyboard("{ArrowRight>40/}");
-    expect(divisor).toHaveAttribute("aria-valuenow", "560");
-    if (globalThis.localStorage) expect(localStorage.getItem("obra.larguraLateral")).toBe("560");
+    expect(divisor).toHaveAttribute("aria-valuenow", "520");
     await user.dblClick(divisor);
     expect(divisor).toHaveAttribute("aria-valuenow", "320");
+
+    // Janela maior: a lista cresce junto (25% de 1600 = 400 px); janela minúscula respeita o mínimo.
+    act(() => {
+      globalThis.innerWidth = 1600;
+      globalThis.dispatchEvent(new Event("resize"));
+    });
+    expect(divisor).toHaveAttribute("aria-valuenow", "400");
+    act(() => {
+      globalThis.innerWidth = 600;
+      globalThis.dispatchEvent(new Event("resize"));
+    });
+    expect(divisor).toHaveAttribute("aria-valuenow", "240");
+    act(() => {
+      globalThis.innerWidth = 1024;
+      globalThis.dispatchEvent(new Event("resize"));
+    });
+  });
+
+  it("recolhe as barras da esquerda e põe as seções da obra numa barra à direita", async () => {
+    const user = userEvent.setup();
+    redefinirLayout();
+    render(<App api={criarMockApi()} />);
+    await screen.findByRole("heading", { name: "COZINHA SILVA" });
+
+    // Abas no topo por padrão, sem a barra à direita.
+    expect(screen.getByRole("tablist", { name: "COZINHA SILVA" })).toHaveAttribute("aria-orientation", "horizontal");
+
+    await user.click(screen.getByRole("button", { name: "Recolher a lista de obras" }));
+    expect(screen.queryByPlaceholderText(/Buscar/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mostrar a lista de obras" }));
+    await user.click(screen.getByRole("button", { name: "Recolher a barra de ícones" }));
+    expect(screen.queryByRole("button", { name: "Recolher a lista de obras" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mostrar a barra de ícones" }));
+
+    act(() => mudarLayout({ modoAbas: "direita" }));
+    const lateral = screen.getByRole("tablist", { name: "COZINHA SILVA" });
+    expect(lateral).toHaveAttribute("aria-orientation", "vertical");
+    await user.click(screen.getByRole("button", { name: "Recolher a barra da obra" }));
+    // Recolhida: só ícones, mas cada seção continua com nome para o leitor de tela.
+    expect(screen.getByRole("tab", { name: /Notas/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Expandir a barra da obra" }));
+    redefinirLayout();
   });
 
   it("nova retificação monta o nome, completa o material e respeita os limites", async () => {
@@ -585,8 +643,7 @@ describe("Obra no Bolso Desktop UI", () => {
     expect(excluir).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Excluir" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await segurar(screen.getByRole("button", { name: "Confirmar" }));
     expect(excluir).toHaveBeenCalledTimes(1);
   });
 
@@ -634,8 +691,7 @@ describe("Obra no Bolso Desktop UI", () => {
 
     const btnExcluir = screen.getByRole("button", { name: /Excluir \(1\)/ });
     await user.click(btnExcluir);
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await segurar(screen.getByRole("button", { name: "Confirmar" }));
 
     await waitFor(() => expect(lixo).toHaveBeenCalledTimes(1));
   });
@@ -662,8 +718,7 @@ describe("Obra no Bolso Desktop UI", () => {
 
     fireEvent.contextMenu(screen.getByRole("button", { name: /COZINHA SILVA/ }));
     await user.click(screen.getByRole("menuitem", { name: "Excluir" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await segurar(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(lixo).toHaveBeenCalledTimes(1));
   });
 
@@ -704,6 +759,15 @@ describe("Obra no Bolso Desktop UI", () => {
     await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ syncIntervalMinutes: expect.objectContaining({ value: 0 }) })));
     await user.selectOptions(sync, "padrao");
     await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ syncIntervalMinutes: null })));
+
+    // Base de encastres: lista suspensa, padrão "sempre que o app abre".
+    const base = screen.getByLabelText("Atualização da base de encastres");
+    expect(base.tagName).toBe("SELECT");
+    expect(base).toHaveValue("padrao");
+    await user.selectOptions(base, "10080");
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ baseRefreshMinutes: expect.objectContaining({ value: 10080 }) })));
+    await user.selectOptions(base, "padrao");
+    await waitFor(() => expect(salvar).toHaveBeenLastCalledWith(expect.objectContaining({ baseRefreshMinutes: null })));
   });
 
   it("Personalizar: o checklist de conferência pode ocultar e adicionar itens, e a aba Conferência obedece", async () => {

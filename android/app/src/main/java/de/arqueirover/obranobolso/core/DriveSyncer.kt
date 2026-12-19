@@ -560,6 +560,8 @@ object SincronizadorDrive {
                     if (eid.isEmpty()) continue
                     val ev = jsonLong(eObj, "version", "versao", 1L).coerceAtLeast(1L)
                     val localEq = dao.buscarEquipamento(eid)
+                    // Equipamento excluído aqui não volta por uma cópia mais antiga do Drive.
+                    if (localEq?.excluidoEm != null && ev <= localEq.versao) continue
                     if (localEq == null || ev > localEq.versao) {
                         val catId = jsonStr(eObj, "category", "categoria").ifBlank { eObj.optString("categoriaId") }
                         val medida = jsonStr(eObj, "cutoutSize", "medidaCorte").ifBlank { eObj.optString("medidaCorteCm") }

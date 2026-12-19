@@ -330,6 +330,8 @@ export interface ConfigSincronizada {
   reviewChecklist?: ChaveConfig<ItemConferenciaConfig[]> | null;
   /** Minutos entre sincronias (0 = manual, 1440 = 1 vez por dia ao abrir; ausente = automático). */
   syncIntervalMinutes?: ChaveConfig<number> | null;
+  /** Quando atualizar a base de encastres: ausente = ao abrir; 0 = a pedido; 1440 = por dia; 10080 = por semana. */
+  baseRefreshMinutes?: ChaveConfig<number> | null;
 }
 
 export interface ItemConferenciaConfig {

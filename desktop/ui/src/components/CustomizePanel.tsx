@@ -1,7 +1,7 @@
 // Aba "Personalizar": a pessoa ou a empresa adapta o app ao próprio trabalho.
 // Tudo parte do padrão atual e volta a ele com um clique.
 import { useEffect, useState } from "react";
-import { ClipboardCheck, Download, FileSpreadsheet, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
+import { ClipboardCheck, Download, LayoutPanelTop, FileSpreadsheet, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
 import type { ChaveConfig, ConfigSincronizada, IdiomaApp } from "../types";
 import { apiTauri } from "../api/tauri";
 import { traduzir } from "../i18n";
@@ -9,9 +9,43 @@ import { MAX_ROTULO, ROTULO_PADRAO, codigoComRotulo, rotuloDaConfig } from "../j
 import { notificarErro, notificarSucesso } from "./Toast";
 import { ChecklistConferenciaEditor } from "./ReviewChecklistEditor";
 import { DuplaConfirmacao, botaoSecundario, campo, type Pedido } from "./ui";
+import { mudarLayout, useLayout, type ModoAbas } from "../layout";
 
 /** Intervalos de sincronia: `undefined` = automático (padrão), 0 = só manual, 1440 = 1 vez por dia ao abrir. */
 export const OPCOES_SINCRONIA: (number | "padrao")[] = ["padrao", 5, 15, 30, 60, 1440, 0];
+/** Atualização da base de encastres: sem escolha = sempre que o app abre. */
+export const OPCOES_BASE: (number | "padrao")[] = ["padrao", 1440, 10080, 0];
+
+/** Miniatura simples da tela da obra: onde ficam as seções em cada modo. */
+function Miniatura({ modo }: { modo: ModoAbas }) {
+  const linha = "var(--color-border-strong, var(--color-border))";
+  return (
+    <svg viewBox="0 0 120 72" className="h-auto w-full" aria-hidden="true">
+      <rect x="1" y="1" width="118" height="70" rx="6" fill="var(--color-background)" stroke={linha} />
+      <rect x="6" y="6" width="8" height="60" rx="2" fill="var(--color-surface-muted)" />
+      <rect x="17" y="6" width="26" height="60" rx="3" fill="var(--color-surface)" stroke={linha} />
+      <rect x="46" y="6" width="68" height="60" rx="3" fill="var(--color-surface)" stroke={linha} />
+      <rect x="50" y="10" width="30" height="4" rx="2" fill="var(--color-muted-foreground)" opacity="0.6" />
+      {modo === "topo" ? (
+        <>
+          <line x1="46" y1="22" x2="114" y2="22" stroke={linha} />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <rect key={i} x={50 + i * 12.5} y="17" width="9" height="2.5" rx="1" fill={i === 0 ? "var(--color-primary)" : "var(--color-muted-foreground)"} opacity={i === 0 ? 1 : 0.45} />
+          ))}
+          <rect x="50" y="27" width="60" height="34" rx="2" fill="var(--color-surface-muted)" />
+        </>
+      ) : (
+        <>
+          <line x1="92" y1="18" x2="92" y2="66" stroke={linha} />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <rect key={i} x="95" y={21 + i * 7} width="16" height="3" rx="1.5" fill={i === 0 ? "var(--color-primary)" : "var(--color-muted-foreground)"} opacity={i === 0 ? 1 : 0.45} />
+          ))}
+          <rect x="50" y="20" width="38" height="41" rx="2" fill="var(--color-surface-muted)" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 function Cartao({ icone, titulo, descricao, children }: { icone: React.ReactNode; titulo: string; descricao: string; children: React.ReactNode }) {
   return (
@@ -32,6 +66,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
   onSalvarConfig: (cfg: ConfigSincronizada) => Promise<void>;
 }) {
   const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
+  const layout = useLayout();
   const [totalProprio, setTotalProprio] = useState(0);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [editandoChecklist, setEditandoChecklist] = useState(false);
@@ -46,7 +81,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
   }, []);
 
   /** Grava uma chave nova ou antiga da configuração com a versão seguinte. */
-  async function gravar<V>(chave: "jobCodeLabel" | "reviewChecklist" | "syncIntervalMinutes", valor: V | null) {
+  async function gravar<V>(chave: "jobCodeLabel" | "reviewChecklist" | "syncIntervalMinutes" | "baseRefreshMinutes", valor: V | null) {
     const atual = cfg[chave] as ChaveConfig<unknown> | null | undefined;
     const nova = valor === null ? null : { value: valor, updatedAt: new Date().toISOString(), updatedBy: cfg.language.updatedBy, version: (atual?.version ?? 0) + 1 };
     try {
@@ -61,6 +96,10 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
   const valorSelect = intervalo === undefined ? "padrao" : String(intervalo);
   const nomeIntervalo = (o: number | "padrao") =>
     o === "padrao" ? t("personalizar.sync_padrao") : o === 0 ? t("personalizar.sync_manual") : o === 1440 ? t("personalizar.sync_dia") : o === 60 ? t("personalizar.sync_hora") : t("personalizar.sync_min", { n: o });
+
+  const valorBase = cfg.baseRefreshMinutes?.value;
+  const nomeBase = (o: number | "padrao") =>
+    o === "padrao" ? t("personalizar.base_padrao") : o === 0 ? t("personalizar.base_manual") : o === 1440 ? t("personalizar.base_dia") : t("personalizar.base_semana");
 
   async function importar() {
     const [arq] = await apiTauri.selecionarArquivosDialogo(false, [{ name: "JSON, CSV, Excel", extensions: ["json", "csv", "txt", "xlsx"] }]);
@@ -127,6 +166,29 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
         <p className="text-xs text-[var(--color-muted-foreground)]">{t("personalizar.codigo_exemplo", { exemplo: exemploCodigo })}</p>
       </Cartao>
 
+      <Cartao icone={<LayoutPanelTop className="h-4 w-4" />} titulo={t("personalizar.abas_titulo")} descricao={t("personalizar.abas_desc")}>
+        <div role="radiogroup" aria-label={t("personalizar.abas_titulo")} className="grid max-w-md grid-cols-2 gap-3">
+          {(["topo", "direita"] as const).map((m) => {
+            const sel = layout.modoAbas === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={sel}
+                onClick={() => mudarLayout({ modoAbas: m })}
+                className={`cursor-pointer rounded-xl border-2 p-2 text-left transition-colors ${
+                  sel ? "border-[var(--color-primary)] bg-[var(--color-surface-muted)]" : "border-[var(--color-border)] hover:border-[var(--color-muted-foreground)]"
+                }`}
+              >
+                <Miniatura modo={m} />
+                <span className="mt-2 block text-xs font-semibold">{m === "topo" ? t("personalizar.abas_topo") : t("personalizar.abas_direita")}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Cartao>
+
       <Cartao icone={<RefreshCw className="h-4 w-4" />} titulo={t("personalizar.sync_titulo")} descricao={t("personalizar.sync_desc")}>
         <select
           aria-label={t("personalizar.sync_titulo")}
@@ -137,6 +199,21 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
           {OPCOES_SINCRONIA.map((o) => (
             <option key={String(o)} value={String(o)}>
               {nomeIntervalo(o)}
+            </option>
+          ))}
+        </select>
+      </Cartao>
+
+      <Cartao icone={<RefreshCw className="h-4 w-4" />} titulo={t("personalizar.base_titulo")} descricao={t("personalizar.base_desc")}>
+        <select
+          aria-label={t("personalizar.base_titulo")}
+          value={valorBase === undefined ? "padrao" : String(valorBase)}
+          onChange={(e) => void gravar("baseRefreshMinutes", e.target.value === "padrao" ? null : Number(e.target.value))}
+          className={`${campo} max-w-sm`}
+        >
+          {OPCOES_BASE.map((o) => (
+            <option key={String(o)} value={String(o)}>
+              {nomeBase(o)}
             </option>
           ))}
         </select>

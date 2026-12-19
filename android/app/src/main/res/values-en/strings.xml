@@ -168,7 +168,6 @@
     <string name="lixeira_col_item" formatted="false">Item</string>
     <string name="lixeira_col_obra" formatted="false">Job</string>
     <string name="lixeira_col_tipo" formatted="false">Type</string>
-    <string name="lixeira_confirmar_limpar" formatted="false">Type LIMPAR to confirm permanent deletion.</string>
     <string name="lixeira_limpar" formatted="false">Empty bin</string>
     <string name="lixeira_restaurar_selecionados">Restore selected</string>
     <string name="lixeira_titulo" formatted="false">Bin</string>
@@ -213,7 +212,6 @@
     <string name="retificacao_nova" formatted="false">New measurement</string>
     <string name="retificacao_puxar_planilha" formatted="false">Pull from spreadsheet</string>
     <string name="retificacao_titulo" formatted="false">Measurement</string>
-    <string name="sobre_autoria" formatted="false">Developed by Giosepe Luiz dos Santos, in collaboration with Anthropic Claude Opus 4.6, Claude Sonnet 5.5 (Claude Code), Gemini and creative tools.</string>
     <string name="sobre_contato_email" formatted="false">Email</string>
     <string name="sobre_contato_facebook" formatted="false">Facebook</string>
     <string name="sobre_contato_github" formatted="false">GitHub</string>
@@ -429,7 +427,6 @@
     <string name="notas_confirmar_editar">Change this note? The previous version is kept in history.</string>
     <string name="acesso_menu_nota">Access note</string>
     <string name="acesso_menu_video">Video</string>
-    <string name="equipamentos_confirmar_excluir">Delete this equipment?</string>
     <string name="dados_confirmar_editar">Change this field? The previous value is kept in history.</string>
     <string name="lista_filtrar">Filter jobs</string>
     <string name="lista_redimensionar">Drag to resize (double-click resets)</string>
@@ -608,7 +605,6 @@
     <string name="toast_nota_salva" formatted="false">Note saved successfully.</string>
     <string name="toast_nota_excluida" formatted="false">Note deleted.</string>
     <string name="toast_equipamento_salvo" formatted="false">Appliance saved successfully.</string>
-    <string name="toast_equipamento_excluido" formatted="false">Appliance deleted.</string>
     <string name="toast_foto_excluida" formatted="false">Photo deleted.</string>
     <string name="toast_localizacao_salva" formatted="false">Location saved successfully.</string>
     <string name="toast_planilha_importada" formatted="false">Spreadsheet schedule updated.</string>
@@ -668,4 +664,48 @@
     <string name="lista_menu_acoes" formatted="false">Job actions</string>
     <string name="toast_obra_arquivada" formatted="false">Job archived.</string>
     <string name="personalizar_exemplo_erro" formatted="false">Could not save the example file.</string>
+    <string name="comum_segure_confirmar" formatted="false">Press and hold the button until the bar fills to confirm.</string>
+    <string name="equipamentos_excluir" formatted="false">Delete appliance</string>
+    <string name="equipamentos_confirmar_excluir" formatted="false">Delete this appliance? Its photos stay in the gallery.</string>
+    <string name="toast_equipamento_excluido" formatted="false">Appliance deleted.</string>
+    <string name="personalizar_base_titulo" formatted="false">Cutout database updates</string>
+    <string name="personalizar_base_desc" formatted="false">When the app downloads the appliance measurement list. The copy on the device keeps working offline.</string>
+    <string name="personalizar_base_padrao" formatted="false">Every time the app opens (default)</string>
+    <string name="personalizar_base_dia" formatted="false">Once a day</string>
+    <string name="personalizar_base_semana" formatted="false">Once a week</string>
+    <string name="personalizar_base_manual" formatted="false">Only when I ask</string>
+    <string name="lixeira_confirmar_limpar" formatted="false">Everything in the Bin will be deleted for good, including from Drive. Press and hold the red button to confirm.</string>
+    <string name="priv_intro" formatted="false">In short: your data is yours. The app works on your device and only talks to the internet when you ask it to.</string>
+    <string name="priv_nada_titulo" formatted="false">What the app does not do</string>
+    <string name="priv_nada_texto" formatted="false">It has no server of its own, asks for no account in the app, shows no ads, uses no trackers and collects no usage statistics. Nobody at Obra no Bolso receives your data.</string>
+    <string name="priv_aparelho_titulo" formatted="false">What stays on your device</string>
+    <string name="priv_aparelho_texto" formatted="false">Jobs, photos, videos, audio, notes, drawings, appliances, PDFs, preferences and your company logo are stored only on this device, in the app\'s private folders. You can use everything without internet and without an account.</string>
+    <string name="priv_rede_titulo" formatted="false">When the internet is used</string>
+    <string name="priv_rede_drive" formatted="false">Google Drive and Google Sheets: only if you connect your account. The app uses the minimal drive.file permission (only files it created) and reads, without changing, the spreadsheets you choose. Data goes straight from your device to your own Drive.</string>
+    <string name="priv_rede_mapas" formatted="false">Maps and addresses: only when you capture or view a location. Only the coordinates are sent to OpenStreetMap, to get the approximate address.</string>
+    <string name="priv_rede_links" formatted="false">Short map links: only when you paste one. The app follows the link to read the final coordinates.</string>
+    <string name="priv_rede_atualizacoes" formatted="false">Updates: the app checks the releases published on GitHub, which may log your IP address. Nothing of yours is sent.</string>
+    <string name="priv_permissoes_titulo" formatted="false">Permissions</string>
+    <string name="priv_permissoes_texto" formatted="false">Camera: only when taking photos, recording or scanning. Microphone: only when recording audio or video. Location (GPS): only when you tap capture, never in the background. To scan PDFs the app uses the Google Play Services scanner; the image is processed on the device. Reading text from labels is also done on the device.</string>
+    <string name="priv_saida_titulo" formatted="false">What leaves the app only by your choice</string>
+    <string name="priv_saida_texto" formatted="false">Downloading a photo saves a copy to Pictures/Obra no Bolso, visible to other apps with photo access. Sharing to WhatsApp hands a copy to WhatsApp; from then on its own rules apply.</string>
+    <string name="priv_controle_titulo" formatted="false">Your control</string>
+    <string name="priv_controle_texto" formatted="false">Your clients\' names, phone numbers and addresses are yours. You can edit, move to the Bin, export or delete them for good, in the app and in your Drive. Since we keep no copy, you exercise your GDPR and LGPD rights directly: access, correction, portability and erasure.</string>
+    <string name="priv_contato_titulo" formatted="false">Contact and full policy</string>
+    <string name="priv_contato_texto" formatted="false">Questions: contato@arqueirover.de. The full policy (PRIVACY.md) is in the project repository on GitHub and changes together with the app.</string>
+    <string name="priv_rede_base" formatted="false">Appliance database: downloaded from the stone workshop\'s Google Drive every time the app opens (or at the interval chosen in Customise). Nothing of yours is sent and the copy works offline.</string>
+    <string name="layout_ocultar_lista" formatted="false">Collapse the job list</string>
+    <string name="layout_mostrar_lista" formatted="false">Show the job list</string>
+    <string name="layout_ocultar_trilho" formatted="false">Collapse the icon bar</string>
+    <string name="layout_mostrar_trilho" formatted="false">Show the icon bar</string>
+    <string name="layout_recolher_abas" formatted="false">Collapse the job bar</string>
+    <string name="layout_expandir_abas" formatted="false">Expand the job bar</string>
+    <string name="layout_redimensionar_abas" formatted="false">Drag to change the width of the job bar</string>
+    <string name="layout_rolar_esquerda" formatted="false">Show previous tabs</string>
+    <string name="layout_rolar_direita" formatted="false">Show more tabs</string>
+    <string name="personalizar_abas_titulo" formatted="false">Job sections</string>
+    <string name="personalizar_abas_desc" formatted="false">Where Photos, Notes, Appliances and the other sections go when a job is open. Applies to this computer only.</string>
+    <string name="personalizar_abas_topo" formatted="false">Tabs at the top</string>
+    <string name="personalizar_abas_direita" formatted="false">Bar on the right</string>
+    <string name="sobre_autoria" formatted="false">Developed by Giosepe Luiz dos Santos, in collaboration with Anthropic Claude Opus 5.5, Claude Sonnet 5.5 (Claude Code), Google Gemini Neon and creative tools.</string>
 </resources>

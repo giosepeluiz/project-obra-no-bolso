@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.MenuSuspenso
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -36,7 +37,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -132,7 +132,7 @@ fun CampoEscolha(rotulo: String, valor: String, opcoes: List<Pair<String, String
                 }
             }
         }
-        DropdownMenu(expanded = aberta, onDismissRequest = { aberta = false }) {
+        MenuSuspenso(expanded = aberta, onDismissRequest = { aberta = false }) {
             (if (comVazio) listOf("" to "—") + opcoes else opcoes).forEach { (v, nome) ->
                 DropdownMenuItem(text = { Text(nome) }, onClick = { onEscolher(v); aberta = false })
             }

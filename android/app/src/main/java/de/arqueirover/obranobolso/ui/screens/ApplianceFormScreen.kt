@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Home
@@ -72,6 +73,7 @@ import de.arqueirover.obranobolso.core.Catalogo
 import de.arqueirover.obranobolso.core.ItemCatalogo
 import de.arqueirover.obranobolso.core.Midia
 import de.arqueirover.obranobolso.core.ObraRepository
+import de.arqueirover.obranobolso.core.RegrasLocal
 import de.arqueirover.obranobolso.core.RegrasObraNova
 import de.arqueirover.obranobolso.data.EquipamentoEntity
 import de.arqueirover.obranobolso.data.FotoEntity
@@ -98,6 +100,7 @@ fun TelaFormularioEquipamento(
     onIrInicio: () -> Unit,
     onAbrirCameraEquipamento: (equipamentoId: String?) -> Unit,
     onAbrirGaleriaFiltrada: (categoriaId: String) -> Unit,
+    onExcluir: () -> Unit,
     onConfirmar: (
         categoriaId: String,
         rotulo: String,
@@ -110,6 +113,7 @@ fun TelaFormularioEquipamento(
         fornecido: Boolean,
         notaId: String?,
         textoNota: String,
+        fotoIds: List<String>,
     ) -> Unit,
 ) {
     BackHandler(onBack = onVoltar)
@@ -153,6 +157,7 @@ fun TelaFormularioEquipamento(
     var rascunhoNota by remember { mutableStateOf("") }
     var infoExpandida by rememberSaveable(editando?.id) { mutableStateOf(false) }
     var confirmarEdicao by remember { mutableStateOf(false) }
+    var confirmarExclusao by remember { mutableStateOf(false) }
     var escrevendo by remember { mutableStateOf("") }
     var procurar by rememberSaveable { mutableStateOf(false) }
 
@@ -186,9 +191,22 @@ fun TelaFormularioEquipamento(
         }
     }
 
-    val fotosEquipamento = remember(fotosObra, editando?.id) {
-        if (editando == null) emptyList() else fotosObra.filter { it.equipamentoId == editando.id }
+    // Equipamento novo: as fotos tiradas enquanto este formulário está aberto ainda não têm dono.
+    // Elas ficam guardadas como "soltas" e, ao adicionar, passam a pertencer ao equipamento criado
+    // (e não a outro item que por acaso seja da mesma categoria).
+    val abertoEm = rememberSaveable(editando?.id) { RegrasLocal.agoraIsoUtc() }
+    val fotosEquipamento = remember(fotosObra, editando?.id, abertoEm) {
+        if (editando == null) {
+            fotosObra.filter {
+                it.contexto == "equipamento" && it.equipamentoId == null && it.excluidoEm == null && it.capturadaEm >= abertoEm
+            }
+        } else {
+            fotosObra.filter { it.equipamentoId == editando.id }
+        }
     }
+    // Categoria do último item preenchido pelo catálogo: se a pessoa trocar o tipo na mão, os
+    // dados vindos do catálogo (de outro tipo) saem, para não ficar lava-loiça escrita em placa.
+    var categoriaDoCatalogo by rememberSaveable(editando?.id) { mutableStateOf<String?>(null) }
 
     fun preencher(item: ItemCatalogo) {
         marca = item.marca
@@ -199,6 +217,7 @@ fun TelaFormularioEquipamento(
         if (textoNota.isBlank() && item.info.isNotBlank()) textoNota = item.info
         nomeLivre = item.nome
         Catalogo.CATEGORIA_APP[item.categoria]?.let { id -> if (categorias.any { it.first == id }) escolhida = id }
+        categoriaDoCatalogo = escolhida
         escrevendo = ""
     }
 
@@ -217,6 +236,7 @@ fun TelaFormularioEquipamento(
             fornecido,
             notaIdAtual,
             textoNota.trim(),
+            if (editando == null) fotosEquipamento.map { it.id } else emptyList(),
         )
     }
 
@@ -225,6 +245,14 @@ fun TelaFormularioEquipamento(
             pergunta = "${stringResource(R.string.comum_editar)}?",
             onConfirmar = { confirmarEdicao = false; concluir() },
             onFechar = { confirmarEdicao = false },
+        )
+    }
+
+    if (confirmarExclusao) {
+        DuplaConfirmacao(
+            pergunta = stringResource(R.string.equipamentos_confirmar_excluir),
+            onConfirmar = { confirmarExclusao = false; onExcluir() },
+            onFechar = { confirmarExclusao = false },
         )
     }
 
@@ -274,6 +302,15 @@ fun TelaFormularioEquipamento(
                     )
                 },
                 actions = {
+                    if (editando != null) {
+                        IconButton(onClick = { confirmarExclusao = true }) {
+                            Icon(
+                                Icons.Rounded.Delete,
+                                contentDescription = stringResource(R.string.equipamentos_excluir),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
                     IconButton(onClick = onIrInicio) {
                         Icon(Icons.Rounded.Home, contentDescription = stringResource(R.string.comum_inicio))
                     }
@@ -324,6 +361,16 @@ fun TelaFormularioEquipamento(
                 valor = categoria?.first.orEmpty(),
                 opcoes = categorias,
                 onEscolher = { novaCat ->
+                    val doCatalogo = categoriaDoCatalogo
+                    if (doCatalogo != null && doCatalogo != novaCat) {
+                        marca = ""
+                        modelo = ""
+                        referencia = ""
+                        medida = ""
+                        nomeLivre = ""
+                        instalacao = ""
+                        categoriaDoCatalogo = null
+                    }
                     escolhida = novaCat
                     if (instalacao.isNotEmpty() && instalacao !in Catalogo.instalacoesDaCategoria(novaCat)) {
                         instalacao = ""

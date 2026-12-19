@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.MenuSuspenso
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.LaunchedEffect
 import android.graphics.Bitmap
@@ -36,7 +37,6 @@ import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -155,7 +155,7 @@ private fun <T> Menu(rotulo: String, opcoes: List<T>, botao: @Composable () -> U
     var aberto by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { aberto = true }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { botao() }
-        DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+        MenuSuspenso(expanded = aberto, onDismissRequest = { aberto = false }) {
             opcoes.forEach { o -> DropdownMenuItem(text = { linha(o) }, onClick = { onEscolher(o); aberto = false }) }
         }
     }

@@ -1,6 +1,7 @@
 // Peças de interface usadas em várias telas.
-import { useEffect, useState, type ReactNode } from "react";
-import { X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, PanelRightClose, PanelRightOpen, Trash2, X, type LucideIcon } from "lucide-react";
+import { notificarAviso } from "./Toast";
 import type { Equipamento, Foto, Nota, Obra, VideoAcesso } from "../types";
 
 export const cartao = "rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4";
@@ -93,32 +94,96 @@ export interface Pedido {
 }
 
 /** Apagar ou alterar algo já guardado pede duas confirmações seguidas. */
+/** Tempo que a pessoa segura o botão para confirmar (os testes encurtam). */
+export const tempoSegurar = { ms: 1200 };
+
+/**
+ * Botão de confirmação por pressão longa: a barra enche enquanto o mouse (ou Enter/Espaço) fica
+ * pressionado e a ação só acontece quando chega ao fim. Soltar antes zera a barra e mostra um aviso.
+ */
+export function BotaoSegurar({ rotulo, aviso, onCompleto }: { rotulo: string; aviso: string; onCompleto: () => void }) {
+  const [segurando, setSegurando] = useState(false);
+  const timer = useRef<number | null>(null);
+  const feito = useRef(false);
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
+
+  function comecar() {
+    if (timer.current !== null) return;
+    feito.current = false;
+    setSegurando(true);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      feito.current = true;
+      setSegurando(false);
+      onCompleto();
+    }, tempoSegurar.ms);
+  }
+  function soltar() {
+    if (timer.current === null) return;
+    window.clearTimeout(timer.current);
+    timer.current = null;
+    setSegurando(false);
+    if (!feito.current) notificarAviso(aviso);
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      title={aviso}
+      onPointerDown={(e) => {
+        // Só o botão principal do mouse (ou toque); o direito abre menus.
+        if (!(e.button > 0)) comecar();
+      }}
+      onPointerUp={soltar}
+      onPointerLeave={soltar}
+      onPointerCancel={soltar}
+      onKeyDown={(e) => {
+        if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+          e.preventDefault();
+          comecar();
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === "Enter" || e.key === " ") soltar();
+      }}
+      onBlur={soltar}
+      className="relative inline-flex h-10 min-w-32 cursor-pointer touch-none items-center justify-center overflow-hidden rounded-lg border border-[var(--status-err-fg)] bg-[color-mix(in_srgb,var(--status-err-fg)_14%,transparent)] px-4 text-[var(--status-err-fg)] select-none"
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 bg-[var(--status-err-fg)]"
+        style={{ width: segurando ? "100%" : "0%", transition: segurando ? `width ${tempoSegurar.ms}ms linear` : "width 150ms ease-out" }}
+      />
+      <Trash2 aria-hidden="true" className={`relative h-4 w-4 ${segurando ? "text-[var(--color-surface)]" : ""}`} />
+    </button>
+  );
+}
+
+/** Pergunta única antes de apagar ou alterar algo já guardado; confirma-se segurando o botão. */
 export function DuplaConfirmacao({ pedido, t, onFechar }: {
   pedido: Pedido | null;
   t: (k: string) => string;
   onFechar: () => void;
 }) {
-  const [segunda, setSegunda] = useState(false);
-  useEffect(() => setSegunda(false), [pedido]);
   if (!pedido) return null;
   return (
     <Modal titulo={t("comum.confirmar")} fechar={t("comum.fechar")} onFechar={onFechar}>
-      <p className="text-sm">{segunda ? t("comum.dupla_confirmacao") : pedido.pergunta}</p>
+      <p className="text-sm">{pedido.pergunta}</p>
       <div className="flex justify-end gap-2">
         <button type="button" autoFocus onClick={onFechar} className={botaoSecundario}>
           {t("comum.cancelar")}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (!segunda) return setSegunda(true);
+        <BotaoSegurar
+          rotulo={t("comum.confirmar")}
+          aviso={t("comum.segure_confirmar")}
+          onCompleto={() => {
             void pedido.agir();
             onFechar();
           }}
-          className={botaoPerigo}
-        >
-          {t("comum.confirmar")}
-        </button>
+        />
       </div>
     </Modal>
   );
@@ -204,33 +269,166 @@ export function MenuAcao({ rotulo, icone: Icone, itens, estreito, desabilitado =
 }
 
 /** Abas no topo da área de trabalho. */
-export function Abas({ nome, itens, ativo, onIr }: {
+export interface ItemAba { id: string; rotulo: string; icone: LucideIcon; selo?: number }
+
+/**
+ * Abas da obra no topo: uma linha só, sem barra de rolagem. Quando não cabem, aparecem setas
+ * nas pontas, e a roda do mouse também anda para os lados. A aba ativa fica sempre à vista.
+ */
+export function Abas({ nome, itens, ativo, onIr, rotuloAnterior, rotuloSeguinte }: {
   nome: string;
-  itens: { id: string; rotulo: string; icone: LucideIcon; selo?: number }[];
+  itens: ItemAba[];
   ativo: string;
   onIr: (id: string) => void;
+  rotuloAnterior: string;
+  rotuloSeguinte: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pontas, setPontas] = useState({ esq: false, dir: false });
+
+  const medir = () => {
+    const el = ref.current;
+    if (!el) return;
+    setPontas({ esq: el.scrollLeft > 2, dir: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+  };
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    medir();
+    const obs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(medir);
+    obs?.observe(el);
+    // Roda vertical do mouse vira rolagem lateral (sem precisar de Shift).
+    const roda = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", roda, { passive: false });
+    return () => {
+      obs?.disconnect();
+      el.removeEventListener("wheel", roda);
+    };
+  }, []);
+
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [ativo]);
+
+  const andar = (dir: 1 | -1) => {
+    const el = ref.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: "smooth" });
+  };
+
+  const seta = (dir: 1 | -1, rotulo: string) => (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={rotulo}
+      title={rotulo}
+      onClick={() => andar(dir)}
+      className={`absolute top-0 bottom-0 z-10 flex w-9 cursor-pointer items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] ${
+        dir < 0
+          ? "left-0 bg-[var(--color-surface)] shadow-[6px_0_8px_-6px_rgb(0_0_0_/_0.3)]"
+          : "right-0 bg-[var(--color-surface)] shadow-[-6px_0_8px_-6px_rgb(0_0_0_/_0.3)]"
+      }`}
+    >
+      {dir < 0 ? <ChevronLeft className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+    </button>
+  );
+
+  return (
+    <div className="relative shrink-0 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+      {pontas.esq && seta(-1, rotuloAnterior)}
+      <div ref={ref} role="tablist" aria-label={nome} aria-orientation="horizontal" onScroll={medir} className="sem-barra flex gap-1 overflow-x-auto px-3">
+        {itens.map((i) => (
+          <button
+            key={i.id}
+            type="button"
+            role="tab"
+            aria-selected={ativo === i.id}
+            onClick={() => onIr(i.id)}
+            className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold ${
+              ativo === i.id
+                ? "border-[var(--color-primary)] text-[var(--color-primary)]"
+                : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
+            }`}
+          >
+            <i.icone className="h-4 w-4" aria-hidden="true" />
+            {i.rotulo}
+            {!!i.selo && <span className="rounded-full bg-[var(--color-surface-muted)] px-1.5 text-[10px] leading-4">{i.selo}</span>}
+          </button>
+        ))}
+      </div>
+      {pontas.dir && seta(1, rotuloSeguinte)}
+    </div>
+  );
+}
+
+/**
+ * Abas da obra numa barra à direita. Aberta mostra ícone e nome; recolhida, só os ícones
+ * (o nome aparece ao passar o mouse e é lido pelo leitor de tela).
+ */
+export function AbasLaterais({ nome, itens, ativo, onIr, aberta, largura, onAlternar, rotuloAlternar }: {
+  nome: string;
+  itens: ItemAba[];
+  ativo: string;
+  onIr: (id: string) => void;
+  aberta: boolean;
+  largura: number;
+  onAlternar: () => void;
+  rotuloAlternar: string;
 }) {
   return (
-    <div role="tablist" aria-label={nome} className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3">
-      {itens.map((i) => (
+    <aside
+      style={{ width: aberta ? largura : 60 }}
+      className="flex shrink-0 flex-col border-l border-[var(--color-border)] bg-[var(--color-surface)]"
+    >
+      <div className={`flex p-2 ${aberta ? "justify-end" : "justify-center"}`}>
         <button
-          key={i.id}
           type="button"
-          role="tab"
-          aria-selected={ativo === i.id}
-          onClick={() => onIr(i.id)}
-          className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-semibold ${
-            ativo === i.id
-              ? "border-[var(--color-primary)] text-[var(--color-primary)]"
-              : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
-          }`}
+          aria-label={rotuloAlternar}
+          title={rotuloAlternar}
+          aria-expanded={aberta}
+          onClick={onAlternar}
+          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
         >
-          <i.icone className="h-4 w-4" aria-hidden="true" />
-          {i.rotulo}
-          {!!i.selo && <span className="rounded-full bg-[var(--color-surface-muted)] px-1.5 text-[10px] leading-4">{i.selo}</span>}
+          {aberta ? <PanelRightClose className="h-4 w-4" aria-hidden="true" /> : <PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
         </button>
-      ))}
-    </div>
+      </div>
+      <div role="tablist" aria-label={nome} aria-orientation="vertical" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-3">
+        {itens.map((i) => {
+          const sel = ativo === i.id;
+          return (
+            <button
+              key={i.id}
+              type="button"
+              role="tab"
+              aria-selected={sel}
+              aria-label={aberta ? undefined : i.rotulo}
+              title={aberta ? undefined : i.rotulo}
+              onClick={() => onIr(i.id)}
+              className={`relative flex min-h-10 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg text-left text-[13px] font-semibold ${
+                aberta ? "px-3" : "justify-center"
+              } ${
+                sel
+                  ? "bg-[var(--color-surface-muted)] text-[var(--color-primary)] shadow-[inset_3px_0_0_var(--color-primary)]"
+                  : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
+              }`}
+            >
+              <i.icone className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {aberta && <span className="min-w-0 flex-1 truncate">{i.rotulo}</span>}
+              {!!i.selo &&
+                (aberta ? (
+                  <span className="rounded-full bg-[var(--color-background)] px-1.5 text-[10px] leading-4">{i.selo}</span>
+                ) : (
+                  <span className="absolute top-1 right-1 rounded-full bg-[var(--color-primary)] px-1 text-[9px] leading-3.5 text-[var(--color-on-primary)]">{i.selo}</span>
+                ))}
+            </button>
+          );
+        })}
+      </div>
+    </aside>
   );
 }
 

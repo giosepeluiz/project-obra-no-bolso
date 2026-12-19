@@ -6,10 +6,10 @@
 
 ### Fotos, medidas, equipamentos e notas das visitas de obra, no celular e no computador, sem perder nada.
 
-[![Versão](https://img.shields.io/badge/versão-0.14.0%20BETA-f59e0b?style=for-the-badge)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)
-[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)
-[![Linux](https://img.shields.io/badge/Linux-x64-fcc624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)
+[![Versão](https://img.shields.io/badge/versão-0.15.0%20BETA-f59e0b?style=for-the-badge)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.15.0)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.15.0)
+[![Linux](https://img.shields.io/badge/Linux-x64-fcc624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.15.0)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.15.0)
 [![Rust](https://img.shields.io/badge/Rust-núcleo-dea584?style=for-the-badge&logo=rust&logoColor=black)](https://www.rust-lang.org)
 [![Licença MIT](https://img.shields.io/badge/licença-MIT-6ccb5f?style=for-the-badge)](LICENSE)
 
@@ -56,7 +56,7 @@ Você abre a visita, tira as fotos, anota o que precisa e volta para casa com tu
 | 🪨 **Bancada e logística** | Rodatampos, rasgos, escorrimento, doseador, triturador, filtro de água e tomada de bancada |
 | 🏢 **Prédios com apartamentos** | Ordenação natural (`R/C`, `1º ESQ`, `2º DTO`…) e equipamentos por prédio ou por apartamento |
 | 📍 **Coordenadas sem susto** | Lê links do Google Maps, Waze e Apple Maps e avisa quando a coordenada parece estar sem o sinal de menos |
-| 🗑️ **Nada some de primeira** | Apagar manda para a Lixeira; esvaziar pede para digitar `LIMPAR`. Obras antigas vão para o Arquivo |
+| 🗑️ **Nada some de primeira** | Apagar manda para a Lixeira; para apagar de vez, segure o botão vermelho até a barra encher. Obras antigas vão para o Arquivo |
 | 🧾 **Relatório e exportação** | Relatório em PDF no PC e exportação para a pasta da obra, com resumo em texto |
 | 💬 **WhatsApp** | No Android, envie fotos e notas da visita direto para o WhatsApp |
 | 🧩 **Adapte ao seu trabalho** | Aba **Personalizar**: troque o "FO" por OS, Pedido ou o que quiser, some a sua própria base de equipamentos (JSON, CSV ou Excel), edite o checklist de conferência, escolha de quanto em quanto tempo sincronizar e baixe a planilha modelo |
@@ -70,10 +70,10 @@ Pegue a versão mais recente em **[Releases](https://github.com/giosepeluiz/proj
 
 | Sistema | Arquivo | Como usar |
 |---|---|---|
-| 🪟 **Windows 10/11** | [`ObraNoBolso-0.14.0-windows-x64-setup.exe`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.14.0/ObraNoBolso-0.14.0-windows-x64-setup.exe) | Instalador com assistente. Abra e siga os passos |
-| 🪟 **Windows 10/11** | [`ObraNoBolso-0.14.0-windows-x64-portatil.zip`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.14.0/ObraNoBolso-0.14.0-windows-x64-portatil.zip) | Descompacte e abra o programa, sem instalar |
-| 🐧 **Linux (x64)** | [`ObraNoBolso-0.14.0-linux-x64.tar.gz`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.14.0/ObraNoBolso-0.14.0-linux-x64.tar.gz) | Descompacte e rode `./obra-no-bolso` (veja abaixo) |
-| 📱 **Android 8.0+** | [`ObraNoBolso-0.14.0-android-debug.apk`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.14.0/ObraNoBolso-0.14.0-android-debug.apk) | Baixe no celular e toque para instalar |
+| 🪟 **Windows 10/11** | [`ObraNoBolso-0.15.0-windows-x64-setup.exe`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.15.0/ObraNoBolso-0.15.0-windows-x64-setup.exe) | Instalador com assistente. Abra e siga os passos |
+| 🪟 **Windows 10/11** | [`ObraNoBolso-0.15.0-windows-x64-portatil.zip`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.15.0/ObraNoBolso-0.15.0-windows-x64-portatil.zip) | Descompacte e abra o programa, sem instalar |
+| 🐧 **Linux (x64)** | [`ObraNoBolso-0.15.0-linux-x64.tar.gz`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.15.0/ObraNoBolso-0.15.0-linux-x64.tar.gz) | Descompacte e rode `./obra-no-bolso` (veja abaixo) |
+| 📱 **Android 8.0+** | [`ObraNoBolso-0.15.0-android-debug.apk`](https://github.com/giosepeluiz/project-obra-no-bolso/releases/download/v0.15.0/ObraNoBolso-0.15.0-android-debug.apk) | Baixe no celular e toque para instalar |
 
 > [!WARNING]
 > **Na primeira vez, o Windows pode mostrar um aviso azul ("O Windows protegeu o computador").** Isso acontece com todo programa sem assinatura digital paga, e nesta fase beta os arquivos ainda não têm uma. Clique em **Mais informações → Executar assim mesmo**.
@@ -82,7 +82,7 @@ Pegue a versão mais recente em **[Releases](https://github.com/giosepeluiz/proj
 >
 > 💡 **Para conferir o arquivo:** compare o hash com o `checksums.sha256` dos anexos da release.
 > ```powershell
-> Get-FileHash .\ObraNoBolso-0.14.0-windows-x64-setup.exe -Algorithm SHA256
+> Get-FileHash .\ObraNoBolso-0.15.0-windows-x64-setup.exe -Algorithm SHA256
 > ```
 
 ### 🐧 No Linux
@@ -93,8 +93,8 @@ Instale as bibliotecas de janela e extraia o pacote:
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1   # Debian / Ubuntu / Mint
 sudo dnf install webkit2gtk4.1 gtk3 libayatana-appindicator-gtk3             # Fedora
 
-tar -xzf ObraNoBolso-0.14.0-linux-x64.tar.gz
-cd ObraNoBolso-0.14.0-linux-x64
+tar -xzf ObraNoBolso-0.15.0-linux-x64.tar.gz
+cd ObraNoBolso-0.15.0-linux-x64
 ./obra-no-bolso                                                              # abre o programa
 sha256sum -c checksums.sha256 --ignore-missing                               # (opcional) confere o arquivo
 ```
@@ -106,6 +106,20 @@ Há também um `obra-no-bolso.desktop` na pasta, para criar um atalho no menu. O
 ## 📱 Versão para Android
 
 O app de Android é o que vai com você para a obra: câmera em sequência (zoom, lanterna e troca de lente), scanner de documentos para o desenho técnico, GPS e envio ao WhatsApp. O PC é onde você organiza, revisa e gera o relatório.
+
+<p align="center">
+<img src="docs/screenshots/android-01-lista.png" width="200" alt="Lista de obras no Android">
+<img src="docs/screenshots/android-02-fotos.png" width="200" alt="Fotos da obra no Android">
+<img src="docs/screenshots/android-03-notas.png" width="200" alt="Notas da obra no Android">
+<img src="docs/screenshots/android-04-equipamentos.png" width="200" alt="Equipamentos no Android">
+</p>
+<p align="center">
+<img src="docs/screenshots/android-05-nova-retificacao.png" width="200" alt="Nova retificação no Android">
+<img src="docs/screenshots/android-06-tema-escuro.png" width="200" alt="Lista de obras no tema escuro">
+<img src="docs/screenshots/android-07-sobre.png" width="200" alt="Tela Sobre no Android">
+</p>
+
+O botão **+** no meio da barra de baixo muda conforme a tela: nova obra na lista, câmera nas fotos, nova nota nas notas e novo equipamento nos equipamentos.
 
 | | 🖥️ PC (Windows e Linux) | 📱 Android |
 |---|---|---|
@@ -122,6 +136,8 @@ O app de Android é o que vai com você para a obra: câmera em sequência (zoom
 ## 📖 Como funciona, passo a passo
 
 ### 1. Cadastrar a visita
+
+<img src="docs/screenshots/12-nova-retificacao.png" width="760" alt="Nova retificação no computador">
 
 1. Clique em **Adicionar Retificação** e preencha cliente, FO (ou o nome de código que você escolheu), orçamento, material, espessura, frente e morada. Se usa planilha, importe a agenda em **Configurações → Opções do app**.
 2. Cole a localização (coordenada ou link do Maps) ou grave pelo GPS no celular. O app mostra o link no padrão `coordenadas.arqueirover.de` e avisa se faltar o sinal de menos.
@@ -174,8 +190,12 @@ A ideia é que a empresa ou a pessoa adapte o app ao próprio trabalho. **Se voc
 - **Minha base de equipamentos:** importe um arquivo **JSON, CSV ou Excel**; ele é **somado** à base oficial, nunca a substitui. Os botões **Baixar exemplo JSON** e **Baixar exemplo Excel** trazem um modelo no idioma do app.
 - **Checklist de conferência:** renomeie, oculte, reordene ou adicione itens e grupos; dá para voltar à lista padrão.
 - **Sincronização:** automática (padrão), de 5 em 5, 15, 30 ou 60 minutos, **1 vez por dia ao abrir o app** ou só quando você pedir.
+- **Base de encastres:** baixada **sempre que o app abre** (padrão), 1 vez por dia, 1 vez por semana ou só quando você pedir.
 - **Planilha modelo:** baixe a planilha de retificações crua (semanas, dias e colunas que o app lê) para usar no Google Sheets.
 - **Logotipo da empresa:** aparece nos relatórios.
+- **Seções da obra (PC):** abas no topo (padrão) ou numa barra à direita. As barras laterais podem ser recolhidas e as divisórias mudam a largura de cada bloco, que acompanha o tamanho da janela.
+
+<img src="docs/screenshots/13-barra-direita.png" width="760" alt="Seções da obra numa barra à direita">
 
 <img src="docs/screenshots/11-menu-direito.png" width="760" alt="Menu do botão direito na lista de obras">
 
@@ -185,9 +205,21 @@ No PC, clique com o **botão direito** numa obra da lista para **editar, selecio
 
 - **⚙ Configurações:** tema (sistema, claro ou escuro), tamanho da fonte, idioma, animações, Google Drive, planilhas, atualizações e a tela **Sobre**.
 
-> 💾 **Nada se perde de primeira:** apagar manda a obra ou a foto para a **Lixeira**, e só esvaziá-la (digitando `LIMPAR`) apaga de verdade. As edições guardam versões anteriores.
+<img src="docs/screenshots/14-tema-escuro.png" width="760" alt="Tema escuro no computador">
+
+> 💾 **Nada se perde de primeira:** apagar manda a obra ou a foto para a **Lixeira**, e só esvaziá-la (segurando o botão vermelho até a barra encher) apaga de verdade. As edições guardam versões anteriores.
 
 ## 🕰️ Histórico de versões
+
+### ✋ Versão 0.15: "Segure para apagar" · 0.15.0
+**Release: [v0.15.0](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.15.0)** · 🪟 Windows · 🐧 Linux · 📱 Android
+
+- **Apagar segurando o botão:** sem confirmação dupla e sem digitar `LIMPAR`; um toque rápido só avisa.
+- **Excluir equipamento no Android**, na edição ou segurando o item na lista.
+- **A planilha não cria mais equipamento vazio** a partir de "OBRA" ou "DO CLIENTE".
+- **Base de encastres atualizada sempre que o app abre**, com outras opções em Personalizar.
+- **Android mais limpo:** barra do topo da obra, abas de Ajustes só com ícones, atualização em Sobre e uma página de Privacidade nova.
+- **Visual novo:** no Android, barra de baixo com o **+** em destaque; no PC, barra de ícones à esquerda, painéis arredondados, barras recolhíveis e opção de seções à direita. Menus com fundo bem separado nos dois.
 
 ### 🧩 Versão 0.14: "Do seu jeito" · 0.14.0
 **Release: [v0.14.0](https://github.com/giosepeluiz/project-obra-no-bolso/releases/tag/v0.14.0)** · 🪟 Windows · 🐧 Linux · 📱 Android
@@ -280,7 +312,7 @@ Prefere só avisar? Abra uma **[Issue](https://github.com/giosepeluiz/project-ob
 <tr>
 <td>
 
-Criado por **Giosepe Luiz dos Santos**, com a ajuda do **Anthropic Claude Opus**, do **Claude Sonnet 5.5** (Claude Code) e do **Gemini**.
+Criado por **Giosepe Luiz dos Santos**, com a ajuda do **Anthropic Claude Opus 5.5**, do **Claude Sonnet 5.5** (Claude Code) e do **Google Gemini Neon**.
 
 [![Instagram](https://img.shields.io/badge/Instagram-giosepeluiz-E4405F?style=flat-square&logo=instagram&logoColor=white)](https://instagram.com/giosepeluiz)
 [![GitHub](https://img.shields.io/badge/GitHub-giosepeluiz-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/giosepeluiz)

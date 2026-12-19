@@ -158,6 +158,18 @@ fn configuracao_recusa_valores_fora_do_permitido() {
         salvar_config_impl(&estado, c).unwrap();
     }
 
+    // Base de encastres: só a pedido, por dia ou por semana (ausente = ao abrir).
+    for errado in [1, 60, 99_999] {
+        let mut c = base.clone();
+        c.intervalo_base_min = Some(ChaveConfig::nova(errado, "pc", t));
+        assert!(salvar_config_impl(&estado, c).is_err(), "{errado} devia ser recusado");
+    }
+    for ok in [0, 1440, 10080] {
+        let mut c = base.clone();
+        c.intervalo_base_min = Some(ChaveConfig::nova(ok, "pc", t));
+        salvar_config_impl(&estado, c).unwrap();
+    }
+
     let mut itens = itens_conferencia_padrao();
     let mut c = base.clone();
     itens.push(itens[0].clone()); // id repetido

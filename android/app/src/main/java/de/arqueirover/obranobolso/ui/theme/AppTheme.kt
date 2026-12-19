@@ -46,7 +46,17 @@ private val EsquemaClaro = lightColorScheme(
     surfaceVariant = Color(0xFFECE9E1),
     onSurfaceVariant = Color(0xFF525A66),
     outline = Color(0xFFD7D3C9),
+    outlineVariant = Color(0xFFC9C3B6),
     error = VermelhoErro,
+    // Camadas elevadas (menus, diálogos, folhas): sempre distintas do fundo bege e dos cartões.
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFBFAF6),
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White,
+    // Cartões (Card) usam esta cor: branco para se destacar do fundo bege.
+    surfaceContainerHighest = Color.White,
+    surfaceBright = Color.White,
+    surfaceDim = Color(0xFFE6E2D8),
 )
 
 private val EsquemaEscuro = darkColorScheme(
@@ -61,7 +71,16 @@ private val EsquemaEscuro = darkColorScheme(
     surfaceVariant = Color(0xFF2B3039),
     onSurfaceVariant = Color(0xFFA9B2C0),
     outline = Color(0xFF353B45),
+    outlineVariant = Color(0xFF4A5260),
     error = Color(0xFFF97066),
+    // No escuro, cada camada acima fica um pouco mais clara, para menus não sumirem na tela.
+    surfaceContainerLowest = Color(0xFF14171B),
+    surfaceContainerLow = Color(0xFF1E2228),
+    surfaceContainer = Color(0xFF282C34),
+    surfaceContainerHigh = Color(0xFF30353E),
+    surfaceContainerHighest = Color(0xFF383E48),
+    surfaceBright = Color(0xFF383E48),
+    surfaceDim = Color(0xFF14171B),
 )
 
 fun fatorFonte(chave: String): Float = when (chave) {

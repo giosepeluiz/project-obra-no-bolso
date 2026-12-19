@@ -276,6 +276,7 @@ pub fn merge_config(local: &ConfigSincronizada, remoto: &ConfigSincronizada) -> 
             &local.intervalo_sincronia_min,
             &remoto.intervalo_sincronia_min,
         ),
+        intervalo_base_min: merge_opcional(&local.intervalo_base_min, &remoto.intervalo_base_min),
         categorias_equipamento: merge_chave_config(
             &local.categorias_equipamento,
             &remoto.categorias_equipamento,

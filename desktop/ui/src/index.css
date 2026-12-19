@@ -29,6 +29,10 @@
   --color-foreground: #15191E;
   --color-muted-foreground: #525A66;
   --color-border: #D7D3C9;
+  /* Camadas por cima da tela (menus, submenus, diálogos): iguais ao Android. */
+  --color-elevated: #FFFFFF;
+  --color-border-strong: #C9C3B6;
+  --shadow-elevated: 0 12px 32px rgb(21 25 30 / 0.18), 0 2px 6px rgb(21 25 30 / 0.10);
 
   --status-ok-fg: #1E7A46;
   --status-ok-bg: #E6F4EC;
@@ -52,6 +56,9 @@
   --color-foreground: #F0F2F5;
   --color-muted-foreground: #A9B2C0;
   --color-border: #353B45;
+  --color-elevated: #30353E;
+  --color-border-strong: #4A5260;
+  --shadow-elevated: 0 14px 36px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.40);
 
   --status-ok-fg: #5CD08C;
   --status-ok-bg: #183324;
@@ -172,3 +179,34 @@ main > * {
     print-color-adjust: exact;
   }
 }
+
+/* Menus, submenus e diálogos sempre destacados do que está atrás, nos dois temas. */
+[role="menu"],
+[role="listbox"] {
+  background-color: var(--color-elevated) !important;
+  border-color: var(--color-border-strong) !important;
+  box-shadow: var(--shadow-elevated) !important;
+}
+[role="dialog"][aria-modal="true"]:not(.visor) {
+  backdrop-filter: blur(3px);
+}
+[role="dialog"][aria-modal="true"]:not(.visor) > div:first-child {
+  background-color: var(--color-elevated);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Painéis flutuantes da janela principal (barra de ícones, lista e área da obra). */
+.painel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgb(21 25 30 / 0.06), 0 4px 16px rgb(21 25 30 / 0.05);
+}
+[data-theme="escuro"] .painel {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.25);
+}
+
+/* Rolagem sem barra visível (as abas da obra usam setas e a roda do mouse). */
+.sem-barra { scrollbar-width: none; }
+.sem-barra::-webkit-scrollbar { display: none; }

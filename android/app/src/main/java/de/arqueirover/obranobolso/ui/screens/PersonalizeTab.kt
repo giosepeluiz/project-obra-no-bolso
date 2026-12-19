@@ -64,6 +64,7 @@ import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.core.CatalogoProprio
 import de.arqueirover.obranobolso.core.ChecklistConferencia
 import de.arqueirover.obranobolso.core.CodigoObra
+import de.arqueirover.obranobolso.core.IntervaloBase
 import de.arqueirover.obranobolso.core.IntervaloSincronia
 import de.arqueirover.obranobolso.core.ItemConferenciaCfg
 import de.arqueirover.obranobolso.core.RegrasLocal
@@ -194,28 +195,42 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
     // 2. Intervalo de sincronização
     TituloSecao(Icons.Rounded.Sync, stringResource(R.string.personalizar_sync_titulo))
     Text(stringResource(R.string.personalizar_sync_desc), style = MaterialTheme.typography.bodySmall)
-    Column(Modifier.selectableGroup()) {
-        IntervaloSincronia.OPCOES.forEach { min ->
-            val nome = when (min) {
-                IntervaloSincronia.AUTOMATICO -> stringResource(R.string.personalizar_sync_padrao)
-                IntervaloSincronia.MANUAL -> stringResource(R.string.personalizar_sync_manual)
-                IntervaloSincronia.UMA_VEZ_POR_DIA -> stringResource(R.string.personalizar_sync_dia)
-                60 -> stringResource(R.string.personalizar_sync_hora)
-                else -> stringResource(R.string.personalizar_sync_min).replace("{n}", min.toString())
-            }
-            Row(
-                Modifier.fillMaxWidth().selectable(
-                    selected = config.intervaloSincMin == min,
-                    onClick = { scope.launch { prefs.atualizarIntervaloSinc(min) } },
-                    role = Role.RadioButton,
-                ).padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = config.intervaloSincMin == min, onClick = null)
-                Text(nome, Modifier.padding(start = 12.dp))
-            }
+    val nomesSinc = IntervaloSincronia.OPCOES.map { min ->
+        min.toString() to when (min) {
+            IntervaloSincronia.AUTOMATICO -> stringResource(R.string.personalizar_sync_padrao)
+            IntervaloSincronia.MANUAL -> stringResource(R.string.personalizar_sync_manual)
+            IntervaloSincronia.UMA_VEZ_POR_DIA -> stringResource(R.string.personalizar_sync_dia)
+            60 -> stringResource(R.string.personalizar_sync_hora)
+            else -> stringResource(R.string.personalizar_sync_min).replace("{n}", min.toString())
         }
     }
+    CampoEscolha(
+        rotulo = stringResource(R.string.personalizar_sync_titulo),
+        valor = config.intervaloSincMin.toString(),
+        opcoes = nomesSinc,
+        onEscolher = { v -> v.toIntOrNull()?.let { scope.launch { prefs.atualizarIntervaloSinc(it) } } },
+        comVazio = false,
+    )
+    HorizontalDivider()
+
+    // 2b. Atualização da base de encastres
+    TituloSecao(Icons.Rounded.Sync, stringResource(R.string.personalizar_base_titulo))
+    Text(stringResource(R.string.personalizar_base_desc), style = MaterialTheme.typography.bodySmall)
+    val nomesBase = IntervaloBase.OPCOES.map { min ->
+        min.toString() to when (min) {
+            IntervaloBase.AO_ABRIR -> stringResource(R.string.personalizar_base_padrao)
+            IntervaloBase.POR_DIA -> stringResource(R.string.personalizar_base_dia)
+            IntervaloBase.POR_SEMANA -> stringResource(R.string.personalizar_base_semana)
+            else -> stringResource(R.string.personalizar_base_manual)
+        }
+    }
+    CampoEscolha(
+        rotulo = stringResource(R.string.personalizar_base_titulo),
+        valor = config.intervaloBaseMin.toString(),
+        opcoes = nomesBase,
+        onEscolher = { v -> v.toIntOrNull()?.let { scope.launch { prefs.atualizarIntervaloBase(it) } } },
+        comVazio = false,
+    )
     HorizontalDivider()
 
     // 3. Base própria de equipamentos

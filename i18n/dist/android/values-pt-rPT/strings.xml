@@ -134,6 +134,7 @@
     <string name="comum_nao" formatted="false">Não</string>
     <string name="comum_restaurar" formatted="false">Restaurar</string>
     <string name="comum_salvar" formatted="false">Guardar</string>
+    <string name="comum_segure_confirmar" formatted="false">Mantenha o botão premido até a barra encher para confirmar.</string>
     <string name="comum_sem_internet" formatted="false">Sem internet · tudo fica guardado neste telemóvel</string>
     <string name="comum_sim" formatted="false">Sim</string>
     <string name="comum_tentar_novamente" formatted="false">Tentar novamente</string>
@@ -281,11 +282,12 @@
     <string name="equipamentos_adicionar_categoria" formatted="false">+ Adicionar categoria</string>
     <string name="equipamentos_adicionar_informacoes" formatted="false">Adicionar informações</string>
     <string name="equipamentos_anexar_pdf" formatted="false">Anexar PDF</string>
-    <string name="equipamentos_confirmar_excluir" formatted="false">Eliminar este equipamento?</string>
+    <string name="equipamentos_confirmar_excluir" formatted="false">Eliminar este equipamento? As fotografias dele continuam na galeria.</string>
     <string name="equipamentos_confirmar_excluir_cat" formatted="false">Eliminar a categoria selecionada do catálogo? Equipamentos já guardados nesta obra são preservados.</string>
     <string name="equipamentos_copiar_todos" formatted="false">Copiar todos</string>
     <string name="equipamentos_editar_categoria" formatted="false">Editar categoria</string>
     <string name="equipamentos_escolher_texto" formatted="false">Que texto manter?</string>
+    <string name="equipamentos_excluir" formatted="false">Eliminar equipamento</string>
     <string name="equipamentos_excluir_categoria" formatted="false">Eliminar categoria</string>
     <string name="equipamentos_fornece_cliente" formatted="false">Cliente</string>
     <string name="equipamentos_fornece_nos" formatted="false">Nossa empresa</string>
@@ -399,6 +401,15 @@
     <string name="itens_tipo_simNao" formatted="false">Sim ou não</string>
     <string name="itens_tipo_resposta" formatted="false">Tipo de resposta</string>
     <string name="itens_tomada_adicionada" formatted="false">Tomada de bancada adicionada</string>
+    <string name="layout_expandir_abas" formatted="false">Expandir a barra da obra</string>
+    <string name="layout_mostrar_lista" formatted="false">Mostrar a lista de obras</string>
+    <string name="layout_mostrar_trilho" formatted="false">Mostrar a barra de ícones</string>
+    <string name="layout_ocultar_lista" formatted="false">Recolher a lista de obras</string>
+    <string name="layout_ocultar_trilho" formatted="false">Recolher a barra de ícones</string>
+    <string name="layout_recolher_abas" formatted="false">Recolher a barra da obra</string>
+    <string name="layout_redimensionar_abas" formatted="false">Arraste para mudar a largura da barra da obra</string>
+    <string name="layout_rolar_direita" formatted="false">Ver mais separadores</string>
+    <string name="layout_rolar_esquerda" formatted="false">Ver separadores anteriores</string>
     <string name="lista_adicionar_retificacao" formatted="false">Adicionar Retificação</string>
     <string name="lista_agenda_hoje" formatted="false">Agenda de hoje</string>
     <string name="lista_agrupar" formatted="false">Agrupar por</string>
@@ -443,7 +454,7 @@
     <string name="lixeira_col_obra" formatted="false">Obra</string>
     <string name="lixeira_col_tipo" formatted="false">Tipo</string>
     <string name="lixeira_confirmar_apagar" formatted="false">Apagar {n} item(ns) para sempre, com dados, fotos e notas? Vai libertar {espaco}. Não há como desfazer.</string>
-    <string name="lixeira_confirmar_limpar" formatted="false">Escreva LIMPAR para confirmar a eliminação definitiva.</string>
+    <string name="lixeira_confirmar_limpar" formatted="false">Tudo o que está na Reciclagem será apagado de vez, também do Drive. Mantenha o botão vermelho premido para confirmar.</string>
     <string name="lixeira_confirmar_restaurar" formatted="false">Restaurar {n} item(ns)?</string>
     <string name="lixeira_espaco" formatted="false">Vai libertar {espaco}.</string>
     <string name="lixeira_limpar" formatted="false">Limpar reciclagem</string>
@@ -513,6 +524,16 @@
     <string name="notas_ver_video" formatted="false">Ver vídeo</string>
     <string name="obra_origem_android" formatted="false">Criada no telemóvel</string>
     <string name="obra_origem_pc" formatted="false">Criada no PC</string>
+    <string name="personalizar_abas_desc" formatted="false">Onde ficam Fotos, Notas, Equipamentos e as outras secções quando uma obra está aberta. Vale só para este computador.</string>
+    <string name="personalizar_abas_direita" formatted="false">Barra à direita</string>
+    <string name="personalizar_abas_titulo" formatted="false">Secções da obra</string>
+    <string name="personalizar_abas_topo" formatted="false">Separadores no topo</string>
+    <string name="personalizar_base_desc" formatted="false">Quando a aplicação descarrega a lista de medidas de equipamentos. A cópia no aparelho continua a funcionar sem internet.</string>
+    <string name="personalizar_base_dia" formatted="false">1 vez por dia</string>
+    <string name="personalizar_base_manual" formatted="false">Só quando eu pedir</string>
+    <string name="personalizar_base_padrao" formatted="false">Sempre que a aplicação abre (padrão)</string>
+    <string name="personalizar_base_semana" formatted="false">1 vez por semana</string>
+    <string name="personalizar_base_titulo" formatted="false">Atualização da base de encastres</string>
     <string name="personalizar_check_adicionar" formatted="false">Adicionar item</string>
     <string name="personalizar_check_desc" formatted="false">Escolha o que é conferido antes de sair da obra: renomeie, oculte, reordene ou adicione itens.</string>
     <string name="personalizar_check_descer" formatted="false">Descer</string>
@@ -566,6 +587,25 @@
     <string name="predio_modo_equipamentos" formatted="false">Onde ficam os equipamentos</string>
     <string name="predio_no_predio" formatted="false">No prédio inteiro</string>
     <string name="predio_por_apartamento" formatted="false">Por apartamento</string>
+    <string name="priv_aparelho_texto" formatted="false">Obras, fotografias, vídeos, áudios, notas, desenhos, equipamentos, PDF, preferências e o logótipo da sua empresa ficam guardados só neste aparelho, em pastas privadas da aplicação. Usa tudo sem internet e sem conta.</string>
+    <string name="priv_aparelho_titulo" formatted="false">O que fica no seu aparelho</string>
+    <string name="priv_contato_texto" formatted="false">Dúvidas: contato@arqueirover.de. A política completa (PRIVACY.md) está no repositório do projeto, no GitHub, e muda junto com a aplicação.</string>
+    <string name="priv_contato_titulo" formatted="false">Contacto e política completa</string>
+    <string name="priv_controle_texto" formatted="false">Nomes, telefones e moradas dos seus clientes são seus. Pode editar, mover para a Reciclagem, exportar ou apagar de vez, na aplicação e no seu Drive. Como não guardamos cópia, exerce diretamente os direitos do RGPD e da LGPD: acesso, retificação, portabilidade e apagamento.</string>
+    <string name="priv_controle_titulo" formatted="false">O seu controlo</string>
+    <string name="priv_intro" formatted="false">Em poucas palavras: os seus dados são seus. A aplicação funciona no seu aparelho e só comunica com a internet quando você pede.</string>
+    <string name="priv_nada_texto" formatted="false">Não tem servidor próprio, não pede conta na aplicação, não mostra anúncios, não usa rastreadores e não recolhe estatísticas de utilização. Ninguém do Obra no Bolso recebe os seus dados.</string>
+    <string name="priv_nada_titulo" formatted="false">O que a aplicação não faz</string>
+    <string name="priv_permissoes_texto" formatted="false">Câmara: só ao fotografar, filmar ou digitalizar. Microfone: só ao gravar áudio ou vídeo. Localização (GPS): só quando toca em capturar, nunca em segundo plano. Para digitalizar PDF a aplicação usa o digitalizador do Google Play Services; a imagem é tratada no aparelho. A leitura de texto em etiquetas também é feita no aparelho.</string>
+    <string name="priv_permissoes_titulo" formatted="false">Permissões</string>
+    <string name="priv_rede_atualizacoes" formatted="false">Atualizações: a aplicação consulta as versões publicadas no GitHub, que pode registar o seu endereço IP. Nada seu é enviado.</string>
+    <string name="priv_rede_base" formatted="false">Base de equipamentos: descarregada do Google Drive da marmoraria sempre que a aplicação abre (ou no intervalo escolhido em Personalizar). Nada seu é enviado e a cópia funciona sem internet.</string>
+    <string name="priv_rede_drive" formatted="false">Google Drive e folhas de cálculo Google: só se ligar a sua conta. A aplicação usa a permissão mínima drive.file (apenas os ficheiros criados por ela) e lê, sem alterar, as folhas que escolher. Os dados vão direto do seu aparelho para o seu Drive.</string>
+    <string name="priv_rede_links" formatted="false">Ligações curtas de mapa: só quando cola uma. A aplicação segue a ligação para ler as coordenadas finais.</string>
+    <string name="priv_rede_mapas" formatted="false">Mapas e moradas: só quando captura ou vê a localização. Apenas as coordenadas são enviadas ao OpenStreetMap, para obter a morada aproximada.</string>
+    <string name="priv_rede_titulo" formatted="false">Quando a internet é usada</string>
+    <string name="priv_saida_texto" formatted="false">Descarregar uma fotografia guarda uma cópia em Imagens/Obra no Bolso, visível a outras aplicações com acesso às fotografias. Enviar para o WhatsApp entrega uma cópia ao WhatsApp; a partir daí valem as regras dele.</string>
+    <string name="priv_saida_titulo" formatted="false">O que sai da aplicação só por si</string>
     <string name="privacidade_resumo" formatted="false">O Obra no Bolso não tem servidor próprio nem recolhe dados pessoais, telemetria ou anúncios. Tudo fica guardado localmente neste ecrã e aparelho. Se optar por ligar a sua conta Google, os ficheiros são enviados diretamente para o seu próprio Google Drive com a permissão mínima drive.file. Pode exportar ou apagar os dados locais nas Definições. A lista de encastres é descarregada do Google Drive uma vez por dia, sem enviar dados seus.</string>
     <string name="relatorio_anexos" formatted="false">Anexos</string>
     <string name="relatorio_cliente" formatted="false">Cliente e local</string>
@@ -618,7 +658,7 @@
     <string name="scanner_tamanho" formatted="false">Tamanho do documento</string>
     <string name="scanner_tamanho_maximo" formatted="false">Área máxima do vidro</string>
     <string name="scanner_titulo" formatted="false">Digitalizar desenho técnico</string>
-    <string name="sobre_autoria" formatted="false">Desenvolvido por Giosepe Luiz dos Santos, com colaboração de Anthropic Claude Opus 4.6, Claude Sonnet 5.5 (Claude Code), Gemini e ferramentas de criação.</string>
+    <string name="sobre_autoria" formatted="false">Desenvolvido por Giosepe Luiz dos Santos, com colaboração de Anthropic Claude Opus 5.5, Claude Sonnet 5.5 (Claude Code), Google Gemini Neon e ferramentas de criação.</string>
     <string name="sobre_contato_email" formatted="false">E-mail</string>
     <string name="sobre_contato_facebook" formatted="false">Facebook</string>
     <string name="sobre_contato_github" formatted="false">GitHub</string>
@@ -642,7 +682,7 @@
     <string name="toast_arquivos_enviados" formatted="false">{n} ficheiro(s) adicionado(s) com sucesso.</string>
     <string name="toast_backup_exportado" formatted="false">Cópia local guardada ({n} obra(s)) em {destino}</string>
     <string name="toast_backup_importado" formatted="false">Cópia local importada com sucesso ({n} obra(s)).</string>
-    <string name="toast_equipamento_excluido" formatted="false">Equipamento apagado.</string>
+    <string name="toast_equipamento_excluido" formatted="false">Equipamento eliminado.</string>
     <string name="toast_equipamento_salvo" formatted="false">Equipamento guardado com sucesso.</string>
     <string name="toast_foto_excluida" formatted="false">Foto apagada.</string>
     <string name="toast_fotos_baixadas" formatted="false">{n} ficheiro(s) transferido(s) com sucesso para {destino}</string>

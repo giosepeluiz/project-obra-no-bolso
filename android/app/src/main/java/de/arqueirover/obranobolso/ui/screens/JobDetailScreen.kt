@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.MenuSuspenso
 import de.arqueirover.obranobolso.core.BaseEncastres
 import de.arqueirover.obranobolso.core.SincronizadorDrive
 import de.arqueirover.obranobolso.ui.theme.FormaBotao
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Kitchen
@@ -60,7 +62,6 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -133,7 +134,7 @@ private fun Opcao(icone: androidx.compose.ui.graphics.vector.ImageVector, texto:
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun DetalheObraScreen(
     obraId: String,
@@ -199,6 +200,7 @@ fun DetalheObraScreen(
     val msgObraConcluida = stringResource(R.string.toast_obra_concluida)
     val msgObraLixeira = stringResource(R.string.toast_obra_lixeira)
     val msgEquipSalvo = stringResource(R.string.toast_equipamento_salvo)
+    val msgEquipExcluido = stringResource(R.string.toast_equipamento_excluido)
     val msgLocSalva = stringResource(R.string.toast_localizacao_salva)
     fun notificarSeForaDeNotas() {
         ToastBus.sucesso(if (secao != "notas") msgNotaSalva else msgNotaAtualizada)
@@ -247,13 +249,23 @@ fun DetalheObraScreen(
                 onVoltar()
             },
             onAbrirCameraEquipamento = { eqId -> onAbrirCamera("equipamento", eqId) },
+            onExcluir = {
+                alvoEdicao?.let { alvo ->
+                    scope.launch {
+                        repository.excluirEquipamento(alvo)
+                        novoEquipamento = false
+                        equipamentoEditando = null
+                        ToastBus.sucesso(msgEquipExcluido)
+                    }
+                }
+            },
             onAbrirGaleriaFiltrada = { catId ->
                 filtroGaleria = "eq:$catId"
                 novoEquipamento = false
                 equipamentoEditando = null
                 irParaSecao("fotos")
             },
-            onConfirmar = { cat, rotulo, marca, modelo, medida, instalacao, referencia, observacao, fornecido, notaIdExistente, textoNota ->
+            onConfirmar = { cat, rotulo, marca, modelo, medida, instalacao, referencia, observacao, fornecido, notaIdExistente, textoNota, fotoIds ->
                 scope.launch {
                     val notaIdFinal = if (textoNota.isNotBlank()) {
                         val notaAtual = notaIdExistente?.let { nid -> notas.firstOrNull { it.id == nid } }
@@ -295,6 +307,7 @@ fun DetalheObraScreen(
                             instalacao = instalacao,
                             referencia = referencia,
                             notaId = notaIdFinal,
+                            fotoIds = fotoIds,
                         )
                     }
                     novoEquipamento = false
@@ -330,31 +343,35 @@ fun DetalheObraScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                // Título limpo: o nome da obra com a largura toda. Origem (PC ou celular) e estado do
+                // Drive ficam numa linha pequena embaixo, em vez de ícones soltos ao lado do nome.
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column {
                         Text(
                             obra.nome,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.titleLarge,
                         )
-                        Icon(
-                            imageVector = if (criadaNoPc) Icons.Rounded.Computer else Icons.Rounded.Smartphone,
-                            contentDescription = stringResource(if (criadaNoPc) R.string.obra_origem_pc else R.string.obra_origem_android),
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (driveLigado || obra.soPlanilha) {
-                            SeloDrive(
-                                estadoDriveDeObra(
-                                    driveObraJsonId = obra.driveObraJsonId,
-                                    sincronizadaVersao = obra.sincronizadaVersao,
-                                    versao = obra.versao,
-                                    temPendenciaMidia = obra.id in obrasComPendencia,
-                                    enviandoAgora = obra.id in obrasEnviando,
-                                    soPlanilha = obra.soPlanilha,
-                                ),
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(
+                                imageVector = if (criadaNoPc) Icons.Rounded.Computer else Icons.Rounded.Smartphone,
+                                contentDescription = stringResource(if (criadaNoPc) R.string.obra_origem_pc else R.string.obra_origem_android),
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (driveLigado || obra.soPlanilha) {
+                                SeloDrive(
+                                    estadoDriveDeObra(
+                                        driveObraJsonId = obra.driveObraJsonId,
+                                        sincronizadaVersao = obra.sincronizadaVersao,
+                                        versao = obra.versao,
+                                        temPendenciaMidia = obra.id in obrasComPendencia,
+                                        enviandoAgora = obra.id in obrasEnviando,
+                                        soPlanilha = obra.soPlanilha,
+                                    ),
+                                )
+                            }
                         }
                     }
                 },
@@ -363,22 +380,17 @@ fun DetalheObraScreen(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.comum_voltar))
                     }
                 },
+                // Início sempre à vista; o resto fica no menu ⋮.
                 actions = {
                     IconButton(onClick = onVoltar) {
                         Icon(Icons.Rounded.Home, contentDescription = stringResource(R.string.comum_inicio))
-                    }
-                    IconButton(onClick = { irParaSecao("conferencia") }) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.FactCheck,
-                            contentDescription = stringResource(R.string.aba_conferencia),
-                            tint = if (secao == "conferencia") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
                     }
                     Box {
                         IconButton(onClick = { menuTopo = true }) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.comum_mais))
                         }
-                        DropdownMenu(expanded = menuTopo, onDismissRequest = { menuTopo = false }) {
+                        MenuSuspenso(expanded = menuTopo, onDismissRequest = { menuTopo = false }) {
+                            Opcao(Icons.AutoMirrored.Rounded.FactCheck, R.string.aba_conferencia) { menuTopo = false; irParaSecao("conferencia") }
                             if (obra.tipo == "predio") {
                                 Opcao(Icons.Rounded.Apartment, R.string.aba_predio) { menuTopo = false; irParaSecao("predio") }
                             }
@@ -669,7 +681,39 @@ fun DetalheObraScreen(
                     }
                     if (equipamentos.isEmpty()) Vazio(Icons.Rounded.Kitchen, stringResource(R.string.equipamentos_vazio))
                     equipamentos.forEach { eq ->
-                        Card(Modifier.fillMaxWidth()) {
+                        var menuEquip by remember(eq.id) { mutableStateOf(false) }
+                        var excluirEquip by remember(eq.id) { mutableStateOf(false) }
+                        if (excluirEquip) {
+                            DuplaConfirmacao(
+                                pergunta = stringResource(R.string.equipamentos_confirmar_excluir),
+                                onConfirmar = {
+                                    excluirEquip = false
+                                    scope.launch {
+                                        repository.excluirEquipamento(eq)
+                                        ToastBus.sucesso(msgEquipExcluido)
+                                    }
+                                },
+                                onFechar = { excluirEquip = false },
+                            )
+                        }
+                        Card(
+                            Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(onClick = {}, onLongClick = { menuEquip = true }),
+                        ) {
+                            // Segurar o item abre o menu com Editar e Excluir.
+                            MenuSuspenso(expanded = menuEquip, onDismissRequest = { menuEquip = false }) {
+                                Opcao(Icons.Rounded.Edit, R.string.comum_editar) {
+                                    menuEquip = false
+                                    equipamentoEditando = eq
+                                    tipoInicial = eq.categoriaId
+                                    novoEquipamento = true
+                                }
+                                Opcao(Icons.Rounded.Delete, R.string.equipamentos_excluir) {
+                                    menuEquip = false
+                                    excluirEquip = true
+                                }
+                            }
                             Column(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),

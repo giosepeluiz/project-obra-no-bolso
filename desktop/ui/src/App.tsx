@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invalidarCacheObra } from "./photoCache";
-import { Archive, ArrowUpDown, Check, CheckCheck, CheckSquare, ClipboardList, Filter, HardDrive, Layers, ListChecks, Pencil, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
+import { Archive, ArrowUpDown, Check, CheckCheck, CheckSquare, ChevronsLeft, ClipboardList, Filter, HardDrive, Layers, ListChecks, PanelLeftClose, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
 import { MenuContexto, type EstadoMenuContexto } from "./components/ContextMenu";
 import { RotuloCodigoContext, codigoComRotulo, rotuloDaConfig } from "./jobLabel";
-import { BotaoIcone, DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio, botaoPrimario } from "./components/ui";
+import { BotaoIcone, DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio } from "./components/ui";
 import { notificarAviso, notificarErro, notificarSucesso, ToastContainer } from "./components/Toast";
-import { Divisor, useLarguraLateral } from "./components/Divider";
+import { Divisor } from "./components/Divider";
+import { LAYOUT_PADRAO, LIMITES, larguraEmPx, limitar, mudarLayout, useLarguraJanela, useLayout } from "./layout";
 import type { ApiDesktop, EquipamentoPayload, NotaDesenhoPayload, NovaObraPayload } from "./api/tauri";
 import type {
   ItemChecklist,
@@ -56,7 +57,10 @@ export function App({ api }: AppProps) {
   const [obraSelecionadaId, setObraSelecionadaId] = useState<string | null>(null);
   const [visao, setVisao] = useState<"obras" | "arquivo" | "lixeira">("obras");
   const [busca, setBusca] = useState("");
-  const lateral = useLarguraLateral();
+  // Barras recolhíveis e largura da lista proporcional à janela (com mínimo e máximo).
+  const layout = useLayout();
+  const janela = useLarguraJanela();
+  const larguraLista = larguraEmPx(layout.listaFracao, janela, LIMITES.lista);
   const [filtro, setFiltro] = useState<FiltroLista>("todas");
   const [agrupamento, setAgrupamento] = useState<AgrupamentoLista>("data");
   const [ordem, setOrdem] = useState<OrdemLista>("data_asc");
@@ -234,13 +238,24 @@ export function App({ api }: AppProps) {
     return () => window.clearInterval(relogio);
   }, []);
 
-  // Base de encastres: ao abrir e de hora a hora; o próprio comando só descarrega uma vez por dia.
+  // Base de encastres, conforme Personalizar: sem escolha = sempre que o app abre; 1440 = uma vez
+  // por dia; 10080 = uma vez por semana; 0 = só quando a pessoa pedir.
+  const intervaloBase = bootstrap?.config.baseRefreshMinutes?.value;
+  const configCarregada = bootstrap !== null;
+  const baseAoAbrir = useRef(false);
   useEffect(() => {
-    const atualizar = () => void api.atualizarBase(false).catch(() => {});
-    atualizar();
-    const relogio = window.setInterval(atualizar, 3_600_000);
+    if (!configCarregada || baseAoAbrir.current) return;
+    baseAoAbrir.current = true;
+    if (intervaloBase === 0) return;
+    const tentar = intervaloBase === undefined ? api.atualizarBase(true) : api.atualizarBase(false, intervaloBase);
+    void tentar.catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configCarregada]);
+  useEffect(() => {
+    if (!configCarregada || !intervaloBase) return;
+    const relogio = window.setInterval(() => void api.atualizarBase(false, intervaloBase).catch(() => {}), 3_600_000);
     return () => window.clearInterval(relogio);
-  }, []);
+  }, [configCarregada, intervaloBase, api]);
 
   const gruposObras = useMemo(() => {
     if (!bootstrap) return [];
@@ -419,18 +434,86 @@ export function App({ api }: AppProps) {
 
   return (
     <RotuloCodigoContext.Provider value={rotuloCodigo}>
-    <div className="relative flex h-screen w-screen overflow-hidden bg-[var(--color-background)] text-[var(--color-foreground)]">
-      {/* Barra lateral fixa Fluent */}
-      <aside style={{ width: lateral.largura }} className="flex max-w-[60vw] shrink-0 flex-col bg-[var(--color-surface)]">
+    <div className="relative flex h-screen w-screen gap-3 overflow-hidden bg-[var(--color-background)] p-3 text-[var(--color-foreground)]">
+      {/* Barra de ícones: logotipo, ação principal em destaque e destinos (igual à barra do Android). */}
+      {layout.trilhoAberto && (
+      <nav aria-label={t("app.nome")} className="painel anim-entrar flex w-[72px] shrink-0 flex-col items-center gap-2 py-4">
+        {logotipoEmpresaUrl ? (
+          <img src={logotipoEmpresaUrl} alt={t("logo.empresa")} className="logo-empresa mb-2 h-10 w-12 object-contain" />
+        ) : (
+          <img src="/brand/symbol-128.png" alt={t("app.nome")} className="mb-2 h-10 w-10 object-contain" />
+        )}
+        <button
+          type="button"
+          aria-label={t("lista.adicionar_retificacao")}
+          title={t("lista.adicionar_retificacao")}
+          onClick={() => setModalNovaObra(true)}
+          className="mb-3 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[0_6px_16px_rgb(31_58_95_/_0.35)] ring-4 ring-[var(--color-surface)] hover:opacity-95"
+        >
+          <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
+        </button>
+        {(
+          [
+            ["obras", t("nav.obras"), ClipboardList, 0],
+            ["arquivo", t("nav.arquivo"), Archive, bootstrap.jobs.filter((o) => arquivada(o.cycleAt)).length],
+            ["lixeira", t("lixeira.titulo"), Trash2, lixeira.items.length],
+            ["config", t("config.titulo"), Settings, 0],
+          ] as const
+        ).map(([id, rotulo, Icone, quantos]) => {
+          const ativo = id === (modalConfig ? "config" : visao);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-label={rotulo}
+              title={rotulo}
+              aria-current={ativo ? "page" : undefined}
+              onClick={() => (id === "config" ? setModalConfig(true) : setVisao(id))}
+              className={`relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl ${id === "config" ? "order-last" : ""} ${
+                ativo ? "bg-[#1F3A5F] text-[#F2B705] shadow-sm" : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
+              }`}
+            >
+              <Icone className="h-5 w-5" aria-hidden="true" />
+              {!!quantos && (
+                <span className="absolute -top-1 -right-1 rounded-full bg-[var(--color-accent-warm)] px-1.5 text-[10px] leading-4 font-bold text-[var(--color-on-accent-warm)]">
+                  {quantos}
+                </span>
+              )}
+            </button>
+          );
+        })}
+        {/* Recolher ou mostrar a lista de obras (fica sempre aqui, para nunca ficar sem saída). */}
+        <button
+          type="button"
+          aria-label={layout.listaAberta ? t("layout.ocultar_lista") : t("layout.mostrar_lista")}
+          title={layout.listaAberta ? t("layout.ocultar_lista") : t("layout.mostrar_lista")}
+          aria-expanded={layout.listaAberta}
+          onClick={() => mudarLayout({ listaAberta: !layout.listaAberta })}
+          className="mt-auto inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
+        >
+          {layout.listaAberta ? <PanelLeftClose className="h-5 w-5" aria-hidden="true" /> : <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />}
+        </button>
+      </nav>
+      )}
+
+      {/* Lista de obras num painel próprio */}
+      {layout.listaAberta && (<>
+      <aside style={{ width: larguraLista }} className="painel flex shrink-0 flex-col overflow-hidden">
         <div className="border-b border-[var(--color-border)] p-4">
           <div className="flex items-center gap-2.5">
-            {logotipoEmpresaUrl ? (
-              <img src={logotipoEmpresaUrl} alt={t("logo.empresa")} className="logo-empresa h-9 max-w-[96px]" />
-            ) : (
-              <img src="/brand/symbol-128.png" alt={t("app.nome")} className="h-9 w-9 object-contain" />
-            )}
+            {/* Recolher ou mostrar a barra de ícones. */}
+            <button
+              type="button"
+              aria-label={layout.trilhoAberto ? t("layout.ocultar_trilho") : t("layout.mostrar_trilho")}
+              title={layout.trilhoAberto ? t("layout.ocultar_trilho") : t("layout.mostrar_trilho")}
+              aria-expanded={layout.trilhoAberto}
+              onClick={() => mudarLayout({ trilhoAberto: !layout.trilhoAberto })}
+              className="-ml-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
+            >
+              <ChevronsLeft className={`h-4 w-4 transition-transform ${layout.trilhoAberto ? "" : "rotate-180"}`} aria-hidden="true" />
+            </button>
             <div className="min-w-0 flex-1">
-              <p className="font-marca truncate text-base text-[var(--color-foreground)]">
+              <p className="font-marca truncate text-lg text-[var(--color-foreground)]">
                 <span className="font-bold">Obra</span>{" "}
                 <span className="font-normal">no</span>{" "}
                 <span className="font-bold">Bolso</span>
@@ -445,15 +528,6 @@ export function App({ api }: AppProps) {
               </p>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setModalNovaObra(true)}
-            className={`mt-3 w-full py-2.5 ${botaoPrimario}`}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t("lista.adicionar_retificacao")}
-          </button>
 
           <div className="relative mt-3">
             <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[var(--color-muted-foreground)]" />
@@ -658,9 +732,9 @@ export function App({ api }: AppProps) {
                                 setObraSelecionadaId(o.id);
                               }
                             }}
-                            className={`w-full cursor-pointer rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                            className={`w-full cursor-pointer rounded-xl border px-3 py-2.5 text-left transition-colors ${
                               ativa
-                                ? "border-[var(--color-primary)] bg-[var(--status-info-bg)]"
+                                ? "border-transparent bg-[var(--status-info-bg)] shadow-[inset_3px_0_0_var(--color-primary)]"
                                 : "border-transparent hover:bg-[var(--color-surface-muted)]"
                             }`}
                           >
@@ -691,43 +765,19 @@ export function App({ api }: AppProps) {
           )}
         </nav>
 
-        <div role="navigation" aria-label={t("app.nome")} className="flex shrink-0 items-center justify-around border-t border-[var(--color-border)] p-2">
-          {(
-            [
-              ["obras", t("nav.obras"), ClipboardList, 0],
-              ["arquivo", t("nav.arquivo"), Archive, bootstrap.jobs.filter((o) => arquivada(o.cycleAt)).length],
-              ["lixeira", t("lixeira.titulo"), Trash2, lixeira.items.length],
-              ["config", t("config.titulo"), Settings, 0],
-            ] as const
-          ).map(([id, rotulo, Icone, quantos]) => {
-            const ativo = id === (modalConfig ? "config" : visao);
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-label={rotulo}
-                title={rotulo}
-                aria-current={ativo ? "page" : undefined}
-                onClick={() => (id === "config" ? setModalConfig(true) : setVisao(id))}
-                className={`relative inline-flex h-9 w-12 cursor-pointer items-center justify-center rounded-lg ${
-                  ativo ? "bg-[var(--status-info-bg)] text-[var(--color-primary)]" : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)]"
-                }`}
-              >
-                <Icone className="h-[18px] w-[18px]" aria-hidden="true" />
-                {!!quantos && (
-                  <span className="absolute -top-0.5 right-0.5 rounded-full bg-[var(--color-accent-warm)] px-1.5 text-[10px] leading-4 font-bold text-[var(--color-on-accent-warm)]">
-                    {quantos}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
       </aside>
-      <Divisor rotulo={t("lista.redimensionar")} {...lateral} />
+      <Divisor
+        rotulo={t("lista.redimensionar")}
+        largura={larguraLista}
+        min={LIMITES.lista.min}
+        max={LIMITES.lista.max}
+        mudar={(px) => mudarLayout({ listaFracao: limitar(px, LIMITES.lista.min, LIMITES.lista.max) / janela })}
+        redefinir={() => mudarLayout({ listaFracao: LAYOUT_PADRAO.listaFracao })}
+      />
+      </>)}
 
       {/* Área principal */}
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="painel flex min-w-0 flex-1 flex-col overflow-hidden">
         {visao === "lixeira" ? (
           <LixeiraView
             lixeira={lixeira}

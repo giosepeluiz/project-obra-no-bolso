@@ -48,11 +48,14 @@ object BaseEncastres {
 
     fun total(context: Context): Int = ficheiro(context).takeIf { it.isFile }?.let { Catalogo.lerBase(it.readText()).size } ?: 0
 
-    /** Sem [forcar], só vai à internet se a cópia tiver mais de um dia. Lança se falhar. */
-    suspend fun atualizar(context: Context, forcar: Boolean) = withContext(Dispatchers.IO) {
+    /**
+     * Sem [forcar], só vai à internet se a cópia for mais velha que [validadeMs] (padrão: um dia).
+     * Lança se falhar.
+     */
+    suspend fun atualizar(context: Context, forcar: Boolean, validadeMs: Long = UM_DIA) = withContext(Dispatchers.IO) {
         travaEscrita.withLock {
             val quando = atualizadaEm(context)
-            if (!forcar && quando != null && System.currentTimeMillis() - quando < UM_DIA) return@withLock
+            if (!forcar && quando != null && System.currentTimeMillis() - quando < validadeMs) return@withLock
             val texto = descarregarSeguro(URL(URL_BASE))
             check(Catalogo.lerBase(texto).isNotEmpty())
             val destino = ficheiro(context)

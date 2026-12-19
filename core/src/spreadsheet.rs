@@ -302,7 +302,11 @@ pub fn normalizar_cabecalho(s: &str) -> String {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EquipamentoPlanilha {
+    /// A célula menciona o equipamento (qualquer coisa que não seja "não", "-" ou vazio).
     pub presente: bool,
+    /// Há dado de verdade (modelo ou medida de corte). "OBRA", "DO CLIENTE" etc. não contam:
+    /// só com informação o equipamento entra no app.
+    pub tem_informacao: bool,
     pub fornecido_empresa: bool,
     pub modelo: String,
     pub medida_corte: String,
@@ -354,6 +358,7 @@ pub fn interpretar_equipamento_planilha(
     if negativos.contains(&norm.as_str()) {
         return EquipamentoPlanilha {
             presente: false,
+            tem_informacao: false,
             fornecido_empresa: false,
             modelo: String::new(),
             medida_corte: String::new(),
@@ -385,19 +390,23 @@ pub fn interpretar_equipamento_planilha(
         }
     });
 
-    let marcadores_genericos = [
-        "OBRA", "SIM", "S", "X", "OK", "TRUE", "CLIENTE", "DO CLIENTE", "NO CLIENTE",
-        "NOSSA", "NOSSA EMPRESA", "EMPRESA", "FORNECIDO", "FORNECIDA", "FORNECIDO PELA EMPRESA",
-        "1", "2",
+    // Palavras que só dizem "de quem é" ou "onde fica", sem identificar o equipamento.
+    // Se a célula tiver só estas palavras (ex.: "OBRA", "DO CLIENTE", "NA OBRA, pousado"),
+    // não há modelo.
+    let palavras_genericas = [
+        "OBRA", "SIM", "S", "X", "OK", "TRUE", "CLIENTE", "DO", "DA", "DE", "NO", "NA", "PELO",
+        "PELA", "A", "E", "EM", "CARGO", "NOSSA", "NOSSO", "EMPRESA", "FORNECIDO", "FORNECIDA",
+        "FORNECE", "FORNECER", "FABRICA", "STOCK", "BANCADA", "1", "2",
     ];
-    let modelo = if marcadores_genericos.contains(&norm.as_str()) {
-        String::new()
-    } else {
-        limpo.to_string()
-    };
+    let so_generico = tokens.iter().all(|t| {
+        palavras_genericas.contains(t) || !normalizar_instalacao_planilha(t).is_empty()
+    });
+    let modelo = if so_generico { String::new() } else { limpo.to_string() };
+    let tem_informacao = !modelo.is_empty() || !medida_corte.trim().is_empty();
 
     EquipamentoPlanilha {
         presente: true,
+        tem_informacao,
         fornecido_empresa,
         modelo,
         medida_corte,

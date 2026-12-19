@@ -180,7 +180,10 @@ object LeitorPlanilha {
     }
 
     data class EquipamentoPlanilhaInfo(
+        /** A célula menciona o equipamento (qualquer coisa que não seja "não", "-" ou vazio). */
         val presente: Boolean,
+        /** Há modelo ou medida de verdade. "OBRA", "DO CLIENTE" etc. não contam e não criam item. */
+        val temInformacao: Boolean,
         val fornecidoEmpresa: Boolean,
         val modelo: String,
         val medidaCorte: String,
@@ -211,7 +214,7 @@ object LeitorPlanilha {
         val instFinal = instDaCelula.ifEmpty { normalizarInstalacao(instalacaoCol) }
         val negativos = setOf("", "-", "--", "NAO", "N/A", "NA", "NENHUM", "NENHUMA", "SEM", "0", "FALSE", "NO")
         if (norm in negativos) {
-            return EquipamentoPlanilhaInfo(false, false, "", "", instFinal)
+            return EquipamentoPlanilhaInfo(false, false, false, "", "", instFinal)
         }
         val tokens = norm.split(Regex("[^A-Z0-9]+")).filter { it.isNotEmpty() }
         val fornecidoEmpresa = tokens.any { it in setOf("NOSSA", "NOSSO", "EMPRESA", "FORNECIDO", "FORNECIDA", "FABRICA", "STOCK") }
@@ -225,13 +228,16 @@ object LeitorPlanilha {
             reMed.find(mCol)?.let { m -> "${m.groupValues[1]}×${m.groupValues[2]}" } ?: mCol
         }
 
-        val genericos = setOf(
-            "OBRA", "SIM", "S", "X", "OK", "TRUE", "CLIENTE", "DO CLIENTE", "NO CLIENTE",
-            "NOSSA", "NOSSA EMPRESA", "EMPRESA", "FORNECIDO", "FORNECIDA", "FORNECIDO PELA EMPRESA",
-            "1", "2",
+        // Palavras que só dizem "de quem é" ou "onde fica", sem identificar o equipamento.
+        val genericas = setOf(
+            "OBRA", "SIM", "S", "X", "OK", "TRUE", "CLIENTE", "DO", "DA", "DE", "NO", "NA", "PELO",
+            "PELA", "A", "E", "EM", "CARGO", "NOSSA", "NOSSO", "EMPRESA", "FORNECIDO", "FORNECIDA",
+            "FORNECE", "FORNECER", "FABRICA", "STOCK", "BANCADA", "1", "2",
         )
-        val modelo = if (norm in genericos) "" else limpo
-        return EquipamentoPlanilhaInfo(true, fornecidoEmpresa, modelo, medidaFinal, instFinal)
+        val soGenerico = tokens.all { it in genericas || normalizarInstalacao(it).isNotEmpty() }
+        val modelo = if (soGenerico) "" else limpo
+        val temInformacao = modelo.isNotEmpty() || medidaFinal.isNotBlank()
+        return EquipamentoPlanilhaInfo(true, temInformacao, fornecidoEmpresa, modelo, medidaFinal, instFinal)
     }
 
     private fun extrairLinkOuCoordNoTexto(bruto: String): Pair<String, String?> {
@@ -768,7 +774,7 @@ object LeitorPlanilha {
                 "",
                 "",
             )
-            if (placaInfo.presente) {
+            if (placaInfo.temInformacao) {
                 db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
                         id = CoreBridgeNativo.novoId(),
@@ -795,7 +801,7 @@ object LeitorPlanilha {
                 linha.instalacao,
                 linha.medidaCorte,
             )
-            if (lavaInfo.presente) {
+            if (lavaInfo.temInformacao) {
                 db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
                         id = CoreBridgeNativo.novoId(),
@@ -819,7 +825,8 @@ object LeitorPlanilha {
             }
             val tomadaInfo = interpretarEquipamentoPlanilha(linha.tomada, "", "")
             if (tomadaInfo.presente) {
-                db.obraDao().salvarEquipamento(
+                // "SIM" marca que há tomada; o item só nasce se houver dado de verdade.
+                if (tomadaInfo.temInformacao) db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
                         id = CoreBridgeNativo.novoId(),
                         obraId = criada.id,

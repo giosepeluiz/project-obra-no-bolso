@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.MenuSuspenso
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -250,7 +250,7 @@ fun Galeria(
                         Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                     }
                 }
-                DropdownMenu(
+                MenuSuspenso(
                     expanded = menuFiltroAberto,
                     onDismissRequest = { menuFiltroAberto = false },
                 ) {

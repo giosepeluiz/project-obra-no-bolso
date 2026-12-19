@@ -2,6 +2,22 @@ package de.arqueirover.obranobolso.ui.common
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,6 +98,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import de.arqueirover.obranobolso.R
+import de.arqueirover.obranobolso.ui.theme.FormaBotao
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -109,110 +126,157 @@ data class AcaoCentral(
     val onClick: () -> Unit = {},
 )
 
-/** Barra inferior no estilo de rede social: destinos dos lados e a ação principal no meio. */
+/**
+ * Barra inferior limpa: cartão com cantos arredondados em cima, destinos com ícone e nome e,
+ * no meio, a ação principal num círculo que sobe para fora da barra (só ícone, sem texto).
+ * O destino ativo ganha um traço curto em cima do ícone, além da cor.
+ */
 @Composable
 fun BarraInferior(itens: List<ItemBarra>, central: AcaoCentral?) {
     var balaoAberto by remember(central?.rotulo) { mutableStateOf(false) }
     var balaoItemAberto by remember { mutableStateOf<Int?>(null) }
-    val density = LocalDensity.current
-    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(68.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val corBarra = MaterialTheme.colorScheme.surface
+    val formaBarra = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        Surface(
+            color = corBarra,
+            shape = formaBarra,
+            shadowElevation = 12.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+            modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
         ) {
-            val meio = itens.size / 2
-            itens.forEachIndexed { i, item ->
-                if (i == meio && central != null) {
-                    Box(contentAlignment = Alignment.Center) {
-                        FilledIconButton(
-                            onClick = {
-                                balaoItemAberto = null
-                                if (central.menuBalao.isNotEmpty()) balaoAberto = !balaoAberto else central.onClick()
-                            },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            modifier = Modifier.padding(horizontal = 6.dp).size(56.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val meio = itens.size / 2
+                itens.forEachIndexed { i, item ->
+                    // Espaço reservado para o botão central, que fica por cima da barra.
+                    if (i == meio && central != null) Spacer(Modifier.width(76.dp))
+                    val ativo = item.selecionado
+                    val cor = if (ativo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .selectable(
+                                    selected = ativo,
+                                    role = Role.Tab,
+                                    onClick = {
+                                        if (item.menuBalao.isNotEmpty()) {
+                                            balaoAberto = false
+                                            balaoItemAberto = if (balaoItemAberto == i) null else i
+                                        } else {
+                                            balaoAberto = false
+                                            balaoItemAberto = null
+                                            item.onClick()
+                                        }
+                                    },
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(36.dp)) {
-                                Icon(
-                                    central.icone,
-                                    contentDescription = central.rotulo,
-                                    modifier = Modifier
-                                        .size(if (central.comMais) 23.dp else 28.dp)
-                                        .offset(x = if (central.comMais) (-3).dp else 0.dp, y = if (central.comMais) 2.dp else 0.dp),
-                                )
-                                if (central.comMais) {
-                                    val corMais = MaterialTheme.colorScheme.onPrimary
-                                    Canvas(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = (-1).dp, y = 2.dp)
-                                            .size(11.dp),
-                                    ) {
-                                        val traco = 2.8.dp.toPx()
-                                        drawLine(corMais, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), strokeWidth = traco, cap = StrokeCap.Round)
-                                        drawLine(corMais, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = traco, cap = StrokeCap.Round)
-                                    }
-                                }
+                            Box(
+                                Modifier
+                                    .size(width = 18.dp, height = 3.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(if (ativo) cor else Color.Transparent),
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            BadgedBox(badge = { if (item.contador > 0) Badge { Text("${item.contador}") } }) {
+                                Icon(item.icone, contentDescription = null, tint = cor, modifier = Modifier.size(24.dp))
                             }
-                        }
-                        if (balaoAberto && central.menuBalao.isNotEmpty()) {
-                            PopupBalaoFala(
-                                opcoes = central.menuBalao,
-                                onFechar = { balaoAberto = false },
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                item.rotulo,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (ativo) FontWeight.SemiBold else FontWeight.Normal,
+                                color = cor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                }
-                val cor = if (item.selecionado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = item.selecionado,
-                                role = Role.Tab,
-                                onClick = {
-                                    if (item.menuBalao.isNotEmpty()) {
-                                        balaoAberto = false
-                                        balaoItemAberto = if (balaoItemAberto == i) null else i
-                                    } else {
-                                        balaoAberto = false
-                                        balaoItemAberto = null
-                                        item.onClick()
-                                    }
-                                },
-                            )
-                            .padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        BadgedBox(badge = { if (item.contador > 0) Badge { Text("${item.contador}") } }) {
-                            Icon(item.icone, contentDescription = null, tint = cor)
+                        if (balaoItemAberto == i && item.menuBalao.isNotEmpty()) {
+                            PopupBalaoFala(opcoes = item.menuBalao, onFechar = { balaoItemAberto = null }, pontaParaCima = false)
                         }
-                        Text(
-                            item.rotulo,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (balaoItemAberto == i && item.menuBalao.isNotEmpty()) {
-                        PopupBalaoFala(
-                            opcoes = item.menuBalao,
-                            onFechar = { balaoItemAberto = null },
-                            pontaParaCima = false,
-                        )
                     }
                 }
             }
         }
+        if (central != null) {
+            // Botão principal: anel da cor da barra (efeito de recorte) e círculo cheio em destaque.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(76.dp)
+                    .clip(CircleShape)
+                    .background(corBarra),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    onClick = {
+                        balaoItemAberto = null
+                        if (central.menuBalao.isNotEmpty()) balaoAberto = !balaoAberto else central.onClick()
+                    },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(60.dp).semantics { contentDescription = central.rotulo },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            central.icone,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(if (central.comMais) 24.dp else 28.dp)
+                                .offset(x = if (central.comMais) (-3).dp else 0.dp, y = if (central.comMais) 2.dp else 0.dp),
+                        )
+                        if (central.comMais) {
+                            val corMais = MaterialTheme.colorScheme.onPrimary
+                            Canvas(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .offset(x = 10.dp, y = (-9).dp)
+                                    .size(11.dp),
+                            ) {
+                                val traco = 2.8.dp.toPx()
+                                drawLine(corMais, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), strokeWidth = traco, cap = StrokeCap.Round)
+                                drawLine(corMais, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = traco, cap = StrokeCap.Round)
+                            }
+                        }
+                    }
+                }
+                if (balaoAberto && central.menuBalao.isNotEmpty()) {
+                    PopupBalaoFala(opcoes = central.menuBalao, onFechar = { balaoAberto = false })
+                }
+            }
+        }
     }
+}
+
+/**
+ * Menu suspenso padrão do app: fundo elevado, borda e sombra, para nunca se confundir com a
+ * tela que está atrás (em especial no tema escuro e por cima de cartões brancos).
+ */
+@Composable
+fun MenuSuspenso(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    androidx.compose.material3.DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 0.dp,
+        shadowElevation = 12.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        content = content,
+    )
 }
 
 /** Popup de balão de fala que mantém a ponta alinhada exatamente ao centro do elemento âncora. */
@@ -276,8 +340,8 @@ fun BalaoFalaMenu(
     pontaParaCima: Boolean = false,
     deslocamentoPontaPx: Int = 0,
 ) {
-    val corFundo = MaterialTheme.colorScheme.surface
-    val corBorda = MaterialTheme.colorScheme.outline
+    val corFundo = MaterialTheme.colorScheme.surfaceContainerHigh
+    val corBorda = MaterialTheme.colorScheme.outlineVariant
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (pontaParaCima) {
             PontaBalaoFala(corFundo = corFundo, corBorda = corBorda, paraCima = true, deslocamentoX = deslocamentoPontaPx)
@@ -359,29 +423,83 @@ fun Vazio(icone: ImageVector, texto: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Duas perguntas seguidas antes de apagar ou alterar algo já guardado. */
+/**
+ * Pergunta única antes de apagar ou alterar algo já guardado. Não há segunda pergunta nem texto
+ * para digitar: a pessoa confirma segurando o botão até a barra encher.
+ */
 @Composable
 fun DuplaConfirmacao(pergunta: String, onConfirmar: () -> Unit, onFechar: () -> Unit) {
-    var segunda by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onFechar,
         icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-        text = { Text(if (segunda) stringResource(R.string.comum_dupla_confirmacao) else pergunta) },
+        text = { Text(pergunta) },
         confirmButton = {
-            Button(
-                onClick = {
-                    if (segunda) {
-                        onConfirmar()
-                        onFechar()
-                    } else {
-                        segunda = true
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.comum_confirmar)) }
+            BotaoSegurar(descricao = stringResource(R.string.comum_confirmar)) {
+                onConfirmar()
+                onFechar()
+            }
         },
         dismissButton = { TextButton(onClick = onFechar) { Text(stringResource(R.string.comum_cancelar)) } },
     )
+}
+
+/**
+ * Botão de confirmação por pressão longa: a barra vermelha enche enquanto o dedo está sobre ele
+ * e a ação só acontece quando chega ao fim. Soltar antes zera a barra e mostra um aviso
+ * ("segure para confirmar"). Sem texto no botão; o leitor de tela anuncia a descrição e aceita
+ * o gesto de toque longo.
+ */
+@Composable
+fun BotaoSegurar(descricao: String, duracaoMs: Int = 1200, onCompleto: () -> Unit) {
+    val progresso = remember { Animatable(0f) }
+    val escopo = rememberCoroutineScope()
+    val atual by rememberUpdatedState(onCompleto)
+    val vibrar = LocalHapticFeedback.current
+    val aviso = stringResource(R.string.comum_segure_confirmar)
+    val cor = MaterialTheme.colorScheme.error
+    val avisoAtual by rememberUpdatedState(aviso)
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 132.dp, minHeight = 48.dp)
+            .clip(FormaBotao)
+            .background(cor.copy(alpha = 0.16f))
+            .border(1.dp, cor.copy(alpha = 0.7f), FormaBotao)
+            .semantics {
+                contentDescription = descricao
+                role = Role.Button
+                onLongClick(label = descricao) { atual(); true }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    val enchendo = escopo.launch {
+                        progresso.snapTo(0f)
+                        progresso.animateTo(1f, tween(duracaoMs, easing = LinearEasing))
+                        vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
+                        atual()
+                    }
+                    tryAwaitRelease()
+                    if (progresso.value < 1f) {
+                        enchendo.cancel()
+                        escopo.launch { progresso.animateTo(0f, tween(150)) }
+                        ToastBus.aviso(avisoAtual)
+                    }
+                })
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .fillMaxWidth(progresso.value)
+                .background(cor),
+        )
+        Icon(
+            Icons.Rounded.Delete,
+            contentDescription = null,
+            tint = if (progresso.value > 0.5f) MaterialTheme.colorScheme.onError else cor,
+        )
+    }
 }
 
 /** Linha com interruptor liga/desliga; `extra` fica ao lado do nome (ex.: lado esquerdo ou direito). */

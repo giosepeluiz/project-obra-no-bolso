@@ -1,6 +1,6 @@
 # Política de Privacidade · Obra no Bolso
 
-**Última atualização:** 2026-12-14
+**Última atualização:** 2026-12-19
 
 Esta política explica de forma direta como o **Obra no Bolso** trata os dados no aplicativo para computador (Windows, Linux e macOS) e Android, em conformidade com a **LGPD** (Brasil) e o **GDPR** (Portugal e União Europeia).
 
@@ -21,7 +21,7 @@ Esta política explica de forma direta como o **Obra no Bolso** trata os dados n
 2. **OpenStreetMap / Nominatim e mapas:** apenas quando você solicita a captura ou visualização de endereço/mapa na tela de Localização, enviando somente as coordenadas geográficas para obter o endereço aproximado ou blocos do mapa.
 3. **Resolução de links curtos de mapa:** apenas quando você cola um link curto (ex.: `maps.app.goo.gl`), seguindo redirecionamentos HTTPS sem cookies para ler as coordenadas finais.
 4. **Verificação de atualizações (builds publicadas):** consulta as releases oficiais no GitHub. O GitHub pode registrar o endereço IP da requisição conforme a política própria do serviço.
-5. **Base de encastres:** uma vez por dia, ou quando você toca em "Atualizar bases de dados", o aplicativo descarrega do Google Drive da marmoraria uma lista pública de medidas de equipamentos. Nada seu é enviado; como em qualquer descarga, o Google recebe o endereço IP do pedido. A cópia fica no aparelho e funciona sem internet.
+5. **Base de encastres:** sempre que o aplicativo abre (ou no intervalo escolhido em **Personalizar**: 1 vez por dia, 1 vez por semana ou só a pedido), e quando você toca em "Atualizar bases de dados", o aplicativo descarrega do Google Drive da marmoraria uma lista pública de medidas de equipamentos. Nada seu é enviado; como em qualquer descarga, o Google recebe o endereço IP do pedido. A cópia fica no aparelho e funciona sem internet.
 
 ## 5. Permissões no Android e no Windows
 - **Câmera e armazenamento local:** usadas somente quando você abre a câmera para registrar fotos ou vídeos ou digitalizar um desenho técnico (no PC e no Android).

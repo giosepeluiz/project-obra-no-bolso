@@ -168,7 +168,6 @@
     <string name="lixeira_col_item" formatted="false">Elemento</string>
     <string name="lixeira_col_obra" formatted="false">Obra</string>
     <string name="lixeira_col_tipo" formatted="false">Tipo</string>
-    <string name="lixeira_confirmar_limpar" formatted="false">Escribe LIMPAR para confirmar el borrado definitivo.</string>
     <string name="lixeira_limpar" formatted="false">Vaciar papelera</string>
     <string name="lixeira_restaurar_selecionados" formatted="false">Restaurar seleccionados</string>
     <string name="lixeira_titulo" formatted="false">Papelera</string>
@@ -213,7 +212,6 @@
     <string name="retificacao_nova" formatted="false">Nueva medición</string>
     <string name="retificacao_puxar_planilha" formatted="false">Importar de la hoja de cálculo</string>
     <string name="retificacao_titulo" formatted="false">Medición</string>
-    <string name="sobre_autoria" formatted="false">Desarrollado por Giosepe Luiz dos Santos, con colaboración de Anthropic Claude Opus 4.6, Claude Sonnet 5.5 (Claude Code), Gemini y herramientas creativas.</string>
     <string name="sobre_contato_email" formatted="false">Correo</string>
     <string name="sobre_contato_facebook" formatted="false">Facebook</string>
     <string name="sobre_contato_github" formatted="false">GitHub</string>
@@ -429,7 +427,6 @@
     <string name="notas_confirmar_editar" formatted="false">¿Cambiar esta nota? La versión anterior queda en el historial.</string>
     <string name="acesso_menu_nota" formatted="false">Nota de acceso</string>
     <string name="acesso_menu_video" formatted="false">Vídeo</string>
-    <string name="equipamentos_confirmar_excluir" formatted="false">¿Eliminar este equipo?</string>
     <string name="dados_confirmar_editar" formatted="false">¿Cambiar este campo? El valor anterior queda en el historial.</string>
     <string name="lista_filtrar" formatted="false">Filtrar obras</string>
     <string name="lista_redimensionar" formatted="false">Arrastre para cambiar el ancho (doble clic restablece)</string>
@@ -608,7 +605,6 @@
     <string name="toast_nota_salva" formatted="false">Nota guardada con éxito.</string>
     <string name="toast_nota_excluida" formatted="false">Nota eliminada.</string>
     <string name="toast_equipamento_salvo" formatted="false">Electrodoméstico guardado con éxito.</string>
-    <string name="toast_equipamento_excluido" formatted="false">Electrodoméstico eliminado.</string>
     <string name="toast_foto_excluida" formatted="false">Foto eliminada.</string>
     <string name="toast_localizacao_salva" formatted="false">Ubicación guardada con éxito.</string>
     <string name="toast_planilha_importada" formatted="false">Agenda de la hoja actualizada.</string>
@@ -730,4 +726,48 @@
     <string name="lista_menu_acoes" formatted="false">Acciones de la obra</string>
     <string name="toast_obra_arquivada" formatted="false">Obra archivada.</string>
     <string name="personalizar_exemplo_erro" formatted="false">No se pudo guardar el archivo de ejemplo.</string>
+    <string name="comum_segure_confirmar" formatted="false">Mantén pulsado el botón hasta que la barra se llene para confirmar.</string>
+    <string name="equipamentos_excluir" formatted="false">Eliminar equipo</string>
+    <string name="equipamentos_confirmar_excluir" formatted="false">¿Eliminar este equipo? Sus fotos siguen en la galería.</string>
+    <string name="toast_equipamento_excluido" formatted="false">Equipo eliminado.</string>
+    <string name="personalizar_base_titulo" formatted="false">Actualización de la base de encastres</string>
+    <string name="personalizar_base_desc" formatted="false">Cuándo la app descarga la lista de medidas de equipos. La copia en el dispositivo sigue funcionando sin internet.</string>
+    <string name="personalizar_base_padrao" formatted="false">Cada vez que se abre la app (predeterminado)</string>
+    <string name="personalizar_base_dia" formatted="false">1 vez al día</string>
+    <string name="personalizar_base_semana" formatted="false">1 vez por semana</string>
+    <string name="personalizar_base_manual" formatted="false">Solo cuando lo pida</string>
+    <string name="lixeira_confirmar_limpar" formatted="false">Todo lo que hay en la Papelera se borrará definitivamente, también del Drive. Mantén pulsado el botón rojo para confirmar.</string>
+    <string name="priv_intro" formatted="false">En pocas palabras: tus datos son tuyos. La app funciona en tu dispositivo y solo se conecta a internet cuando tú lo pides.</string>
+    <string name="priv_nada_titulo" formatted="false">Lo que la app no hace</string>
+    <string name="priv_nada_texto" formatted="false">No tiene servidor propio, no pide cuenta en la app, no muestra anuncios, no usa rastreadores y no recopila estadísticas de uso. Nadie de Obra no Bolso recibe tus datos.</string>
+    <string name="priv_aparelho_titulo" formatted="false">Lo que se queda en tu dispositivo</string>
+    <string name="priv_aparelho_texto" formatted="false">Obras, fotos, vídeos, audios, notas, dibujos, equipos, PDF, preferencias y el logotipo de tu empresa se guardan solo en este dispositivo, en carpetas privadas de la app. Lo usas todo sin internet y sin cuenta.</string>
+    <string name="priv_rede_titulo" formatted="false">Cuándo se usa internet</string>
+    <string name="priv_rede_drive" formatted="false">Google Drive y hojas de cálculo de Google: solo si conectas tu cuenta. La app usa el permiso mínimo drive.file (solo los archivos que crea) y lee, sin modificar, las hojas que elijas. Los datos van directos de tu dispositivo a tu Drive.</string>
+    <string name="priv_rede_mapas" formatted="false">Mapas y direcciones: solo cuando capturas o ves la ubicación. Solo se envían las coordenadas a OpenStreetMap, para obtener la dirección aproximada.</string>
+    <string name="priv_rede_links" formatted="false">Enlaces cortos de mapa: solo cuando pegas uno. La app sigue el enlace para leer las coordenadas finales.</string>
+    <string name="priv_rede_atualizacoes" formatted="false">Actualizaciones: la app consulta las versiones publicadas en GitHub, que puede registrar tu dirección IP. No se envía nada tuyo.</string>
+    <string name="priv_permissoes_titulo" formatted="false">Permisos</string>
+    <string name="priv_permissoes_texto" formatted="false">Cámara: solo al fotografiar, grabar o escanear. Micrófono: solo al grabar audio o vídeo. Ubicación (GPS): solo cuando tocas capturar, nunca en segundo plano. Para escanear PDF la app usa el escáner de Google Play Services; la imagen se procesa en el dispositivo. La lectura de texto en etiquetas también se hace en el dispositivo.</string>
+    <string name="priv_saida_titulo" formatted="false">Lo que sale de la app solo por ti</string>
+    <string name="priv_saida_texto" formatted="false">Descargar una foto guarda una copia en Imágenes/Obra no Bolso, visible para otras apps con acceso a las fotos. Enviar a WhatsApp entrega una copia a WhatsApp; a partir de ahí valen sus reglas.</string>
+    <string name="priv_controle_titulo" formatted="false">Tu control</string>
+    <string name="priv_controle_texto" formatted="false">Los nombres, teléfonos y direcciones de tus clientes son tuyos. Puedes editarlos, moverlos a la Papelera, exportarlos o borrarlos definitivamente, en la app y en tu Drive. Como no guardamos copia, ejerces directamente tus derechos del RGPD y la LGPD: acceso, rectificación, portabilidad y supresión.</string>
+    <string name="priv_contato_titulo" formatted="false">Contacto y política completa</string>
+    <string name="priv_contato_texto" formatted="false">Dudas: contato@arqueirover.de. La política completa (PRIVACY.md) está en el repositorio del proyecto en GitHub y cambia junto con la app.</string>
+    <string name="priv_rede_base" formatted="false">Base de equipos: descargada del Google Drive de la marmolería cada vez que se abre la app (o en el intervalo elegido en Personalizar). No se envía nada tuyo y la copia funciona sin internet.</string>
+    <string name="layout_ocultar_lista" formatted="false">Contraer la lista de obras</string>
+    <string name="layout_mostrar_lista" formatted="false">Mostrar la lista de obras</string>
+    <string name="layout_ocultar_trilho" formatted="false">Contraer la barra de iconos</string>
+    <string name="layout_mostrar_trilho" formatted="false">Mostrar la barra de iconos</string>
+    <string name="layout_recolher_abas" formatted="false">Contraer la barra de la obra</string>
+    <string name="layout_expandir_abas" formatted="false">Expandir la barra de la obra</string>
+    <string name="layout_redimensionar_abas" formatted="false">Arrastra para cambiar el ancho de la barra de la obra</string>
+    <string name="layout_rolar_esquerda" formatted="false">Ver pestañas anteriores</string>
+    <string name="layout_rolar_direita" formatted="false">Ver más pestañas</string>
+    <string name="personalizar_abas_titulo" formatted="false">Secciones de la obra</string>
+    <string name="personalizar_abas_desc" formatted="false">Dónde van Fotos, Notas, Equipos y las demás secciones cuando una obra está abierta. Solo para este ordenador.</string>
+    <string name="personalizar_abas_topo" formatted="false">Pestañas arriba</string>
+    <string name="personalizar_abas_direita" formatted="false">Barra a la derecha</string>
+    <string name="sobre_autoria" formatted="false">Desarrollado por Giosepe Luiz dos Santos, con colaboración de Anthropic Claude Opus 5.5, Claude Sonnet 5.5 (Claude Code), Google Gemini Neon y herramientas creativas.</string>
 </resources>

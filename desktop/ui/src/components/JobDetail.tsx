@@ -11,6 +11,8 @@ import type { EquipamentoPayload, NotaDesenhoPayload, NovaObraPayload } from "..
 import { formatarDataHora, traduzir } from "../i18n";
 import { codigoComRotulo, useRotuloCodigo } from "../jobLabel";
 import { DesenhoCanvas } from "./DrawingCanvas";
+import { Divisor } from "./Divider";
+import { LAYOUT_PADRAO, LIMITES, larguraEmPx, limitar, mudarLayout, useLarguraJanela, useLayout } from "../layout";
 import { Descartar } from "./DiscardDialog";
 import { DesenhoTecnico, type ApiScannerObra } from "./TechnicalDrawing";
 import { GravadorNota } from "./NoteMedia";
@@ -25,7 +27,7 @@ import { DadosPainel } from "./DetailsPanel";
 import { ConferenciaPainel } from "./ReviewPanel";
 import { Relatorio } from "./ReportPanel";
 import type { ListaTecnicos } from "./jobFields";
-import { Abas, BotaoIcone, DuplaConfirmacao, Interruptor, Modal, SeloDrive, estadoDriveObra, Vazio, botaoPrimario, campo, cartao, type Pedido } from "./ui";
+import { Abas, AbasLaterais, BotaoIcone, DuplaConfirmacao, Interruptor, Modal, SeloDrive, estadoDriveObra, Vazio, botaoPrimario, campo, cartao, type Pedido } from "./ui";
 
 type Aba = "fotos" | "desenho_tecnico" | "acesso" | "notas" | "equipamentos" | "itens" | "conferencia" | "relatorio" | "predio";
 
@@ -199,6 +201,24 @@ export function ObraDetalhe({
     />
   );
 
+  // Seções da obra (as mesmas nas abas do topo e na barra da direita).
+  const itensAbas = [
+          { id: "fotos", rotulo: t("aba.fotos"), icone: Camera, selo: fotos.length + videos.length },
+          { id: "desenho_tecnico", rotulo: t("desenho_tecnico.titulo"), icone: Ruler, selo: desenhosTecnicos.length },
+          { id: "acesso", rotulo: t("aba.acesso_obra"), icone: DoorOpen },
+          { id: "notas", rotulo: t("notas.titulo"), icone: StickyNote },
+          { id: "equipamentos", rotulo: t("equipamentos.titulo"), icone: Wrench },
+          { id: "itens", rotulo: t("aba.itens"), icone: ClipboardCheck },
+          { id: "conferencia", rotulo: t("aba.conferencia"), icone: ListChecks },
+          { id: "relatorio", rotulo: t("aba.relatorio"), icone: FileText },
+          ...(obra.type === "building" ? [{ id: "predio", rotulo: t("aba.predio"), icone: Building2 }] : []),
+        ];
+
+  // Onde ficam as seções e o tamanho da barra da direita (só deste computador).
+  const layout = useLayout();
+  const janela = useLarguraJanela();
+  const larguraDireita = larguraEmPx(layout.direitaFracao, janela, LIMITES.direita);
+
   const principal =
     aba === "fotos"
       ? { rotulo: t("retificacao.enviar_arquivos_pc"), icone: ImagePlus, agir: () => void onEscolherArquivos("job", false) }
@@ -250,25 +270,21 @@ export function ObraDetalhe({
         </div>
       </header>
 
-      <Abas
-        nome={obra.details.name.value}
-        ativo={aba}
-        onIr={(id) => setAba(id as Aba)}
-        itens={[
-          { id: "fotos", rotulo: t("aba.fotos"), icone: Camera, selo: fotos.length + videos.length },
-          { id: "desenho_tecnico", rotulo: t("desenho_tecnico.titulo"), icone: Ruler, selo: desenhosTecnicos.length },
-          { id: "acesso", rotulo: t("aba.acesso_obra"), icone: DoorOpen },
-          { id: "notas", rotulo: t("notas.titulo"), icone: StickyNote },
-          { id: "equipamentos", rotulo: t("equipamentos.titulo"), icone: Wrench },
-          { id: "itens", rotulo: t("aba.itens"), icone: ClipboardCheck },
-          { id: "conferencia", rotulo: t("aba.conferencia"), icone: ListChecks },
-          { id: "relatorio", rotulo: t("aba.relatorio"), icone: FileText },
-          ...(obra.type === "building" ? [{ id: "predio", rotulo: t("aba.predio"), icone: Building2 }] : []),
-        ]}
-      />
+      {layout.modoAbas === "topo" && (
+        <Abas
+          nome={obra.details.name.value}
+          ativo={aba}
+          onIr={(id) => setAba(id as Aba)}
+          itens={itensAbas}
+          rotuloAnterior={t("layout.rolar_esquerda")}
+          rotuloSeguinte={t("layout.rolar_direita")}
+        />
+      )}
+
+      <div className="flex min-h-0 flex-1">
 
       <div
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5"
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-5"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
@@ -431,6 +447,33 @@ export function ObraDetalhe({
             </ul>
           </section>
         )}
+      </div>
+
+      {layout.modoAbas === "direita" && (
+        <>
+          {layout.direitaAberta && (
+            <Divisor
+              lado="seguinte"
+              rotulo={t("layout.redimensionar_abas")}
+              largura={larguraDireita}
+              min={LIMITES.direita.min}
+              max={LIMITES.direita.max}
+              mudar={(px) => mudarLayout({ direitaFracao: limitar(px, LIMITES.direita.min, LIMITES.direita.max) / janela })}
+              redefinir={() => mudarLayout({ direitaFracao: LAYOUT_PADRAO.direitaFracao })}
+            />
+          )}
+          <AbasLaterais
+            nome={obra.details.name.value}
+            ativo={aba}
+            onIr={(id) => setAba(id as Aba)}
+            itens={itensAbas}
+            aberta={layout.direitaAberta}
+            largura={larguraDireita}
+            onAlternar={() => mudarLayout({ direitaAberta: !layout.direitaAberta })}
+            rotuloAlternar={layout.direitaAberta ? t("layout.recolher_abas") : t("layout.expandir_abas")}
+          />
+        </>
+      )}
       </div>
 
       {editandoDados && (

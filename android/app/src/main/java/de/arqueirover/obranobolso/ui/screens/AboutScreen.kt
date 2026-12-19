@@ -61,8 +61,9 @@ import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.ui.theme.AzulJeans
 import de.arqueirover.obranobolso.ui.theme.SpaceGroteskFamily
 
+/** Tela Sobre no layout padrão; [extra] entra antes das informações técnicas (atualização do app). */
 @Composable
-fun SobreScreen() {
+fun SobreScreen(extra: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var copiado by remember { mutableStateOf(false) }
@@ -250,24 +251,8 @@ fun SobreScreen() {
             }
         }
 
-        // Privacidade
-        Text(
-            text = stringResource(R.string.sobre_privacidade),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = stringResource(R.string.privacidade_resumo),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(12.dp),
-            )
-        }
+        // Atualização do app (a política de privacidade fica na aba Privacidade)
+        extra()
 
         // Informações técnicas + botão copiar (>= 48 dp)
         Text(

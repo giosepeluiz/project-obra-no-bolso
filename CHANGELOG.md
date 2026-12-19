@@ -2,6 +2,29 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.15.0] - 2026-12-19
+
+### Mudado
+- **Confirmar segurando o botão (PC e Android):** acabou a confirmação dupla e a escrita de "LIMPAR" para esvaziar a Lixeira. Para apagar (ou confirmar uma alteração em algo já guardado), segure o botão vermelho até a barra encher. Um toque rápido não apaga nada e mostra um aviso "segure para confirmar". No teclado do PC, segurar Enter ou Espaço também funciona; no Android, o leitor de tela aceita o toque longo.
+- **Barra do topo da obra (Android) mais limpa:** o nome da obra ocupa a largura toda, com a origem e o estado do Drive numa linha pequena embaixo. Início e Conferência foram para o menu ⋮.
+- **Ajustes no Android:** as abas mostram só os ícones (o nome continua para o leitor de tela). A atualização do app passou para **Sobre** e a aba **Privacidade** ganhou um texto novo, mais claro, em blocos: o que o app não faz, o que fica no aparelho, quando usa a internet, permissões, o que sai do app só por você e os seus direitos.
+- **Personalizar:** o tempo de sincronização passou a ser uma lista suspensa no Android (como no PC).
+- **Visual novo no Android:** barra de baixo mais limpa, com cantos arredondados, um traço sobre o destino ativo e o botão **+** central maior e em destaque (sem texto). O botão **Início** voltou para a barra do topo da obra. Cartões brancos no tema claro, bem separados do fundo.
+- **Visual novo no PC:** barra de ícones à esquerda (logotipo, **+** em destaque, Obras, Arquivo, Lixeira e Configurações), com a lista e a obra em painéis arredondados.
+- **Menus e submenus (PC e Android):** fundo elevado, borda e sombra, para não se misturarem com a tela atrás, sobretudo no tema escuro.
+- **Abas da obra no PC sem barra de rolagem:** quando não cabem, aparecem setas nas pontas e a roda do mouse anda para os lados.
+- **Tela Sobre:** créditos atualizados (Claude Opus 5.5, Claude Sonnet 5.5 e Google Gemini Neon).
+
+### Adicionado
+- **Excluir equipamento no Android:** pelo ícone de lixeira na edição do equipamento ou segurando o equipamento na lista (menu Editar/Excluir). As fotos dele continuam na galeria e a exclusão segue para o Drive sem voltar na sincronização.
+- **Atualização da base de encastres (PC e Android):** em Personalizar, escolha quando baixar a lista de medidas: **sempre que o app abre (padrão)**, 1 vez por dia, 1 vez por semana ou só quando pedir.
+- **Seções da obra numa barra à direita (PC):** em Personalizar, escolha com miniaturas entre abas no topo (padrão) ou barra à direita, que também recolhe para só ícones.
+- **Barras recolhíveis e tamanho proporcional (PC):** a barra de ícones e a lista de obras podem ser recolhidas. As larguras acompanham o tamanho da janela e as divisórias ajustam cada bloco dentro de um mínimo e um máximo (duplo clique volta ao padrão). Essas escolhas valem só para o computador.
+
+### Corrigido
+- **Planilha:** células como "OBRA", "DO CLIENTE", "SIM" ou "X" não criam mais um equipamento vazio. O equipamento só é criado quando a planilha traz um dado real (modelo ou medida de corte); a tomada continua marcada quando a célula indica que há tomada.
+- **Formulário de equipamento (Android):** ao trocar a categoria à mão (por exemplo, de lava-loiça para placa), os dados que tinham vindo da base para a outra categoria são limpos, e as fotos tiradas no formulário ficam ligadas a esse equipamento, sem se misturarem com as de outra categoria.
+
 ## [0.14.0] - 2026-12-17
 
 ### Adicionado — Personalizar (PC e Android)

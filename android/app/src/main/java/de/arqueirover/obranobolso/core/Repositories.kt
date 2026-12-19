@@ -576,6 +576,7 @@ class ObraRepository(
         instalacao: String = "",
         referencia: String = "",
         notaId: String? = null,
+        fotoIds: List<String> = emptyList(),
     ): String {
         val agora = RegrasLocal.agoraIsoUtc()
         val eq = EquipamentoEntity(
@@ -598,6 +599,13 @@ class ObraRepository(
             notaId = notaId,
         )
         db.obraDao().salvarEquipamento(eq)
+        // Fotos tiradas com o formulário aberto: passam a pertencer a este equipamento.
+        for (fid in fotoIds) {
+            val foto = db.obraDao().buscarFoto(fid) ?: continue
+            if (foto.obraId == obraId && foto.equipamentoId == null) {
+                db.obraDao().salvarFoto(foto.copy(equipamentoId = eq.id, atualizadoEm = agora))
+            }
+        }
         if (categoriaId == "tomada-bancada") {
             garantirTomadaSelecionadaECategoria(obraId, agora)
         }
@@ -641,6 +649,25 @@ class ObraRepository(
             garantirTomadaSelecionadaECategoria(existente.obraId, agora)
         }
         materializarSePlanilha(existente.obraId)
+        SincronizadorDrive.agendarAgora(context)
+    }
+
+    /**
+     * Exclui o equipamento da obra. Fica só uma marca de exclusão (assim a sincronização não o traz
+     * de volta) e as fotos dele continuam na galeria, soltas: nenhuma foto se perde.
+     */
+    suspend fun excluirEquipamento(equipamento: EquipamentoEntity) {
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.obraDao().salvarEquipamento(
+            equipamento.copy(excluidoEm = agora, atualizadoEm = agora, versao = equipamento.versao + 1L),
+        )
+        db.obraDao().listarFotosDaObra(equipamento.obraId)
+            .filter { it.equipamentoId == equipamento.id }
+            .forEach { db.obraDao().salvarFoto(it.copy(equipamentoId = null, atualizadoEm = agora)) }
+        db.obraDao().buscarPorId(equipamento.obraId)?.let { obra ->
+            db.obraDao().salvar(obra.copy(atualizadoEm = agora, versao = obra.versao + 1L))
+        }
+        materializarSePlanilha(equipamento.obraId)
         SincronizadorDrive.agendarAgora(context)
     }
 

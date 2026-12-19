@@ -844,6 +844,10 @@ pub struct ConfigSincronizada {
     /// Intervalo automático de sincronização entre Drive/Planilhas em minutos (`0` = manual).
     #[serde(default, rename = "syncIntervalMinutes", alias = "intervaloSincroniaMin")]
     pub intervalo_sincronia_min: Option<ChaveConfig<u32>>,
+    /// Quando atualizar a base de encastres: ausente = sempre que o app abre; `0` = só a pedido;
+    /// `1440` = uma vez por dia; `10080` = uma vez por semana.
+    #[serde(default, rename = "baseRefreshMinutes", alias = "intervaloBaseMin")]
+    pub intervalo_base_min: Option<ChaveConfig<u32>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

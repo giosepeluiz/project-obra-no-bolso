@@ -341,7 +341,7 @@ export function Galeria({
       )}
 
       {atual && aberta !== null && (
-        <div role="dialog" aria-modal="true" aria-label={nomes[atual.id]} className="fixed inset-0 z-40 flex flex-col bg-black/90 p-4 text-white">
+        <div role="dialog" aria-modal="true" aria-label={nomes[atual.id]} className="visor fixed inset-0 z-40 flex flex-col bg-black/90 p-4 text-white">
           <div className="flex items-center justify-between gap-3 pb-3">
             <span className="min-w-0 truncate text-sm font-semibold">{nomes[atual.id]}</span>
             <div className="flex gap-1">

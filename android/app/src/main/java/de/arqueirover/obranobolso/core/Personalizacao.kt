@@ -52,6 +52,17 @@ object IntervaloSincronia {
     fun valido(min: Int) = min in OPCOES
 }
 
+/** Quando atualizar a base de encastres. Padrão: sempre que o app abre. */
+object IntervaloBase {
+    const val AO_ABRIR = -1
+    const val MANUAL = 0
+    const val POR_DIA = 1440
+    const val POR_SEMANA = 10080
+    val OPCOES = listOf(AO_ABRIR, POR_DIA, POR_SEMANA, MANUAL)
+
+    fun valido(min: Int) = min in OPCOES
+}
+
 /** Item do checklist de conferência. `rotulo` vazio num item de fábrica = texto traduzido do app. */
 data class ItemConferenciaCfg(
     val id: String,

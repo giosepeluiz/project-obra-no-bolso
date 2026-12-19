@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import type { IdiomaApp, IndiceLixeira } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { tamanhoLegivel } from "../lifecycle";
 import { Confirmar } from "./ConfirmDialog";
-import { DuplaConfirmacao, type Pedido } from "./ui";
+import { BotaoSegurar, DuplaConfirmacao, type Pedido } from "./ui";
+
+/** Valor interno que o backend exige para apagar de vez; a pessoa só segura o botão. */
+const CONFIRMACAO_LIMPAR = "LIMPAR";
 
 interface Props {
   lixeira: IndiceLixeira;
@@ -18,9 +21,7 @@ interface Props {
 export function LixeiraView({ lixeira, idioma, onRestaurar, onLimparDefinitivo, onApagar, onTamanho }: Props) {
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [modalLimpar, setModalLimpar] = useState(false);
-  const [textoConfirmacao, setTextoConfirmacao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const [restaurar, setRestaurar] = useState<Pedido | null>(null);
   const [apagar, setApagar] = useState<Pedido | null>(null);
@@ -55,9 +56,7 @@ export function LixeiraView({ lixeira, idioma, onRestaurar, onLimparDefinitivo, 
     if (modalLimpar) {
       setTamanhoTotal(null);
       void onTamanho(lixeira.items.map((i) => i.itemId)).then(setTamanhoTotal, () => {});
-      setTextoConfirmacao("");
       setErro(null);
-      window.setTimeout(() => inputRef.current?.focus(), 0);
     }
   }, [modalLimpar]);
 
@@ -69,7 +68,7 @@ export function LixeiraView({ lixeira, idioma, onRestaurar, onLimparDefinitivo, 
 
   async function confirmarLimpar() {
     try {
-      await onLimparDefinitivo(textoConfirmacao);
+      await onLimparDefinitivo(CONFIRMACAO_LIMPAR);
       setModalLimpar(false);
       setSelecionados([]);
     } catch (e) {
@@ -168,34 +167,19 @@ export function LixeiraView({ lixeira, idioma, onRestaurar, onLimparDefinitivo, 
               {t("lixeira.confirmar_limpar")}
             </p>
             {tamanhoTotal !== null && <p className="text-sm font-semibold">{t("lixeira.espaco", { espaco: tamanhoLegivel(tamanhoTotal) })}</p>}
-            <input
-              ref={inputRef}
-              type="text"
-              aria-label={t("lixeira.confirmar_limpar")}
-              value={textoConfirmacao}
-              onChange={(e) => setTextoConfirmacao(e.target.value)}
-              placeholder="LIMPAR"
-              className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-mono uppercase"
-            />
             {erro && (
               <p className="text-xs font-medium text-[var(--status-err-fg)]">{erro}</p>
             )}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                autoFocus
                 onClick={() => setModalLimpar(false)}
                 className="rounded-md border border-[var(--color-border)] px-4 py-2 text-xs font-semibold"
               >
                 {t("comum.cancelar")}
               </button>
-              <button
-                type="button"
-                disabled={textoConfirmacao.trim() !== "LIMPAR"}
-                onClick={confirmarLimpar}
-                className="rounded-md bg-[var(--status-err-fg)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
-              >
-                {t("comum.confirmar")}
-              </button>
+              <BotaoSegurar rotulo={t("comum.confirmar")} aviso={t("comum.segure_confirmar")} onCompleto={() => void confirmarLimpar()} />
             </div>
           </div>
         </div>

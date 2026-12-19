@@ -262,6 +262,7 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         rotulo_fo: None,
         itens_conferencia: None,
         intervalo_sincronia_min: Some(ChaveConfig::nova(15, "pc", agora)),
+        intervalo_base_min: None,
         categorias_equipamento: ChaveConfig::nova(categorias_iniciais("pc", agora), "pc", agora),
     };
     let mut cfg_pc = base.clone();

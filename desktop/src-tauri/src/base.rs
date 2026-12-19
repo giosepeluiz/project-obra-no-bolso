@@ -65,10 +65,15 @@ pub fn info_base_cmd(estado: State<'_, EstadoApp>) -> InfoBase {
     info(&estado)
 }
 
-/// Sem `forcar`, só vai à internet se a cópia tiver mais de um dia.
+/// Sem `forcar`, só vai à internet se a cópia for mais velha que `validade_min` (padrão: um dia).
 #[tauri::command]
-pub async fn atualizar_base_cmd(estado: State<'_, EstadoApp>, forcar: bool) -> Result<InfoBase, String> {
-    let recente = modificada(&estado).is_some_and(|m| m.elapsed().is_ok_and(|d| d < VALIDADE));
+pub async fn atualizar_base_cmd(
+    estado: State<'_, EstadoApp>,
+    forcar: bool,
+    validade_min: Option<u64>,
+) -> Result<InfoBase, String> {
+    let validade = validade_min.map_or(VALIDADE, |m| Duration::from_secs(m.clamp(1, 10_080) * 60));
+    let recente = modificada(&estado).is_some_and(|m| m.elapsed().is_ok_and(|d| d < validade));
     if recente && !forcar {
         return Ok(info(&estado));
     }

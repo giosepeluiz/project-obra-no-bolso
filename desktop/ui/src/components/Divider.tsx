@@ -1,40 +1,27 @@
-// Divisão arrastável que muda a largura da barra lateral (mouse ou setas do teclado).
-import { useState } from "react";
+// Divisória arrastável entre dois blocos (mouse ou setas do teclado), sempre dentro dos limites.
 
-const PADRAO = 320;
-const MIN = 280;
-const MAX = 560;
-const CHAVE = "obra.larguraLateral";
-
-const limitar = (v: number) => Math.round(Math.min(MAX, Math.max(MIN, v)));
-
-export function useLarguraLateral() {
-  const [largura, setLargura] = useState(() => {
-    const salva = Number(globalThis.localStorage?.getItem(CHAVE));
-    return salva ? limitar(salva) : PADRAO;
-  });
-  const mudar = (v: number) => {
-    const nova = limitar(v);
-    setLargura(nova);
-    globalThis.localStorage?.setItem(CHAVE, String(nova));
-  };
-  return { largura, mudar, redefinir: () => mudar(PADRAO) };
-}
-
-export function Divisor({ rotulo, largura, mudar, redefinir }: {
+/**
+ * `lado` diz qual bloco a divisória mede: "anterior" (o bloco à esquerda dela, ex.: a lista)
+ * ou "seguinte" (o bloco à direita, ex.: a barra das abas).
+ */
+export function Divisor({ rotulo, largura, min, max, mudar, redefinir, lado = "anterior" }: {
   rotulo: string;
   largura: number;
-  mudar: (v: number) => void;
+  min: number;
+  max: number;
+  mudar: (px: number) => void;
   redefinir: () => void;
+  lado?: "anterior" | "seguinte";
 }) {
+  const passo = lado === "anterior" ? 16 : -16;
   return (
     <div
       role="separator"
       aria-orientation="vertical"
       aria-label={rotulo}
       aria-valuenow={largura}
-      aria-valuemin={MIN}
-      aria-valuemax={MAX}
+      aria-valuemin={min}
+      aria-valuemax={max}
       title={rotulo}
       tabIndex={0}
       onPointerDown={(e) => {
@@ -42,16 +29,24 @@ export function Divisor({ rotulo, largura, mudar, redefinir }: {
         e.currentTarget.setPointerCapture?.(e.pointerId);
       }}
       onPointerMove={(e) => {
-        // A barra começa na borda esquerda da janela: a posição do ponteiro é a largura.
-        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) mudar(e.clientX);
+        if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) return;
+        if (lado === "anterior") {
+          const inicio = e.currentTarget.previousElementSibling?.getBoundingClientRect().left ?? 0;
+          mudar(e.clientX - inicio);
+        } else {
+          const fim = e.currentTarget.nextElementSibling?.getBoundingClientRect().right ?? globalThis.innerWidth;
+          mudar(fim - e.clientX);
+        }
       }}
       onDoubleClick={redefinir}
       onKeyDown={(e) => {
-        if (e.key === "ArrowLeft") mudar(largura - 16);
-        if (e.key === "ArrowRight") mudar(largura + 16);
+        if (e.key === "ArrowLeft") mudar(largura - passo);
+        if (e.key === "ArrowRight") mudar(largura + passo);
         if (e.key === "Home") redefinir();
       }}
-      className="w-1.5 shrink-0 cursor-col-resize touch-none border-l border-[var(--color-border)] hover:bg-[var(--color-primary)] focus-visible:bg-[var(--color-primary)]"
-    />
+      className="group relative z-10 -mx-2.5 flex w-2 shrink-0 cursor-col-resize touch-none items-center justify-center"
+    >
+      <span className="h-10 w-1 rounded-full bg-[var(--color-border)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+    </div>
   );
 }

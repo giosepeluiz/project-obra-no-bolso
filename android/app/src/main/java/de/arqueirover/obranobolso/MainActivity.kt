@@ -12,9 +12,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
 import de.arqueirover.obranobolso.core.BaseEncastres
+import de.arqueirover.obranobolso.core.IntervaloBase
 import de.arqueirover.obranobolso.core.IntervaloSincronia
 import de.arqueirover.obranobolso.core.SincronizadorDrive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import de.arqueirover.obranobolso.ui.screens.ArquivoScreen
 import de.arqueirover.obranobolso.core.RegrasLocal
 import android.os.Bundle
@@ -171,9 +173,13 @@ class MainActivity : ComponentActivity() {
             // Prazos do Arquivo e da Lixeira: ao abrir e de hora a hora.
             var relogio by remember { mutableIntStateOf(0) }
             LaunchedEffect(Unit) {
+                // Base de encastres conforme Personalizar: padrão é baixar sempre que o app abre.
+                val escolha = prefs.configFlow.first().intervaloBaseMin
+                if (escolha == IntervaloBase.AO_ABRIR) runCatching { BaseEncastres.atualizar(applicationContext, true) }
                 while (true) {
                     runCatching { repository.aplicarCiclo() }
-                    runCatching { BaseEncastres.atualizar(applicationContext, false) }
+                    val min = prefs.configFlow.first().intervaloBaseMin
+                    if (min > 0) runCatching { BaseEncastres.atualizar(applicationContext, false, min * 60_000L) }
                     delay(3_600_000)
                     relogio++
                 }
@@ -300,7 +306,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onApagar = { lista ->
                                             scope.launch {
-                                                if (repository.apagarDaLixeira(lista, "LIMPAR")) {
+                                                if (repository.apagarDaLixeira(lista, RegrasLocal.CONFIRMACAO_LIMPAR)) {
                                                     ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_limpa))
                                                 }
                                             }

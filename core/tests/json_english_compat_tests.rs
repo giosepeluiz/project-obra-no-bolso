@@ -403,6 +403,7 @@ fn config_indice_lixeira_e_catalogo_em_ingles_com_fallback_pt() {
         rotulo_fo: Some(ChaveConfig::nova("FO".into(), "pc-1", t)),
         itens_conferencia: None,
         intervalo_sincronia_min: Some(ChaveConfig::nova(15, "pc-1", t)),
+        intervalo_base_min: None,
     };
     let cfg_json = serde_json::to_string(&cfg).unwrap();
     assert_sem_chaves_legadas(

@@ -328,3 +328,31 @@ fn otimiza_colunas_placa_lava_loica_tomada_localizacao_e_pormenores_como_nota() 
     assert!(t_sim.presente);
     assert_eq!(t_sim.modelo, "2 tomadas Pretas");
 }
+
+#[test]
+fn obra_e_do_cliente_sem_dado_nao_criam_equipamento() {
+    use obra_core::spreadsheet::interpretar_equipamento_planilha;
+
+    for texto in ["OBRA", "obra", "DO CLIENTE", "Do cliente", "NO CLIENTE", "NA OBRA", "OBRA, DO CLIENTE",
+        "Cliente - obra", "NOSSA", "Fornecido pela empresa", "SIM", "X", "POUSADO", "OBRA pousado"] {
+        let r = interpretar_equipamento_planilha(texto, "", "");
+        assert!(r.presente, "{texto}: continua mencionado");
+        assert!(!r.tem_informacao, "{texto}: sem modelo nem medida não vira equipamento");
+        assert!(r.modelo.is_empty(), "{texto}: sem modelo");
+    }
+    for texto in ["", "-", "NÃO", "sem"] {
+        let r = interpretar_equipamento_planilha(texto, "", "");
+        assert!(!r.presente && !r.tem_informacao, "{texto}");
+    }
+    // Com modelo ou medida, entra.
+    let modelo = interpretar_equipamento_planilha("Franke ANX 120", "", "");
+    assert!(modelo.tem_informacao && modelo.modelo == "Franke ANX 120");
+    let medida_na_celula = interpretar_equipamento_planilha("OBRA 56x49", "", "");
+    assert!(medida_na_celula.tem_informacao);
+    assert_eq!(medida_na_celula.medida_corte, "56×49");
+    let medida_na_coluna = interpretar_equipamento_planilha("DO CLIENTE", "", "80x45");
+    assert!(medida_na_coluna.tem_informacao);
+    // Só a instalação da coluna não basta.
+    let so_instalacao = interpretar_equipamento_planilha("OBRA", "Por baixo", "");
+    assert!(!so_instalacao.tem_informacao);
+}

@@ -138,7 +138,7 @@ export interface ApiDesktop {
   arquivarObra: (obraId: string) => Promise<void>;
   listarEquipamentos: () => Promise<ItemCatalogo[]>;
   infoBase: () => Promise<import("../types").InfoBase>;
-  atualizarBase: (forcar: boolean) => Promise<import("../types").InfoBase>;
+  atualizarBase: (forcar: boolean, validadeMin?: number) => Promise<import("../types").InfoBase>;
   lerFotoEquipamento: (caminho: string) => Promise<LeituraFoto>;
   responderItem: (obraId: string, itemId: string, resposta: Resposta) => Promise<Obra>;
   adicionarItemChecklist: (rotulo: string, grupo: string, tipo: string) => Promise<ItemChecklist[]>;
@@ -243,7 +243,7 @@ export const apiTauri: ApiDesktop = {
   arquivarObra: (obraId) => invoke("arquivar_obra_cmd", { obraId }),
   listarEquipamentos: () => invoke("listar_equipamentos_cmd"),
   infoBase: () => invoke("info_base_cmd"),
-  atualizarBase: (forcar) => invoke("atualizar_base_cmd", { forcar }),
+  atualizarBase: (forcar, validadeMin) => invoke("atualizar_base_cmd", { forcar, validadeMin: validadeMin ?? null }),
   lerFotoEquipamento: (caminho) => invoke("ler_foto_equipamento_cmd", { caminho }),
   responderItem: (obraId, itemId, resposta) => invoke("responder_item_obra_cmd", { obraId, itemId, resposta }),
   adicionarItemChecklist: (rotulo, grupo, tipo) => invoke("adicionar_item_checklist_cmd", { rotulo, grupo, tipo }),

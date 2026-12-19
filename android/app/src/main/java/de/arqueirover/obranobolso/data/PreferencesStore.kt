@@ -35,6 +35,8 @@ data class ConfigUsuario(
     val rotuloCodigo: String = "FO",
     /** Minutos entre sincronizações: -1 automático (padrão), 0 só manual, 1440 uma vez por dia ao abrir. */
     val intervaloSincMin: Int = -1,
+    /** Base de encastres: -1 sempre ao abrir (padrão), 0 só a pedido, 1440 por dia, 10080 por semana. */
+    val intervaloBaseMin: Int = -1,
     /** Checklist de conferência editado (JSON igual ao do PC); vazio = lista padrão. */
     val checklistConferenciaJson: String = "",
 )
@@ -60,6 +62,7 @@ class PreferenciasStore(private val context: Context) {
         val ULTIMA_VERIF_ATUALIZACAO = stringPreferencesKey("ultima_verificacao_atualizacao")
         val ROTULO_CODIGO = stringPreferencesKey("rotulo_codigo")
         val INTERVALO_SINC = intPreferencesKey("intervalo_sinc_min")
+        val INTERVALO_BASE = intPreferencesKey("intervalo_base_min")
         val CHECKLIST_CONFERENCIA = stringPreferencesKey("checklist_conferencia")
     }
 
@@ -84,6 +87,7 @@ class PreferenciasStore(private val context: Context) {
             ultimaVerificacaoAtualizacao = p[Chaves.ULTIMA_VERIF_ATUALIZACAO].orEmpty(),
             rotuloCodigo = p[Chaves.ROTULO_CODIGO] ?: "FO",
             intervaloSincMin = p[Chaves.INTERVALO_SINC] ?: -1,
+            intervaloBaseMin = p[Chaves.INTERVALO_BASE] ?: -1,
             checklistConferenciaJson = p[Chaves.CHECKLIST_CONFERENCIA].orEmpty(),
         )
     }
@@ -107,6 +111,13 @@ class PreferenciasStore(private val context: Context) {
     suspend fun atualizarRotuloCodigo(v: String) = context.dataStore.edit {
         val limpo = CodigoObra.limparRotulo(v)
         if (limpo == CodigoObra.PADRAO) it.remove(Chaves.ROTULO_CODIGO) else it[Chaves.ROTULO_CODIGO] = limpo
+    }
+    suspend fun atualizarIntervaloBase(min: Int) = context.dataStore.edit {
+        if (min == de.arqueirover.obranobolso.core.IntervaloBase.AO_ABRIR || !de.arqueirover.obranobolso.core.IntervaloBase.valido(min)) {
+            it.remove(Chaves.INTERVALO_BASE)
+        } else {
+            it[Chaves.INTERVALO_BASE] = min
+        }
     }
     suspend fun atualizarIntervaloSinc(min: Int) = context.dataStore.edit {
         if (min == IntervaloSincronia.AUTOMATICO || !IntervaloSincronia.valido(min)) it.remove(Chaves.INTERVALO_SINC) else it[Chaves.INTERVALO_SINC] = min
