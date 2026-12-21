@@ -1190,6 +1190,35 @@ impl ClienteDrive {
         Err(ErroDrive::NaoAutorizado)
     }
 
+    /// Põe um arquivo na lixeira do Drive (recuperável por 30 dias), em vez de apagar de vez.
+    pub async fn mandar_para_lixeira(
+        &mut self,
+        file_id: &str,
+        cofre: &dyn CofreCredenciais,
+    ) -> Result<(), ErroDrive> {
+        let url = format!("{}/files/{file_id}", self.drive_base_url.trim_end_matches('/'));
+        for tentativa in 0..2 {
+            let resp = self
+                .http
+                .patch(&url)
+                .bearer_auth(&self.access_token)
+                .json(&serde_json::json!({ "trashed": true }))
+                .send()
+                .await
+                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+            let status = resp.status().as_u16();
+            if status == 401 && tentativa == 0 {
+                self.renovar_token(cofre).await?;
+                continue;
+            }
+            if status == 200 || status == 404 {
+                return Ok(());
+            }
+            return Err(mapear_erro_drive(resp).await.unwrap_err());
+        }
+        Err(ErroDrive::NaoAutorizado)
+    }
+
     pub async fn buscar_pasta_por_obra_id(
         &mut self,
         raiz_id: &str,

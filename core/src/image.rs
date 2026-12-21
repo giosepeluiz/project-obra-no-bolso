@@ -409,3 +409,265 @@ pub fn sha256_hex(dados: &[u8]) -> String {
         .map(|b| format!("{b:02x}"))
         .collect()
 }
+
+/// Normaliza um giro qualquer para 0, 90, 180 ou 270 graus (sentido horário).
+pub fn normalizar_giro(graus: i32) -> u16 {
+    let g = graus.rem_euclid(360);
+    // Arredonda para o quarto de volta mais próximo; só giros retos são aceitos.
+    (((g + 45) / 90 % 4) * 90) as u16
+}
+
+/// Valor da tag EXIF Orientation para um giro horário sem espelhamento.
+fn orientacao_exif_de_giro(graus: u16) -> u16 {
+    match graus % 360 {
+        90 => 6,
+        180 => 3,
+        270 => 8,
+        _ => 1,
+    }
+}
+
+/// Giro horário de uma tag EXIF Orientation sem espelhamento; `None` para as espelhadas.
+fn giro_de_orientacao_exif(valor: u16) -> Option<u16> {
+    match valor {
+        1 => Some(0),
+        6 => Some(90),
+        3 => Some(180),
+        8 => Some(270),
+        _ => None,
+    }
+}
+
+/// Onde está o valor da tag Orientation (0x0112) dentro do JPEG e se o TIFF é big-endian.
+/// Devolve `Ok(None)` quando há EXIF sem a tag e `Err(())` quando não há EXIF.
+fn achar_orientacao_jpeg(jpeg: &[u8]) -> Result<Option<(usize, bool)>, ()> {
+    if jpeg.len() < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 {
+        return Err(());
+    }
+    let mut i = 2usize;
+    while i + 4 <= jpeg.len() {
+        if jpeg[i] != 0xFF {
+            return Err(());
+        }
+        let marcador = jpeg[i + 1];
+        // Início dos dados da imagem: não há mais cabeçalhos para ler.
+        if marcador == 0xDA || marcador == 0xD9 {
+            return Err(());
+        }
+        let tam = u16::from_be_bytes([jpeg[i + 2], jpeg[i + 3]]) as usize;
+        if tam < 2 || i + 2 + tam > jpeg.len() {
+            return Err(());
+        }
+        let seg = &jpeg[i + 4..i + 2 + tam];
+        if marcador == 0xE1 && seg.len() >= 14 && &seg[..6] == b"Exif\0\0" {
+            let tiff = &seg[6..];
+            let be = match &tiff[..2] {
+                b"MM" => true,
+                b"II" => false,
+                _ => return Err(()),
+            };
+            let le16 = |p: usize| -> Option<u16> {
+                let b = tiff.get(p..p + 2)?;
+                Some(if be { u16::from_be_bytes([b[0], b[1]]) } else { u16::from_le_bytes([b[0], b[1]]) })
+            };
+            let le32 = |p: usize| -> Option<u32> {
+                let b = tiff.get(p..p + 4)?;
+                Some(if be {
+                    u32::from_be_bytes([b[0], b[1], b[2], b[3]])
+                } else {
+                    u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+                })
+            };
+            let ifd = le32(4).ok_or(())? as usize;
+            let n = le16(ifd).ok_or(())? as usize;
+            for k in 0..n {
+                let e = ifd + 2 + k * 12;
+                if le16(e).ok_or(())? == 0x0112 {
+                    // Tipo SHORT (3), 1 valor: os 2 primeiros bytes do campo de valor.
+                    if le16(e + 2) != Some(3) {
+                        return Err(());
+                    }
+                    let pos = i + 4 + 6 + e + 8;
+                    return Ok(Some((pos, be)));
+                }
+            }
+            return Ok(None);
+        }
+        i += 2 + tam;
+    }
+    Err(())
+}
+
+/// Segmento APP1 mínimo com só a tag Orientation (TIFF little-endian).
+fn segmento_exif_orientacao(valor: u16) -> Vec<u8> {
+    let mut tiff = Vec::new();
+    tiff.extend_from_slice(b"II");
+    tiff.extend_from_slice(&42u16.to_le_bytes());
+    tiff.extend_from_slice(&8u32.to_le_bytes());
+    tiff.extend_from_slice(&1u16.to_le_bytes());
+    tiff.extend_from_slice(&0x0112u16.to_le_bytes());
+    tiff.extend_from_slice(&3u16.to_le_bytes());
+    tiff.extend_from_slice(&1u32.to_le_bytes());
+    tiff.extend_from_slice(&valor.to_le_bytes());
+    tiff.extend_from_slice(&[0, 0]);
+    tiff.extend_from_slice(&0u32.to_le_bytes());
+    let mut seg = vec![0xFF, 0xE1];
+    let tam = (2 + 6 + tiff.len()) as u16;
+    seg.extend_from_slice(&tam.to_be_bytes());
+    seg.extend_from_slice(b"Exif\0\0");
+    seg.extend_from_slice(&tiff);
+    seg
+}
+
+/// Último recurso: decodifica, gira e grava de novo (qualidade alta). Só para casos raros
+/// (EXIF espelhado ou sem lugar para a tag) e para PNG, que não tem tag de orientação.
+fn girar_recodificando(bytes: &[u8], graus: u16, png: bool) -> Result<Vec<u8>, ErroImagem> {
+    let mut leitor = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| ErroImagem::Miniatura(e.to_string()))?
+        .into_decoder()
+        .map_err(|e| ErroImagem::Miniatura(e.to_string()))?;
+    let orientacao = leitor.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut img = ImagemDinamica::from_decoder(leitor).map_err(|e| ErroImagem::Miniatura(e.to_string()))?;
+    img.apply_orientation(orientacao);
+    let img = match graus % 360 {
+        90 => img.rotate90(),
+        180 => img.rotate180(),
+        270 => img.rotate270(),
+        _ => img,
+    };
+    let mut out = Vec::new();
+    if png {
+        img.write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png)
+            .map_err(|e| ErroImagem::Miniatura(e.to_string()))?;
+    } else {
+        let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95);
+        enc.encode_image(&img.to_rgb8()).map_err(|e| ErroImagem::Miniatura(e.to_string()))?;
+    }
+    Ok(out)
+}
+
+/// Aplica um giro horário extra numa cópia da imagem. Em JPEG só a tag EXIF Orientation
+/// muda (sem perda nenhuma de qualidade); com giro 0 devolve os bytes como vieram.
+pub fn aplicar_giro(bytes: &[u8], graus: u16) -> Result<Vec<u8>, ErroImagem> {
+    let graus = graus % 360;
+    if graus == 0 {
+        return Ok(bytes.to_vec());
+    }
+    let eh_png = bytes.starts_with(&[0x89, b'P', b'N', b'G']);
+    if eh_png {
+        return girar_recodificando(bytes, graus, true);
+    }
+    match achar_orientacao_jpeg(bytes) {
+        Ok(Some((pos, be))) => {
+            let atual = if be {
+                u16::from_be_bytes([bytes[pos], bytes[pos + 1]])
+            } else {
+                u16::from_le_bytes([bytes[pos], bytes[pos + 1]])
+            };
+            let Some(giro_atual) = giro_de_orientacao_exif(atual) else {
+                return girar_recodificando(bytes, graus, false);
+            };
+            let novo = orientacao_exif_de_giro((giro_atual + graus) % 360);
+            let mut out = bytes.to_vec();
+            let b = if be { novo.to_be_bytes() } else { novo.to_le_bytes() };
+            out[pos] = b[0];
+            out[pos + 1] = b[1];
+            Ok(out)
+        }
+        // JPEG com EXIF mas sem a tag: refazer o diretório EXIF seria arriscado; regrava.
+        Ok(None) => girar_recodificando(bytes, graus, false),
+        Err(()) => {
+            if !bytes.starts_with(&[0xFF, 0xD8]) {
+                return girar_recodificando(bytes, graus, false);
+            }
+            // Só mexe no cabeçalho de um JPEG que de fato abre.
+            ImageReader::new(Cursor::new(bytes))
+                .with_guessed_format()
+                .map_err(|e| ErroImagem::Miniatura(e.to_string()))?
+                .into_dimensions()
+                .map_err(|e| ErroImagem::Miniatura(e.to_string()))?;
+            // Sem EXIF: insere um APP1 só com a orientação, logo depois do SOI (e do APP0 JFIF, se houver).
+            let mut corte = 2usize;
+            if bytes.len() > 6 && bytes[2] == 0xFF && bytes[3] == 0xE0 {
+                corte = 4 + u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
+                if corte > bytes.len() {
+                    corte = 2;
+                }
+            }
+            let mut out = Vec::with_capacity(bytes.len() + 40);
+            out.extend_from_slice(&bytes[..corte]);
+            out.extend_from_slice(&segmento_exif_orientacao(orientacao_exif_de_giro(graus)));
+            out.extend_from_slice(&bytes[corte..]);
+            Ok(out)
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes_giro {
+    use super::*;
+
+    fn jpeg_teste(w: u32, h: u32) -> Vec<u8> {
+        let img = ImagemDinamica::new_rgb8(w, h);
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
+            .encode_image(&img.to_rgb8())
+            .unwrap();
+        out
+    }
+
+    fn dimensoes_em_pe(bytes: &[u8]) -> (u32, u32) {
+        let mut leitor = ImageReader::new(Cursor::new(bytes)).with_guessed_format().unwrap().into_decoder().unwrap();
+        let o = leitor.orientation().unwrap_or(Orientation::NoTransforms);
+        let mut img = ImagemDinamica::from_decoder(leitor).unwrap();
+        img.apply_orientation(o);
+        (img.width(), img.height())
+    }
+
+    #[test]
+    fn giro_zero_nao_muda_nada() {
+        let j = jpeg_teste(40, 20);
+        assert_eq!(aplicar_giro(&j, 0).unwrap(), j);
+        assert_eq!(aplicar_giro(&j, 360).unwrap(), j);
+    }
+
+    #[test]
+    fn jpeg_sem_exif_ganha_tag_e_mantem_os_pixels() {
+        let j = jpeg_teste(40, 20);
+        let g = aplicar_giro(&j, 90).unwrap();
+        assert_eq!(dimensoes_em_pe(&g), (20, 40));
+        // Os dados da imagem continuam idênticos: só entrou o cabeçalho EXIF.
+        let dados = |b: &[u8]| b.windows(2).position(|w| w == [0xFF, 0xDA]).map(|p| b[p..].to_vec());
+        assert_eq!(dados(&g), dados(&j));
+        // Girar de novo soma: 90 + 90 = 180, a foto volta a ficar deitada.
+        let g2 = aplicar_giro(&g, 90).unwrap();
+        assert_eq!(g2.len(), g.len());
+        assert_eq!(dimensoes_em_pe(&g2), (40, 20));
+        let g4 = aplicar_giro(&aplicar_giro(&g2, 90).unwrap(), 90).unwrap();
+        assert_eq!(dimensoes_em_pe(&g4), (40, 20));
+    }
+
+    #[test]
+    fn png_e_girado_recodificando() {
+        let img = ImagemDinamica::new_rgb8(30, 10);
+        let mut png = Vec::new();
+        img.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let g = aplicar_giro(&png, 270).unwrap();
+        assert!(g.starts_with(&[0x89, b'P', b'N', b'G']));
+        assert_eq!(dimensoes_em_pe(&g), (10, 30));
+    }
+
+    #[test]
+    fn lixo_da_erro_sem_travar() {
+        assert!(aplicar_giro(b"nao sou imagem", 90).is_err());
+        assert!(aplicar_giro(&[0xFF, 0xD8, 0xFF], 90).is_err());
+    }
+
+    #[test]
+    fn giros_sao_normalizados() {
+        assert_eq!(normalizar_giro(-90), 270);
+        assert_eq!(normalizar_giro(450), 90);
+        assert_eq!(normalizar_giro(100), 90);
+    }
+}

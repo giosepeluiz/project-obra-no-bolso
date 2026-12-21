@@ -534,3 +534,56 @@ fn desarquivar_e_arquivar_valem_em_todos_os_aparelhos() {
     lixo.ciclo_em = Some("amanhã".into());
     assert_eq!(merge_obra(&pc2, &lixo).arquivada_em.as_deref(), Some("2026-12-13T08:00:00.000Z"));
 }
+
+#[test]
+fn foto_girada_num_aparelho_vence_e_ainda_sobe_ao_drive() {
+    let mut local = criar_obra("OBRA GIRO", TipoObra::Obra, "pc", "pc-1", "2026-12-20T08:00:00Z");
+    let foto = Foto {
+        id: "f1".into(),
+        contexto: ContextoFoto::Obra,
+        arquivo: "foto_f1.jxl".into(),
+        file_id: Some("drv-velho".into()),
+        sha256: "s-velho".into(),
+        md5: "m-velho".into(),
+        bytes: 100,
+        formato: "jxl".into(),
+        jpeg_original_bytes: None,
+        capturada_em: "2026-12-20T08:01:00Z".into(),
+        atualizado_em: "2026-12-20T08:01:00Z".into(),
+        aparelho: "android-1".into(),
+        estado_envio: "confirmado".into(),
+        excluido_em: None,
+    };
+    let remoto_obra = {
+        let mut r = local.clone();
+        r.fotos.push(foto.clone());
+        r
+    };
+    // No PC a foto foi girada: arquivo novo, ainda só no aparelho.
+    let mut girada = foto.clone();
+    girada.arquivo = "foto_f1_ab12cd34.jxl".into();
+    girada.sha256 = "s-novo".into();
+    girada.atualizado_em = "2026-12-21T10:00:00Z".into();
+    girada.estado_envio = "SO_NO_APARELHO".into();
+    local.fotos.push(girada);
+
+    let m = merge_obra(&local, &remoto_obra);
+    let f = &m.fotos[0];
+    assert_eq!(f.arquivo, "foto_f1_ab12cd34.jxl");
+    assert_eq!(f.sha256, "s-novo");
+    // O "confirmado" do arquivo velho não pode marcar o novo como enviado.
+    assert_eq!(f.estado_envio, "SO_NO_APARELHO");
+    // O file_id velho fica para ir à lixeira do Drive depois do envio.
+    assert_eq!(f.file_id.as_deref(), Some("drv-velho"));
+
+    // No outro aparelho, a versão velha local perde para a girada que veio do Drive.
+    let mut ja_enviada = m.fotos[0].clone();
+    ja_enviada.estado_envio = "confirmado".into();
+    ja_enviada.file_id = Some("drv-novo".into());
+    let mut drive = remoto_obra.clone();
+    drive.fotos[0] = ja_enviada;
+    let no_android = merge_obra(&remoto_obra, &drive);
+    assert_eq!(no_android.fotos[0].arquivo, "foto_f1_ab12cd34.jxl");
+    assert_eq!(no_android.fotos[0].file_id.as_deref(), Some("drv-novo"));
+    assert_eq!(no_android.fotos[0].estado_envio, "confirmado");
+}

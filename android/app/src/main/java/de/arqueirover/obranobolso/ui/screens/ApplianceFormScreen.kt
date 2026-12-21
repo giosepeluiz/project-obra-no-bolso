@@ -624,8 +624,8 @@ private fun MiniaturaFotoEquipamento(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    var bmp by remember(foto.id) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(foto.id) {
+    var bmp by remember(foto.id, foto.caminhoLocal) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(foto.id, foto.caminhoLocal) {
         bmp = withContext(Dispatchers.IO) { Midia.miniatura(context, foto) }
     }
     Box(

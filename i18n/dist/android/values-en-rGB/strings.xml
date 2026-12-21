@@ -342,6 +342,10 @@
     <string name="fotos_baixar_zip" formatted="false">Download ZIP</string>
     <string name="fotos_confirmar_lixeira" formatted="false">Permanently delete {n} photo(s)?</string>
     <string name="fotos_enviar_ou_arrastar" formatted="false">Drag photos, videos or PDFs here or click Upload files</string>
+    <string name="fotos_girar_direita" formatted="false">Rotate right</string>
+    <string name="fotos_girar_direita_n" formatted="false">Rotate {n} right</string>
+    <string name="fotos_girar_esquerda" formatted="false">Rotate left</string>
+    <string name="fotos_girar_esquerda_n" formatted="false">Rotate {n} left</string>
     <string name="fotos_limpar_selecao" formatted="false">Clear selection</string>
     <string name="fotos_mover_lixeira" formatted="false">Delete selected</string>
     <string name="fotos_original_jxl" formatted="false">Lossless JXL (original JPEG preserved)</string>
@@ -696,6 +700,7 @@
     <string name="toast_equipamento_salvo" formatted="false">Appliance saved successfully.</string>
     <string name="toast_foto_excluida" formatted="false">Photo deleted.</string>
     <string name="toast_fotos_baixadas" formatted="false">{n} file(s) downloaded successfully to {destino}</string>
+    <string name="toast_fotos_giradas" formatted="false">{n} photo(s) rotated</string>
     <string name="toast_lixeira_limpa" formatted="false">Items permanently deleted.</string>
     <string name="toast_lixeira_restaurada" formatted="false">Item(s) restored from Bin.</string>
     <string name="toast_nota_excluida" formatted="false">Note deleted.</string>

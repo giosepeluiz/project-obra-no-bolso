@@ -2,6 +2,15 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.17.0] - 2026-12-21
+
+### Adicionado
+- **Girar fotos pelo botão direito (PC):** "Girar para a direita" e "Girar para a esquerda" na galeria. Com fotos marcadas, gira todas de uma vez. O próprio arquivo da foto e a miniatura giram, sem perder qualidade: no JPEG e no JPEG XL só muda a marcação de orientação, e o JPEG XL é refeito e conferido byte a byte. Baixar, copiar, compartilhar e imprimir já saem na posição nova.
+- **Foto girada vai para o Drive e para o Android:** o arquivo girado sobe na próxima sincronização e a versão antiga só vai para a lixeira do Drive (recuperável por 30 dias) depois de a nova ser confirmada. O Android baixa a versão nova, confere o checksum e só então troca a foto que tinha.
+
+### Corrigido
+- **Foto tirada com o celular deitado saía virada (Android):** a câmera agora usa o sensor de orientação do aparelho, e não a posição da tela. Com a rotação automática da tela desligada, a foto (e o vídeo) sai na posição em que o celular estava. Perto da diagonal, a posição só troca depois de uma folga, para não ficar alternando.
+
 ## [0.16.0] - 2026-12-19
 
 ### Adicionado

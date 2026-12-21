@@ -53,7 +53,8 @@ object Midia {
         val origem = File(foto.caminhoLocal)
         if (!origem.isFile) return null
         if (ehJpeg(origem)) return origem
-        val destino = File(context.cacheDir, "vista/${foto.id}.jpg")
+        // O nome do arquivo entra no cache: foto girada em outro aparelho tem arquivo novo.
+        val destino = File(context.cacheDir, "vista/${origem.nameWithoutExtension}.jpg")
         if (!ehJpeg(destino)) {
             destino.parentFile?.mkdirs()
             bridge.reconstruirJxlParaJpeg(origem, destino)

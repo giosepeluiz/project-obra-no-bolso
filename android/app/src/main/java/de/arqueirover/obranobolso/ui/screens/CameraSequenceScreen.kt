@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.hardware.camera2.CameraCharacteristics
 import android.media.MediaActionSound
 import android.view.GestureDetector
+import android.view.OrientationEventListener
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import androidx.activity.compose.BackHandler
@@ -266,6 +267,20 @@ fun CameraSequenciaScreen(
             .build()
         VideoCapture.withOutput(recorder)
     }
+    // A foto sai na posição real do celular (pelo sensor), não na da tela: com a rotação automática
+    // desligada a tela fica sempre em pé, e uma foto tirada com o celular deitado saía virada.
+    DisposableEffect(imageCapture, videoCapture) {
+        val ouvinte = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(graus: Int) {
+                val rot = CameraRecursos.rotacaoDoAparelho(graus, imageCapture.targetRotation) ?: return
+                if (imageCapture.targetRotation != rot) imageCapture.targetRotation = rot
+                if (videoCapture.targetRotation != rot) videoCapture.targetRotation = rot
+            }
+        }
+        if (ouvinte.canDetectOrientation()) ouvinte.enable()
+        onDispose { ouvinte.disable() }
+    }
+
     imageCapture.flashMode = when (modoFlash) {
         FLASH_LIGADO -> ImageCapture.FLASH_MODE_ON
         FLASH_AUTO -> ImageCapture.FLASH_MODE_AUTO

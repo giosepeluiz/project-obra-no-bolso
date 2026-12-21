@@ -161,6 +161,28 @@ object RegrasLocal {
 
     private fun instante(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
+    /**
+     * A foto do Drive trocou de arquivo (foi girada em outro aparelho) e deve substituir a daqui?
+     * Só quando o arquivo é outro, a mudança de lá é mais nova e a foto daqui já foi enviada:
+     * uma foto local que ainda vai subir nunca é trocada.
+     */
+    fun fotoRemotaSubstitui(
+        arquivoLocal: String,
+        fileIdLocal: String,
+        estadoLocal: String,
+        atualizadaLocal: String?,
+        arquivoRemoto: String,
+        fileIdRemoto: String,
+        atualizadaRemota: String?,
+    ): Boolean {
+        if (arquivoRemoto.isBlank() || fileIdRemoto.isBlank()) return false
+        if (arquivoRemoto == arquivoLocal || fileIdRemoto == fileIdLocal) return false
+        if (estadoLocal != "CONFIRMADO" && estadoLocal != "LOCAL_LIMPO") return false
+        val remota = instante(atualizadaRemota) ?: return false
+        val local = instante(atualizadaLocal) ?: return true
+        return remota.isAfter(local)
+    }
+
     /** Quando a obra entrou (ou entra) no Arquivo: arquivada à mão, ou início + prazo; null = não entra sozinha. */
     private fun entradaNoArquivo(inicio: String?, diasNaLista: Long?, arquivadaEm: String?): Instant? =
         instante(arquivadaEm) ?: diasNaLista?.let { d -> instante(inicio)?.plusSeconds(d * 86_400) }

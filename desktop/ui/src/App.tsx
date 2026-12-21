@@ -924,6 +924,16 @@ export function App({ api }: AppProps) {
               const res = await api.exportarPastaObraPc(obraAtual.id, pasta);
               notificarSucesso(t("toast.pasta_obra_exportada", { n: res.totalFiles, destino: res.finalFolder }));
             }}
+            onGirarFotos={
+              api.girarFotos
+                ? async (fotoIds, graus) => {
+                    const atualizada = await api.girarFotos!(obraAtual.id, fotoIds, graus);
+                    invalidarCacheObra(obraAtual.id);
+                    substituirObraLocal(atualizada);
+                    notificarSucesso(t("toast.fotos_giradas", { n: fotoIds.length }));
+                  }
+                : undefined
+            }
             onMoverFotoLixeira={async (fotoId) => {
               const [atualizada, novaLix] = await api.moverFotoLixeira(obraAtual.id, fotoId);
               invalidarCacheObra(obraAtual.id);

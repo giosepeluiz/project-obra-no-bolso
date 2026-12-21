@@ -14,7 +14,7 @@ use obra_no_bolso_desktop_lib::commands::{
     atualizar_modo_equipamentos_predio_impl, concluir_obra_impl, criar_obra_impl,
     desvincular_equipamento_apartamento_impl, editar_categoria_impl, editar_nota_impl,
     enviar_arquivos_obra_impl, excluir_categoria_impl, exportar_dados_locais_impl,
-    exportar_fotos_selecionadas_impl, exportar_pasta_obra_pc_impl, importar_dados_locais_impl,
+    exportar_fotos_selecionadas_impl, exportar_pasta_obra_pc_impl, girar_fotos_impl, importar_dados_locais_impl,
     interpretar_coordenadas_com_banco, ler_desenho_data_url_impl, ler_foto_data_url_impl,
     ler_logotipo_empresa_data_url_impl, limpar_lixeira_definitivo_impl, listar_lixeira_impl,
     mover_foto_lixeira_impl, mover_obra_lixeira_impl, obter_bootstrap_impl, reordenar_notas_impl,
@@ -478,4 +478,121 @@ fn reordenar_notas_persiste_ordem_e_versao() {
     let thumb_url = ler_foto_data_url_impl(&estado, &obra.id, &foto_id, true).unwrap();
     assert!(thumb_url.starts_with("data:image/jpeg;base64,"));
     assert!(thumb_path.exists());
+}
+
+/// Dimensões já "em pé", respeitando a tag EXIF Orientation, como o navegador mostra.
+fn dimensoes_em_pe(bytes: &[u8]) -> (u32, u32) {
+    use image::ImageDecoder;
+    let mut dec = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().unwrap().into_decoder().unwrap();
+    let o = dec.orientation().unwrap();
+    let mut img = image::DynamicImage::from_decoder(dec).unwrap();
+    img.apply_orientation(o);
+    (img.width(), img.height())
+}
+
+#[test]
+fn girar_fotos_gira_o_arquivo_e_a_miniatura_sem_perda() {
+    let dir = tempdir().unwrap();
+    let estado = EstadoApp::abrir_em(dir.path(), false).unwrap();
+    let obra = criar_obra_impl(
+        &estado,
+        NovaObraInput {
+            nome: "TESTE GIRO".into(),
+            eh_predio: false,
+            fo: "909".into(),
+            orc: "".into(),
+            cliente: "Cliente Giro".into(),
+            dono_da_obra: "".into(),
+            telefone: "".into(),
+            telefone_dono: "".into(),
+            contato: "".into(),
+            material: "".into(),
+            espessura: "".into(),
+            frentes: "".into(),
+            instalacao: "".into(),
+            pormenores: "".into(),
+            data_visita: "2026-12-21".into(),
+            tecnico: "Giosepe".into(),
+            morada: "".into(),
+            coordenada_ou_link: "".into(),
+        },
+    )
+    .unwrap()
+    .obra;
+
+    // Duas fotos deitadas (40x20): uma JPEG (vira JPEG XL) e uma PNG.
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+        .encode_image(&image::RgbImage::new(40, 20))
+        .unwrap();
+    let mut png = Vec::new();
+    image::DynamicImage::new_rgb8(40, 20)
+        .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let jpg_path = dir.path().join("deitada.jpg");
+    let png_path = dir.path().join("deitada.png");
+    std::fs::write(&jpg_path, &jpeg).unwrap();
+    std::fs::write(&png_path, &png).unwrap();
+    let up = enviar_arquivos_obra_impl(
+        &estado,
+        &obra.id,
+        ContextoFoto::Obra,
+        vec![jpg_path.to_string_lossy().into_owned(), png_path.to_string_lossy().into_owned()],
+        true,
+    )
+    .unwrap();
+    assert_eq!(up.obra.fotos.len(), 2);
+    let ids: Vec<String> = up.obra.fotos.iter().map(|f| f.id.clone()).collect();
+    let pasta = estado.dir_midia.join(&obra.id);
+    let antes = up.obra.clone();
+
+    // Erros de propósito: nada muda.
+    assert!(girar_fotos_impl(&estado, &obra.id, &[], 90).is_err());
+    assert!(girar_fotos_impl(&estado, &obra.id, &ids, 45).is_err());
+    assert!(girar_fotos_impl(&estado, &obra.id, &ids, 360).is_err());
+    assert!(girar_fotos_impl(&estado, &obra.id, &["nao-existe".into()], 90).is_err());
+    assert!(girar_fotos_impl(&estado, "obra-falsa", &ids, 90).is_err());
+    assert!(antes.fotos.iter().all(|f| pasta.join(&f.arquivo).is_file()));
+
+    // Gira as duas de uma vez para a direita.
+    let girada = girar_fotos_impl(&estado, &obra.id, &ids, 90).unwrap();
+    assert!(girada.versao > antes.versao);
+    for f in &girada.fotos {
+        let velha = antes.fotos.iter().find(|a| a.id == f.id).unwrap();
+        assert_ne!(f.arquivo, velha.arquivo, "arquivo novo, nome novo");
+        assert_ne!(f.sha256, velha.sha256);
+        assert_eq!(f.estado_envio, "SO_NO_APARELHO", "o arquivo novo ainda precisa subir");
+        assert!(!pasta.join(&velha.arquivo).exists(), "o arquivo velho local saiu");
+        assert!(pasta.join(&f.arquivo).is_file());
+        // O arquivo guardado, a foto inteira e a miniatura saem em pé.
+        let url = ler_foto_data_url_impl(&estado, &obra.id, &f.id, false).unwrap();
+        let bytes = BASE64.decode(url.split_once(",").unwrap().1).unwrap();
+        assert_eq!(dimensoes_em_pe(&bytes), (20, 40));
+        let mini = ler_foto_data_url_impl(&estado, &obra.id, &f.id, true).unwrap();
+        let bytes = BASE64.decode(mini.split_once(",").unwrap().1).unwrap();
+        let (w, h) = dimensoes_em_pe(&bytes);
+        assert!(h > w, "miniatura deveria estar em pé: {w}x{h}");
+    }
+    let jpg_girada = girada.fotos.iter().find(|f| f.id == ids[0]).unwrap();
+    assert_eq!(jpg_girada.formato, "jxl", "continua guardada em JPEG XL");
+
+    // Exportar também sai em pé.
+    let destino = dir.path().join("exportadas");
+    assert_eq!(exportar_fotos_selecionadas_impl(&estado, &obra.id, &ids, &destino, false).unwrap(), 2);
+    for entrada in std::fs::read_dir(&destino).unwrap() {
+        let bytes = std::fs::read(entrada.unwrap().path()).unwrap();
+        assert_eq!(dimensoes_em_pe(&bytes), (20, 40));
+    }
+
+    // Sem perda: girar de volta deixa a foto deitada e os pixels do JPEG são exatamente
+    // os do original (só o cabeçalho EXIF mudou).
+    girar_fotos_impl(&estado, &obra.id, &ids[..1], -90).unwrap();
+    let url = ler_foto_data_url_impl(&estado, &obra.id, &ids[0], false).unwrap();
+    let bytes = BASE64.decode(url.split_once(",").unwrap().1).unwrap();
+    assert_eq!(dimensoes_em_pe(&bytes), (40, 20));
+    let dados = |b: &[u8]| b.windows(2).position(|w| w == [0xFF, 0xDA]).map(|p| b[p..].to_vec());
+    assert_eq!(dados(&bytes), dados(&jpeg), "os dados da imagem não mudam");
+
+    // Nenhum temporário fica para trás.
+    assert!(std::fs::read_dir(&pasta).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().ends_with(".tmp")));
 }

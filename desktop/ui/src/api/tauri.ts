@@ -113,6 +113,8 @@ export interface ApiDesktop {
   interpretarCoordenadas: (obraId: string | null, entrada: string) => Promise<RespostaCoordenada>;
   listarLixeira: () => Promise<IndiceLixeira>;
   moverFotoLixeira: (obraId: string, fotoId: string) => Promise<[Obra, IndiceLixeira]>;
+  /** Gira o arquivo das fotos (graus: 90 à direita, -90 à esquerda). */
+  girarFotos?: (obraId: string, fotoIds: string[], graus: number) => Promise<Obra>;
   moverObraLixeira: (obraId: string) => Promise<IndiceLixeira>;
   restaurarItensLixeira: (itemIds: string[]) => Promise<IndiceLixeira>;
   limparLixeiraDefinitivo: (confirmacaoTexto: string) => Promise<number>;
@@ -216,6 +218,7 @@ export const apiTauri: ApiDesktop = {
     invoke("interpretar_coordenadas_cmd", { obraId, entrada }),
   listarLixeira: () => invoke("listar_lixeira_cmd"),
   moverFotoLixeira: (obraId, fotoId) => invoke("mover_foto_lixeira_cmd", { obraId, fotoId }),
+  girarFotos: (obraId, fotoIds, graus) => invoke("girar_fotos_cmd", { obraId, fotoIds, graus }),
   moverObraLixeira: (obraId) => invoke("mover_obra_lixeira_cmd", { obraId }),
   restaurarItensLixeira: (itemIds) => invoke("restaurar_itens_lixeira_cmd", { itemIds }),
   desarquivarObra: (obraId) => invoke("desarquivar_obra_cmd", { obraId }),

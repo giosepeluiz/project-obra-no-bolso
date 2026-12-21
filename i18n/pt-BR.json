@@ -710,5 +710,10 @@
   "config.google_reconectar_aviso": "O Google pediu para entrar de novo. Toque em Reconectar à conta Google: nada do que está no computador é apagado.",
   "armazenamento.drive_reconectar": "Drive: reconectar",
   "fotos.baixar_selecionadas_n": "Baixar selecionadas ({n})",
-  "toast.video_baixado": "Vídeo salvo em {destino}"
+  "toast.video_baixado": "Vídeo salvo em {destino}",
+  "fotos.girar_direita": "Girar para a direita",
+  "fotos.girar_esquerda": "Girar para a esquerda",
+  "fotos.girar_direita_n": "Girar {n} para a direita",
+  "fotos.girar_esquerda_n": "Girar {n} para a esquerda",
+  "toast.fotos_giradas": "{n} foto(s) girada(s)"
 }

@@ -346,9 +346,14 @@ fn merge_fotos(local: &[Foto], remoto: &[Foto]) -> Vec<Foto> {
                 if l.excluido_em.is_some() || r.excluido_em.is_some() {
                     base.excluido_em = l.excluido_em.clone().or_else(|| r.excluido_em.clone());
                 }
-                base.file_id = l.file_id.clone().or_else(|| r.file_id.clone());
-                if l.estado_envio.eq_ignore_ascii_case("confirmado") || r.estado_envio.eq_ignore_ascii_case("confirmado") {
-                    base.estado_envio = "confirmado".into();
+                // Mesmo conteúdo dos dois lados: vale o que já foi confirmado no Drive.
+                // Conteúdo diferente (foto girada num aparelho): fica a versão mais nova, com o
+                // seu próprio estado de envio, para o arquivo novo ainda subir.
+                if l.sha256 == r.sha256 && l.arquivo == r.arquivo {
+                    base.file_id = l.file_id.clone().or_else(|| r.file_id.clone());
+                    if l.estado_envio.eq_ignore_ascii_case("confirmado") || r.estado_envio.eq_ignore_ascii_case("confirmado") {
+                        base.estado_envio = "confirmado".into();
+                    }
                 }
                 mapa.insert(base.id.clone(), base);
             }

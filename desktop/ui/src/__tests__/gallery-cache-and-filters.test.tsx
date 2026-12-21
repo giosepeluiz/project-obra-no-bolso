@@ -265,6 +265,53 @@ describe("Galeria v0.14: cache, filtros, vídeos e menu de contexto", () => {
     expect(localStorage.getItem("obra.tamanhoMiniatura")).toBe("320");
   });
 
+  it("girar pelo botão direito: uma foto, as marcadas, e a miniatura é recarregada quando o arquivo muda", async () => {
+    limparCacheMidia();
+    const user = userEvent.setup();
+    const obra = obraExemplo();
+    const girar = vi.fn(async () => {});
+    const ler = vi.fn(async (_o: string, id: string) => `data:image/png;base64,${id}`);
+    const props = {
+      obra,
+      videos: [],
+      idioma: "pt-BR" as const,
+      onLerFotoUrl: ler,
+      onExportarFotos: async () => {},
+      onMoverFotoLixeira: async () => {},
+      onGirarFotos: girar,
+    };
+    const { rerender } = render(<Galeria {...props} fotos={obra.photos} />);
+    const fotos = screen.getAllByRole("button", { name: /FO 1736 - FRAGMENTO RUSTICO/i });
+    fireEvent.contextMenu(fotos[1]);
+    await user.click(screen.getByRole("menuitem", { name: "Girar para a direita" }));
+    expect(girar).toHaveBeenLastCalledWith(["f-acesso"], 90);
+    fireEvent.contextMenu(fotos[1]);
+    await user.click(screen.getByRole("menuitem", { name: "Girar para a esquerda" }));
+    expect(girar).toHaveBeenLastCalledWith(["f-acesso"], -90);
+
+    // Com seleção, gira as marcadas mais a clicada.
+    await user.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.contextMenu(fotos[2]);
+    await user.click(screen.getByRole("menuitem", { name: "Girar 2 para a direita" }));
+    expect(girar).toHaveBeenLastCalledWith(["f-obra", "f-eq"], 90);
+
+    // A foto girada chega com arquivo novo: a miniatura é pedida de novo.
+    await waitFor(() => expect(ler).toHaveBeenCalledTimes(3));
+    const girada = obra.photos.map((f) => (f.id === "f-acesso" ? { ...f, file: "f2_novo.jxl", sha256: "z" } : f));
+    rerender(<Galeria {...props} fotos={girada} />);
+    await waitFor(() => expect(ler).toHaveBeenCalledTimes(4));
+    expect(ler).toHaveBeenLastCalledWith("obra-cache-1", "f-acesso", true);
+  });
+
+  it("sem a ação de girar (outra tela), o menu não oferece Girar", () => {
+    const obra = obraExemplo();
+    render(
+      <Galeria obra={obra} fotos={obra.photos} idioma="pt-BR" onLerFotoUrl={async () => ""} onExportarFotos={async () => {}} onMoverFotoLixeira={async () => {}} />
+    );
+    fireEvent.contextMenu(screen.getAllByRole("button", { name: /FO 1736 - FRAGMENTO RUSTICO/i })[0]);
+    expect(screen.queryByRole("menuitem", { name: /Girar/ })).not.toBeInTheDocument();
+  });
+
   it("prazo do Arquivo: padrão 2 dias, nunca, e arquivada à mão vale sempre", () => {
     const dia = 86_400_000;
     const ha = (d: number) => new Date(Date.now() - d * dia).toISOString();

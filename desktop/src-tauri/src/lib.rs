@@ -51,6 +51,7 @@ pub fn run() {
             commands::interpretar_coordenadas_cmd,
             commands::listar_lixeira_cmd,
             commands::mover_foto_lixeira_cmd,
+            commands::girar_fotos_cmd,
             commands::mover_obra_lixeira_cmd,
             commands::restaurar_itens_lixeira_cmd,
             commands::limpar_lixeira_definitivo_cmd,

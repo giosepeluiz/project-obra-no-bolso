@@ -446,6 +446,47 @@ object SincronizadorDrive {
                                 equipamentoId = eqIdFoto ?: fotoExist?.equipamentoId,
                             ),
                         )
+                    } else if (RegrasLocal.fotoRemotaSubstitui(
+                            arquivoLocal = File(fotoExist.caminhoLocal).name,
+                            fileIdLocal = fotoExist.driveFileId,
+                            estadoLocal = fotoExist.estadoEnvio,
+                            atualizadaLocal = fotoExist.atualizadoEm,
+                            arquivoRemoto = nomeArq,
+                            fileIdRemoto = fileId,
+                            atualizadaRemota = jsonStr(fObj, "updatedAt", "atualizadoEm"),
+                        )
+                    ) {
+                        // Foto girada no PC: baixa o arquivo novo, confere e só então troca o antigo.
+                        val bytes = runCatching { baixarArquivoBytes(token, fileId) }.getOrNull() ?: continue
+                        val shaRemoto = fObj.optString("sha256")
+                        val shaBaixado = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                            .joinToString("") { "%02x".format(it) }
+                        if (shaRemoto.isNotBlank() && !shaRemoto.equals(shaBaixado, ignoreCase = true)) continue
+                        val temp = File(dirObra, "$nomeArq.tmp")
+                        FileOutputStream(temp).use { it.write(bytes); it.fd.sync() }
+                        if (!temp.renameTo(dst)) {
+                            temp.delete()
+                            continue
+                        }
+                        dao.salvarFoto(
+                            fotoExist.copy(
+                                caminhoLocal = dst.absolutePath,
+                                caminhoMiniatura = null,
+                                formato = formato,
+                                sha256 = shaRemoto.ifBlank { shaBaixado },
+                                md5 = fObj.optString("md5"),
+                                bytes = bytes.size.toLong(),
+                                driveFileId = fileId,
+                                estadoEnvio = "CONFIRMADO",
+                                atualizadoEm = jsonStr(fObj, "updatedAt", "atualizadoEm").ifBlank { fotoExist.atualizadoEm },
+                                equipamentoId = eqIdFoto ?: fotoExist.equipamentoId,
+                            ),
+                        )
+                        // Só depois de a foto nova estar no banco sai o arquivo velho e as miniaturas dele.
+                        val velho = File(fotoExist.caminhoLocal)
+                        if (velho.absolutePath != dst.absolutePath) velho.delete()
+                        File(velho.parentFile, "_thumbnails/${fid}.jpg").delete()
+                        File(velho.parentFile, "thumbs/${fid}.r.jpg").delete()
                     } else if (fotoExist.driveFileId.isBlank() || fotoExist.estadoEnvio != "CONFIRMADO" || (fotoExist.equipamentoId == null && eqIdFoto != null)) {
                         dao.salvarFoto(
                             fotoExist.copy(

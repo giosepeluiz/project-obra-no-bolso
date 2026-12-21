@@ -52,6 +52,7 @@ interface Props {
   onExportarFotos: (fotoIds: string[], emZip: boolean) => Promise<void>;
   onExportarPastaObra: () => Promise<void>;
   onMoverFotoLixeira: (fotoId: string) => Promise<void>;
+  onGirarFotos?: (fotoIds: string[], graus: number) => Promise<void>;
   onMoverObraLixeira: () => Promise<void>;
   onConcluirObra: () => Promise<void>;
   onAtualizarDados: (patch: Partial<NovaObraPayload>) => Promise<void>;
@@ -107,6 +108,7 @@ export function ObraDetalhe({
   onExportarFotos,
   onExportarPastaObra,
   onMoverFotoLixeira,
+  onGirarFotos,
   onMoverObraLixeira,
   onConcluirObra,
   onAtualizarDados,
@@ -174,6 +176,7 @@ export function ObraDetalhe({
     onLerFotoUrl,
     onExportarFotos,
     onMoverFotoLixeira,
+    onGirarFotos,
     onLerVideoUrl,
     onCopiarArquivo,
     onCompartilharArquivo,

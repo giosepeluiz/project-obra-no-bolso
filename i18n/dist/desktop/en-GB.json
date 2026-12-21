@@ -710,5 +710,10 @@
   "config.google_reconectar_aviso": "Google asked you to sign in again. Choose Reconnect Google account: nothing on this computer is deleted.",
   "armazenamento.drive_reconectar": "Drive: reconnect",
   "fotos.baixar_selecionadas_n": "Download selected ({n})",
-  "toast.video_baixado": "Video saved to {destino}"
+  "toast.video_baixado": "Video saved to {destino}",
+  "fotos.girar_direita": "Rotate right",
+  "fotos.girar_esquerda": "Rotate left",
+  "fotos.girar_direita_n": "Rotate {n} right",
+  "fotos.girar_esquerda_n": "Rotate {n} left",
+  "toast.fotos_giradas": "{n} photo(s) rotated"
 }

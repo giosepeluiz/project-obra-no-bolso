@@ -781,4 +781,9 @@
     <string name="armazenamento_drive_reconectar" formatted="false">Drive: reconectar</string>
     <string name="fotos_baixar_selecionadas_n" formatted="false">Descargar seleccionadas ({n})</string>
     <string name="toast_video_baixado" formatted="false">Vídeo guardado en {destino}</string>
+    <string name="fotos_girar_direita" formatted="false">Girar a la derecha</string>
+    <string name="fotos_girar_esquerda" formatted="false">Girar a la izquierda</string>
+    <string name="fotos_girar_direita_n" formatted="false">Girar {n} a la derecha</string>
+    <string name="fotos_girar_esquerda_n" formatted="false">Girar {n} a la izquierda</string>
+    <string name="toast_fotos_giradas" formatted="false">{n} foto(s) girada(s)</string>
 </resources>

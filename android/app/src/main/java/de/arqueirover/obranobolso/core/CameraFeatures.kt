@@ -18,6 +18,30 @@ data class PresetLente(
 /** Regras puras para cálculos de zoom, lentes e gestos da câmera. */
 object CameraRecursos {
 
+    /**
+     * Rotação da foto (valores de `Surface.ROTATION_*`: 0, 1 = 90°, 2 = 180°, 3 = 270°) a partir do
+     * sensor de orientação, em graus (0 = em pé, 90 = deitado com o topo para a direita).
+     * Assim a foto sai na posição em que o celular estava, mesmo com a rotação automática da tela
+     * desligada. Perto da fronteira entre duas posições mantém a [atual] (folga de 10°), para não
+     * ficar trocando quando o celular está quase na diagonal. `null` quando o sensor não sabe
+     * (celular deitado na mesa, por exemplo): aí vale a última posição conhecida.
+     */
+    fun rotacaoDoAparelho(graus: Int, atual: Int = -1): Int? {
+        if (graus < 0) return null
+        val g = graus % 360
+        if (atual in 0..3) {
+            val centro = (4 - atual) % 4 * 90
+            val distancia = abs(g - centro).let { minOf(it, 360 - it) }
+            if (distancia <= 55) return atual
+        }
+        return when (g) {
+            in 45..134 -> 3
+            in 135..224 -> 2
+            in 225..314 -> 1
+            else -> 0
+        }
+    }
+
     /** Formata o fator de zoom com ponto decimal em qualquer idioma (ex.: `0.6x`, `1x`, `2x`). */
     fun formatarZoom(ratio: Float): String {
         if (!ratio.isFinite() || ratio <= 0f) return "1x"

@@ -65,4 +65,32 @@ class CameraRecursosTest {
         assertNull(CameraRecursos.estimarRazaoUltraWide(4.4f, 4.5f))
         assertNull(CameraRecursos.estimarRazaoUltraWide(Float.NaN, 4.5f))
     }
+
+    @Test
+    fun fotoSaiNaPosicaoRealDoCelularMesmoComATelaTravadaEmPe() {
+        // Em pé, deitado com o topo para a direita (90°), de cabeça para baixo e para a esquerda.
+        assertEquals(0, CameraRecursos.rotacaoDoAparelho(5))
+        assertEquals(0, CameraRecursos.rotacaoDoAparelho(350))
+        assertEquals(3, CameraRecursos.rotacaoDoAparelho(90))
+        assertEquals(2, CameraRecursos.rotacaoDoAparelho(180))
+        assertEquals(1, CameraRecursos.rotacaoDoAparelho(270))
+        // Sensor sem leitura (celular deitado na mesa): mantém a última posição.
+        assertNull(CameraRecursos.rotacaoDoAparelho(-1))
+        // Valores estranhos acima de 360 também funcionam.
+        assertEquals(3, CameraRecursos.rotacaoDoAparelho(450))
+    }
+
+    @Test
+    fun pertoDaDiagonalNaoFicaTrocandoDePosicao() {
+        // Em pé (0) e inclinado até 55°: continua em pé.
+        assertEquals(0, CameraRecursos.rotacaoDoAparelho(50, atual = 0))
+        // Passou bem da diagonal: troca para deitado.
+        assertEquals(3, CameraRecursos.rotacaoDoAparelho(60, atual = 0))
+        // Deitado (3, centro 90°) e voltando até 40°: continua deitado.
+        assertEquals(3, CameraRecursos.rotacaoDoAparelho(40, atual = 3))
+        assertEquals(0, CameraRecursos.rotacaoDoAparelho(30, atual = 3))
+        // Atravessando o zero (350° é perto de 0°).
+        assertEquals(0, CameraRecursos.rotacaoDoAparelho(310, atual = 0))
+        assertEquals(1, CameraRecursos.rotacaoDoAparelho(300, atual = 0))
+    }
 }

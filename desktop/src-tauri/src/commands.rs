@@ -15,7 +15,8 @@ use obra_core::items::{
 use obra_core::database::PacoteExportacaoLocal;
 use obra_core::upload::md5_hex;
 use obra_core::image::{
-    gerar_miniatura_512, gerar_miniatura_com_lado, jxl_para_jpeg_original, preparar_imagem_segura,
+    aplicar_giro, gerar_miniatura_512, gerar_miniatura_com_lado, jxl_para_jpeg_original, normalizar_giro,
+    preparar_imagem_segura,
     sha256_hex, ResultadoPreparoImagem,
 };
 use obra_core::model::{
@@ -2234,6 +2235,197 @@ pub fn interpretar_coordenadas_cmd(
 #[tauri::command]
 pub fn listar_lixeira_cmd(estado: State<'_, EstadoApp>) -> Result<IndiceLixeira, String> {
     listar_lixeira_impl(&estado).map_err(err_str)
+}
+
+/// Arquivo novo de uma foto girada, pronto para entrar no lugar do antigo.
+struct FotoGirada {
+    id: String,
+    arquivo_antigo: String,
+    arquivo: String,
+    formato: String,
+    sha256: String,
+    md5: String,
+    bytes: u64,
+    jpeg_original_bytes: Option<u64>,
+    miniatura: Option<Vec<u8>>,
+}
+
+/// Gira o arquivo de uma foto. JPEG e JPEG XL giram sem perda: só a tag EXIF de orientação
+/// muda e o JPEG XL é refeito e conferido byte a byte. PNG é redesenhado (também sem perda).
+fn girar_arquivo_foto(dir_obra: &Path, foto: &Foto, passo: u16) -> Result<FotoGirada, ErroDesktop> {
+    let dados = std::fs::read(dir_obra.join(&foto.arquivo)).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let midia = |e: obra_core::image::ErroImagem| ErroDesktop::Midia(e.to_string());
+    let original = if foto.formato == "jxl" { jxl_para_jpeg_original(&dados).map_err(midia)? } else { dados };
+    let girada = aplicar_giro(&original, passo).map_err(midia)?;
+    let miniatura = gerar_miniatura_com_lado(&girada, 320).ok().map(|(t, _, _)| t);
+    // Nome novo a cada giro: os outros aparelhos percebem que o arquivo mudou e baixam de novo.
+    let sufixo: String = novo_id_v7().chars().rev().take(8).collect();
+    let (arquivo, formato, conteudo, jpeg_original_bytes) = if foto.formato == "png" {
+        (format!("foto_{}_{sufixo}.png", foto.id), "png".to_string(), girada, None)
+    } else {
+        match preparar_imagem_segura(&girada) {
+            ResultadoPreparoImagem::JpegXlVerificado { jxl_bytes, bytes_original, .. } => (
+                format!("foto_{}_{sufixo}.jxl", foto.id),
+                "jxl".to_string(),
+                jxl_bytes,
+                Some(bytes_original as u64),
+            ),
+            ResultadoPreparoImagem::FallbackJpegOriginal { jpeg_bytes, .. } => {
+                let n = jpeg_bytes.len() as u64;
+                (format!("foto_{}_{sufixo}.jpg", foto.id), "jpg".to_string(), jpeg_bytes, Some(n))
+            }
+        }
+    };
+    // Grava num temporário e só então dá o nome final: nunca fica um arquivo pela metade.
+    let tmp = dir_obra.join(format!("{arquivo}.tmp"));
+    std::fs::write(&tmp, &conteudo).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    let lido = std::fs::read(&tmp).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    if sha256_hex(&lido) != sha256_hex(&conteudo) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(ErroDesktop::Arquivo("A foto girada não foi gravada direito; nada mudou.".into()));
+    }
+    std::fs::rename(&tmp, dir_obra.join(&arquivo)).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    Ok(FotoGirada {
+        id: foto.id.clone(),
+        arquivo_antigo: foto.arquivo.clone(),
+        arquivo,
+        formato,
+        sha256: sha256_hex(&conteudo),
+        md5: md5_hex(&conteudo),
+        bytes: conteudo.len() as u64,
+        jpeg_original_bytes,
+        miniatura,
+    })
+}
+
+/// Gira fotos da obra (uma ou várias) em quartos de volta: o arquivo e a miniatura giram de verdade.
+/// O arquivo novo sobe ao Drive na próxima sincronização; o antigo só vai para a lixeira do Drive
+/// depois de o novo ser confirmado.
+pub fn girar_fotos_impl(
+    estado: &EstadoApp,
+    obra_id: &str,
+    foto_ids: &[String],
+    graus: i32,
+) -> Result<Obra, ErroDesktop> {
+    if foto_ids.is_empty() {
+        return Err(ErroDesktop::Validacao("Nenhuma foto escolhida para girar.".into()));
+    }
+    if graus % 90 != 0 || normalizar_giro(graus) == 0 {
+        return Err(ErroDesktop::Validacao("A foto só gira em quartos de volta.".into()));
+    }
+    let passo = normalizar_giro(graus);
+    let ler = |estado: &EstadoApp| -> Result<Obra, ErroDesktop> {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))
+    };
+    let obra = ler(estado)?;
+    let escolhidas: Vec<Foto> = obra
+        .fotos
+        .iter()
+        .filter(|f| f.excluido_em.is_none() && foto_ids.contains(&f.id))
+        .cloned()
+        .collect();
+    if escolhidas.is_empty() {
+        return Err(ErroDesktop::NaoEncontrado("Foto não encontrada.".into()));
+    }
+
+    // Trabalho pesado fora da trava do banco.
+    let dir_obra = estado.dir_midia.join(obra_id);
+    let mut giradas = Vec::new();
+    let mut erro = None;
+    for foto in &escolhidas {
+        match girar_arquivo_foto(&dir_obra, foto, passo) {
+            Ok(g) => giradas.push(g),
+            Err(e) => {
+                erro = Some(e);
+                break;
+            }
+        }
+    }
+    if let Some(e) = erro {
+        // Desfaz o que já foi gravado: as fotos continuam como estavam.
+        for g in &giradas {
+            let _ = std::fs::remove_file(dir_obra.join(&g.arquivo));
+        }
+        return Err(e);
+    }
+
+    let agora = agora_utc_iso();
+    let (obra, trocadas) = {
+        let banco = estado
+            .banco
+            .lock()
+            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+        let mut obra = banco
+            .ler_obra(obra_id)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let mut trocadas = Vec::new();
+        for g in &giradas {
+            // Só troca se a foto não mudou enquanto girava (outra sincronização, por exemplo).
+            match obra.fotos.iter_mut().find(|f| f.id == g.id && f.arquivo == g.arquivo_antigo) {
+                Some(f) => {
+                    f.arquivo = g.arquivo.clone();
+                    f.formato = g.formato.clone();
+                    f.sha256 = g.sha256.clone();
+                    f.md5 = g.md5.clone();
+                    f.bytes = g.bytes;
+                    f.jpeg_original_bytes = g.jpeg_original_bytes;
+                    f.atualizado_em = agora.clone();
+                    // Mantém o file_id antigo: depois do envio, ele vai para a lixeira do Drive.
+                    f.estado_envio = "SO_NO_APARELHO".into();
+                    trocadas.push(g);
+                }
+                None => {
+                    let _ = std::fs::remove_file(dir_obra.join(&g.arquivo));
+                }
+            }
+        }
+        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
+        banco
+            .salvar_obra(&obra, None)
+            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+        (obra, trocadas)
+    };
+    // Só agora, com o banco já apontando para o arquivo novo, sai o antigo local e a miniatura velha.
+    let dir_thumbs = dir_obra.join("_thumbnails");
+    let _ = std::fs::create_dir_all(&dir_thumbs);
+    for g in trocadas {
+        let _ = std::fs::remove_file(dir_obra.join(&g.arquivo_antigo));
+        let _ = std::fs::remove_file(dir_obra.join("thumbs").join(format!("{}.jpg", g.id)));
+        let thumb = dir_thumbs.join(format!("{}.jpg", g.id));
+        match &g.miniatura {
+            Some(m) => {
+                let _ = std::fs::write(&thumb, m);
+            }
+            None => {
+                let _ = std::fs::remove_file(&thumb);
+            }
+        }
+    }
+    let _ = estado.reconstruir_indice_local()?;
+    Ok(obra)
+}
+
+#[tauri::command]
+pub async fn girar_fotos_cmd(
+    app: tauri::AppHandle,
+    obra_id: String,
+    foto_ids: Vec<String>,
+    graus: i32,
+) -> Result<Obra, String> {
+    // Refazer o JPEG XL leva um tempo: roda fora da thread da janela.
+    tauri::async_runtime::spawn_blocking(move || {
+        girar_fotos_impl(&tauri::Manager::state::<EstadoApp>(&app), &obra_id, &foto_ids, graus).map_err(err_str)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

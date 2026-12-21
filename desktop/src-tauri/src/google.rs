@@ -1151,8 +1151,21 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             {
                 continue;
             }
+            // Fotos que trocaram de arquivo (giradas em outro aparelho): o arquivo velho e a
+            // miniatura dele saem depois que a obra combinada for salva.
+            let mut arquivos_velhos: Vec<(String, String)> = Vec::new();
             let combinada = match existente {
-                Some(local) => merge_obra(&local, &remota),
+                Some(local) => {
+                    let combinada = merge_obra(&local, &remota);
+                    for f in local.fotos.iter().chain(remota.fotos.iter()) {
+                        if let Some(atual) = combinada.fotos.iter().find(|c| c.id == f.id) {
+                            if atual.arquivo != f.arquivo && dir_obra_local.join(&atual.arquivo).is_file() {
+                                arquivos_velhos.push((f.id.clone(), f.arquivo.clone()));
+                            }
+                        }
+                    }
+                    combinada
+                }
                 None => {
                     // Evita duplicação caso haja obra local da planilha (com UUID antigo ou chave equivalente)
                     if let Ok(todas_locais) = banco.listar_obras() {
@@ -1186,6 +1199,15 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             banco
                 .salvar_obra(&combinada, None)
                 .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+            drop(banco);
+            for (foto_id, velho) in arquivos_velhos {
+                if Path::new(&velho).file_name().is_some_and(|n| n == velho.as_str()) {
+                    let _ = std::fs::remove_file(dir_obra_local.join(&velho));
+                }
+                for sub in ["_thumbnails", "thumbs"] {
+                    let _ = std::fs::remove_file(dir_obra_local.join(sub).join(format!("{foto_id}.jpg")));
+                }
+            }
         }
     }
 
@@ -1310,6 +1332,11 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 )
                 .await
                 .map_err(mapear_erro)?;
+            // Foto girada: o arquivo novo já está confirmado no Drive, então o antigo vai para a
+            // lixeira do Drive (recuperável por 30 dias). Se falhar, o antigo só fica sobrando.
+            if let Some(antigo) = foto.file_id.clone().filter(|a| !a.is_empty() && *a != file_id) {
+                let _ = cliente.mandar_para_lixeira(&antigo, &cofre).await;
+            }
             foto.file_id = Some(file_id);
             foto.md5 = md5_local;
             foto.sha256 = sha_local;
@@ -1483,7 +1510,8 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                     atual.sincronizada_versao = versao_alvo;
                 }
                 for f in &mut atual.fotos {
-                    if let Some(env) = obra.fotos.iter().find(|x| x.id == f.id) {
+                    // Só confirma se é o mesmo arquivo que subiu (a foto pode ter sido girada no meio).
+                    if let Some(env) = obra.fotos.iter().find(|x| x.id == f.id && x.arquivo == f.arquivo) {
                         if env.estado_envio == "confirmado" {
                             f.estado_envio = env.estado_envio.clone();
                             f.file_id = env.file_id.clone();

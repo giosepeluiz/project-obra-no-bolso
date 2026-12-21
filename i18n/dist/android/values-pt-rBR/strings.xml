@@ -342,6 +342,10 @@
     <string name="fotos_baixar_zip" formatted="false">Baixar ZIP</string>
     <string name="fotos_confirmar_lixeira" formatted="false">Excluir {n} foto(s) permanentemente?</string>
     <string name="fotos_enviar_ou_arrastar" formatted="false">Arraste fotos, vídeos ou PDFs para cá ou clique em Enviar arquivos</string>
+    <string name="fotos_girar_direita" formatted="false">Girar para a direita</string>
+    <string name="fotos_girar_direita_n" formatted="false">Girar {n} para a direita</string>
+    <string name="fotos_girar_esquerda" formatted="false">Girar para a esquerda</string>
+    <string name="fotos_girar_esquerda_n" formatted="false">Girar {n} para a esquerda</string>
     <string name="fotos_limpar_selecao" formatted="false">Limpar seleção</string>
     <string name="fotos_mover_lixeira" formatted="false">Excluir selecionadas</string>
     <string name="fotos_original_jxl" formatted="false">Lossless JXL (JPEG original preservado)</string>
@@ -696,6 +700,7 @@
     <string name="toast_equipamento_salvo" formatted="false">Equipamento salvo com sucesso.</string>
     <string name="toast_foto_excluida" formatted="false">Foto excluída.</string>
     <string name="toast_fotos_baixadas" formatted="false">{n} arquivo(s) baixado(s) com sucesso em {destino}</string>
+    <string name="toast_fotos_giradas" formatted="false">{n} foto(s) girada(s)</string>
     <string name="toast_lixeira_limpa" formatted="false">Itens excluídos definitivamente.</string>
     <string name="toast_lixeira_restaurada" formatted="false">Item(ns) restaurado(s) da Lixeira.</string>
     <string name="toast_nota_excluida" formatted="false">Nota excluída.</string>

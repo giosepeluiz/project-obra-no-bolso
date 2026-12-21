@@ -68,7 +68,7 @@ class RegrasLocalTest {
         assertEquals(1.0f, fatorFonte("medio"), 0.001f)
         assertEquals(1.15f, fatorFonte("grande"), 0.001f)
         assertEquals(1.30f, fatorFonte("muito_grande"), 0.001f)
-        assertEquals("0.16.0", BuildConfig.VERSION_NAME)
+        assertEquals("0.17.0", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -152,5 +152,34 @@ class RegrasLocalTest {
         assertEquals(pcArquivouDeNovo, RegrasLocal.cicloVencedor(androidDesarquivou, pcArquivouDeNovo))
         // Data ilegível vinda de fora não desfaz nada.
         assertEquals(pcArquivouDeNovo, RegrasLocal.cicloVencedor(pcArquivouDeNovo, "amanhã" to null))
+    }
+
+    @Test
+    fun fotoGiradaNoPcSubstituiADoCelularSoQuandoPode() {
+        fun pode(
+            arquivoLocal: String = "foto_f1.jxl",
+            fileIdLocal: String = "drv-velho",
+            estado: String = "CONFIRMADO",
+            atualizadaLocal: String? = "2026-12-20T08:00:00Z",
+            arquivoRemoto: String = "foto_f1_ab12cd34.jxl",
+            fileIdRemoto: String = "drv-novo",
+            atualizadaRemota: String? = "2026-12-21T10:00:00.123Z",
+        ) = RegrasLocal.fotoRemotaSubstitui(arquivoLocal, fileIdLocal, estado, atualizadaLocal, arquivoRemoto, fileIdRemoto, atualizadaRemota)
+
+        assertTrue(pode())
+        // Mesmo arquivo ou mesmo id no Drive: nada a trocar.
+        assertFalse(pode(arquivoRemoto = "foto_f1.jxl"))
+        assertFalse(pode(fileIdRemoto = "drv-velho"))
+        // Mudança de lá mais velha que a daqui: fica a daqui.
+        assertFalse(pode(atualizadaRemota = "2026-12-19T08:00:00Z"))
+        // Foto daqui ainda não subiu: nunca é trocada (não se perde nada).
+        assertFalse(pode(estado = "PENDENTE"))
+        assertFalse(pode(estado = "ENVIANDO"))
+        // Dados faltando ou datas ilegíveis do Drive: não troca.
+        assertFalse(pode(fileIdRemoto = ""))
+        assertFalse(pode(arquivoRemoto = ""))
+        assertFalse(pode(atualizadaRemota = "ontem"))
+        // Data daqui ilegível e a de lá válida: vale a de lá.
+        assertTrue(pode(atualizadaLocal = "???"))
     }
 }

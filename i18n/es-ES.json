@@ -710,5 +710,10 @@
   "config.google_reconectar_aviso": "Google pidió que vuelvas a entrar. Pulsa Reconectar la cuenta de Google: no se borra nada del ordenador.",
   "armazenamento.drive_reconectar": "Drive: reconectar",
   "fotos.baixar_selecionadas_n": "Descargar seleccionadas ({n})",
-  "toast.video_baixado": "Vídeo guardado en {destino}"
+  "toast.video_baixado": "Vídeo guardado en {destino}",
+  "fotos.girar_direita": "Girar a la derecha",
+  "fotos.girar_esquerda": "Girar a la izquierda",
+  "fotos.girar_direita_n": "Girar {n} a la derecha",
+  "fotos.girar_esquerda_n": "Girar {n} a la izquierda",
+  "toast.fotos_giradas": "{n} foto(s) girada(s)"
 }

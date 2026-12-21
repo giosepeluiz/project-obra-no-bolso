@@ -342,6 +342,10 @@
     <string name="fotos_baixar_zip" formatted="false">Descargar ZIP</string>
     <string name="fotos_confirmar_lixeira" formatted="false">¿Eliminar {n} foto(s) permanentemente?</string>
     <string name="fotos_enviar_ou_arrastar" formatted="false">Arrastra fotos, vídeos o PDFs aquí o pulsa Subir archivos</string>
+    <string name="fotos_girar_direita" formatted="false">Girar a la derecha</string>
+    <string name="fotos_girar_direita_n" formatted="false">Girar {n} a la derecha</string>
+    <string name="fotos_girar_esquerda" formatted="false">Girar a la izquierda</string>
+    <string name="fotos_girar_esquerda_n" formatted="false">Girar {n} a la izquierda</string>
     <string name="fotos_limpar_selecao" formatted="false">Limpiar selección</string>
     <string name="fotos_mover_lixeira" formatted="false">Eliminar seleccionadas</string>
     <string name="fotos_original_jxl" formatted="false">Lossless JXL (JPEG original preservado)</string>
@@ -696,6 +700,7 @@
     <string name="toast_equipamento_salvo" formatted="false">Electrodoméstico guardado con éxito.</string>
     <string name="toast_foto_excluida" formatted="false">Foto eliminada.</string>
     <string name="toast_fotos_baixadas" formatted="false">{n} archivo(s) descargado(s) con éxito en {destino}</string>
+    <string name="toast_fotos_giradas" formatted="false">{n} foto(s) girada(s)</string>
     <string name="toast_lixeira_limpa" formatted="false">Elementos eliminados definitivamente.</string>
     <string name="toast_lixeira_restaurada" formatted="false">Elemento(s) restaurado(s) de la Papelera.</string>
     <string name="toast_nota_excluida" formatted="false">Nota eliminada.</string>

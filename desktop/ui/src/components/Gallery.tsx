@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive, CheckSquare, ChevronLeft, ChevronRight, Copy, Download, Image as ImagemIcone,
-  LayoutGrid, Link2, List, Printer, Rows3, Share2, Square, Trash2, X,
+  LayoutGrid, Link2, List, Printer, RotateCcw, RotateCw, Rows3, Share2, Square, Trash2, X,
 } from "lucide-react";
 import type { CategoriaEquipamento, Foto, IdiomaApp, Obra, VideoAcesso } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
@@ -19,6 +19,8 @@ export interface AcoesFoto extends AcoesVideo {
   onExportarFotos: (fotoIds: string[], emZip: boolean) => Promise<void>;
   onMoverFotoLixeira: (fotoId: string) => Promise<void>;
   onImprimirFoto?: (fotoId: string) => Promise<void>;
+  /** Gira o arquivo das fotos: 90 para a direita, -90 para a esquerda. */
+  onGirarFotos?: (fotoIds: string[], graus: number) => Promise<void>;
 }
 
 // Tamanho das miniaturas (Ctrl + roda do mouse), guardado só neste computador.
@@ -48,6 +50,7 @@ export function Galeria({
   onLerFotoUrl,
   onExportarFotos,
   onMoverFotoLixeira,
+  onGirarFotos,
   onLerVideoUrl,
   onCopiarArquivo,
   onCompartilharArquivo,
@@ -143,17 +146,20 @@ export function Galeria({
   }, [videos, mostrarFiltros, filtro]);
 
   const nomes = nomesDasFotos(obra);
-  const chave = fotosFiltradas.map((f) => f.id).join(",");
+  // A chave inclui o arquivo: foto girada ganha arquivo novo e a miniatura velha não é reaproveitada.
+  const chaveDe = (f: Foto) => `${f.id}|${f.file}`;
+  const chave = fotosFiltradas.map(chaveDe).join(",");
   const selecionadas = marcadas.filter((id) => fotosFiltradas.some((f) => f.id === id));
   const atual = aberta === null ? undefined : fotosFiltradas[aberta];
 
   useEffect(() => {
     let vivo = true;
     // Miniaturas leves vêm da pasta `_thumbnails/` sem ocupar o cache de imagens em tela cheia.
-    for (const id of chave ? chave.split(",") : []) {
-      if (urls[id]) continue;
+    for (const k of chave ? chave.split(",") : []) {
+      if (urls[k]) continue;
+      const id = k.split("|")[0];
       void onLerFotoUrl(obra.id, id, true).then(
-        (u) => vivo && u && setUrls((a) => (a[id] === u ? a : { ...a, [id]: u })),
+        (u) => vivo && u && setUrls((a) => (a[k] === u ? a : { ...a, [k]: u })),
         () => {}
       );
     }
@@ -167,7 +173,7 @@ export function Galeria({
       setGrande("");
       return;
     }
-    const cacheKey = chaveFotoCache(obra.id, atual.id, false);
+    const cacheKey = chaveFotoCache(obra.id, chaveDe(atual), false);
     const hit = obterMidiaCache(cacheKey);
     if (hit) {
       setGrande(hit);
@@ -182,7 +188,7 @@ export function Galeria({
     return () => {
       vivo = false;
     };
-  }, [obra.id, atual?.id]);
+  }, [obra.id, atual?.id, atual?.file]);
 
   function trocarVisao(v: Visao) {
     setVisao(v);
@@ -238,6 +244,21 @@ export function Galeria({
       itens.push({ rotulo: t("fotos.baixar_selecionadas_n", { n: ids.length }), icone: Download, agir: () => onExportarFotos(ids, false) });
       itens.push({ rotulo: t("fotos.baixar_zip"), icone: Archive, agir: () => onExportarFotos(ids, true) });
     }
+    if (onGirarFotos) {
+      // Com seleção, gira todas as marcadas (e a clicada); sem seleção, só a clicada.
+      const alvo = selecionadas.length > 0 ? (selecionadas.includes(f.id) ? selecionadas : [...selecionadas, f.id]) : [f.id];
+      const n = alvo.length;
+      itens.push({
+        rotulo: n > 1 ? t("fotos.girar_direita_n", { n }) : t("fotos.girar_direita"),
+        icone: RotateCw,
+        agir: () => onGirarFotos(alvo, 90),
+      });
+      itens.push({
+        rotulo: n > 1 ? t("fotos.girar_esquerda_n", { n }) : t("fotos.girar_esquerda"),
+        icone: RotateCcw,
+        agir: () => onGirarFotos(alvo, -90),
+      });
+    }
     if (onCopiarArquivo) {
       itens.push({ rotulo: t("menu_ctx.copiar"), icone: Copy, agir: () => onCopiarArquivo("photo", f.id) });
     }
@@ -269,7 +290,7 @@ export function Galeria({
   const clicar = (f: Foto, i: number) => (emSelecao ? marcar(f.id) : setAberta(i));
 
   const miniatura = (f: Foto, i: number, classe: string) => {
-    const url = urls[f.id];
+    const url = urls[chaveDe(f)];
     return (
       <button type="button" onClick={() => clicar(f, i)} aria-label={nomes[f.id]} aria-pressed={emSelecao ? selecionadas.includes(f.id) : undefined} className={`shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface-muted)] ${classe}`}>
         {url ? (

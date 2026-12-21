@@ -102,8 +102,8 @@ class AcoesGaleria(
 @Composable
 private fun Miniatura(foto: FotoEntity, modifier: Modifier) {
     val context = LocalContext.current
-    var imagem by remember(foto.id) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(foto.id) {
+    var imagem by remember(foto.id, foto.caminhoLocal) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(foto.id, foto.caminhoLocal) {
         imagem = withContext(Dispatchers.IO) { runCatching { Midia.miniatura(context, foto) }.getOrNull() }
     }
     Box(modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -489,8 +489,8 @@ private fun VisorPager(
             ) { pagina ->
                 val f = fotos[pagina]
                 val leg = Legenda.ler(f.legendaJson)
-                var imagem by remember(f.id, f.legendaJson) { mutableStateOf<Bitmap?>(null) }
-                LaunchedEffect(f.id, f.legendaJson) {
+                var imagem by remember(f.id, f.legendaJson, f.caminhoLocal) { mutableStateOf<Bitmap?>(null) }
+                LaunchedEffect(f.id, f.legendaJson, f.caminhoLocal) {
                     imagem = withContext(Dispatchers.IO) {
                         runCatching {
                             val bmp = Midia.jpegDaFoto(context, f)?.let { Midia.decodificar(it, 1600) }
