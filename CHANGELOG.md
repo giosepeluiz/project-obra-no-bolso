@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.18.0] - 2026-12-21
+
+### Adicionado
+- **Atualizar também a planilha (PC e Android):** o botão de atualizar da tela inicial sincroniza o Drive e, se houver planilha vinculada, relê a agenda dela. Se a planilha der erro, aparece o aviso.
+- **Arquivo com Lixeira, filtrar, agrupar, ordenar e selecionar (PC e Android):** cada obra arquivada tem **Desarquivar** e o ícone da **Lixeira** (com confirmação de segurar). O Arquivo ganhou os mesmos botões de filtrar, agrupar, ordenar e selecionar da lista principal, com Desarquivar e Lixeira para as marcadas. No Android, segurar uma obra liga a seleção.
+- **Ctrl e Shift como no Windows (PC):** no Arquivo, na lista de obras e na galeria de fotos, Ctrl + clique marca ou desmarca o item e Shift + clique marca todo o intervalo desde o último clicado. Na lista de obras, isso liga a seleção sem precisar do botão.
+- **Escolher planilha numa janela do app (Android):** a lista mostra as planilhas do seu Drive que o app já pode ler, com a conta Google que você já conectou. O seletor do Google só abre para procurar uma planilha nova (é o único jeito de liberar uma planilha sem pedir acesso ao Drive inteiro).
+
+### Mudado
+- **Login no PC volta para o app:** depois de entrar com a conta Google no navegador, o Obra no Bolso vem para a frente e mostra "Login feito com sucesso". A aba do navegador tenta se fechar sozinha; se o navegador não deixar, ela só diz que pode ser fechada.
+- **APK de lançamento (Android):** o arquivo distribuído deixa de ser de depuração. É assinado com a mesma chave de antes (atualiza por cima, sem desinstalar e sem perder nada) e não é mais depurável, o que diminui o aviso do Play Protect. Vale para todas as próximas versões.
+
 ## [0.17.0] - 2026-12-21
 
 ### Adicionado

@@ -71,10 +71,18 @@ android {
         }
     }
 
+    // Chave própria do projeto (fora do Git). A mesma assina o APK de teste e o de lançamento,
+    // para o app instalado atualizar por cima sem desinstalar e o login Google (SHA-1) continuar valendo.
     val keystoreFase0 = rootProject.file("../provas/keys/debug.keystore")
     signingConfigs {
         if (keystoreFase0.exists()) {
             getByName("debug") {
+                storeFile = keystoreFase0
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+            create("lancamento") {
                 storeFile = keystoreFase0
                 storePassword = "android"
                 keyAlias = "androiddebugkey"
@@ -93,9 +101,14 @@ android {
             buildConfigField("String", "GOOGLE_APP_ID", "\"$appIdDebug\"")
         }
         release {
-            val appIdRelease = resolverAppIdNumerico(googleAppIdRaw, googleClientRelease.ifEmpty { googleClientDebug })
-            buildConfigField("boolean", "GOOGLE_CONFIGURADO", googleClientRelease.isNotEmpty().toString())
-            buildConfigField("String", "GOOGLE_ANDROID_CLIENT_ID", "\"$googleClientRelease\"")
+            // O APK distribuído é este: não depurável (o Play Protect trata APK de depuração como suspeito).
+            // Mesma chave do teste, então vale o mesmo cliente OAuth quando não há um próprio de lançamento.
+            val cidRelease = googleClientRelease.ifEmpty { googleClientDebug }
+            val appIdRelease = resolverAppIdNumerico(googleAppIdRaw, cidRelease)
+            if (keystoreFase0.exists()) signingConfig = signingConfigs.getByName("lancamento")
+            isDebuggable = false
+            buildConfigField("boolean", "GOOGLE_CONFIGURADO", cidRelease.isNotEmpty().toString())
+            buildConfigField("String", "GOOGLE_ANDROID_CLIENT_ID", "\"$cidRelease\"")
             buildConfigField("String", "GOOGLE_PICKER_API_KEY", "\"$googlePickerApiKey\"")
             buildConfigField("String", "GOOGLE_APP_ID", "\"$appIdRelease\"")
             isMinifyEnabled = false

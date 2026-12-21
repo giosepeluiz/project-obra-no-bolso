@@ -396,6 +396,38 @@ describe("Obra no Bolso Desktop UI", () => {
     });
   });
 
+  it("o botão de atualizar da tela inicial sincroniza o Drive e relê a planilha vinculada, com aviso de erro", async () => {
+    const user = userEvent.setup();
+    const base = criarMockApi();
+    const bootOriginal = base.obterBootstrap;
+    const comDrive = async () => {
+      const b = await bootOriginal();
+      return {
+        ...b,
+        googleConnectedEmail: "pessoa@exemplo.com",
+        googleConfigured: true,
+        config: { ...b.config, spreadsheets: { ...b.config.spreadsheets, value: [{ spreadsheetId: "planilha-1", name: "Agenda", owner: "", active: true, addedAt: "2026-12-12T12:00:00.000Z" }] } },
+      } as typeof b;
+    };
+    const drive = vi.fn(async () => ({ syncedJobs: 0, uploadedFiles: 0, error: null }));
+    let aviso: string | null = null;
+    const planilha = vi.fn(async () => {
+      const b = await comDrive();
+      return { config: b.config, jobs: b.jobs, title: "Agenda", sheetsRead: 1, jobsFound: 0, jobsImported: 0, warning: aviso };
+    });
+    render(<App api={{ ...base, obterBootstrap: comDrive, sincronizarGoogleDrive: drive, sincronizarPlanilhas: planilha }} />);
+    const botao = await screen.findByRole("button", { name: "Sincronizar agora" });
+    await user.click(botao);
+    await waitFor(() => expect(planilha).toHaveBeenCalledTimes(1));
+    expect(drive).toHaveBeenCalled();
+    // Erro de propósito na planilha: aparece o aviso, e o botão volta a funcionar.
+    aviso = "Planilha sem acesso";
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sincronizar agora" })).not.toBeDisabled());
+    await user.click(screen.getByRole("button", { name: "Sincronizar agora" }));
+    expect(await screen.findByText("Planilha sem acesso")).toBeInTheDocument();
+    expect(planilha).toHaveBeenCalledTimes(2);
+  });
+
   it("permite alternar tema, tamanho de fonte, idioma e exibe Sobre no layout padrão único", async () => {
     const user = userEvent.setup();
     render(<App api={criarMockApi()} />);

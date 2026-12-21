@@ -42,9 +42,13 @@
     <string name="armazenamento_modo_local" formatted="false">Modo local · guardado en este dispositivo</string>
     <string name="armazenamento_so_aparelho" formatted="false">Solo en el dispositivo</string>
     <string name="arquivo_confirmar" formatted="false">¿Desarchivar {nome}? La cuenta de días vuelve a empezar.</string>
+    <string name="arquivo_confirmar_lixeira_n" formatted="false">¿Mover {n} obra(s) a la Papelera?</string>
+    <string name="arquivo_confirmar_n" formatted="false">¿Desarchivar {n} obra(s)? El recuento de días vuelve a empezar.</string>
     <string name="arquivo_desarquivar" formatted="false">Desarchivar</string>
+    <string name="arquivo_desarquivar_n" formatted="false">Desarchivar ({n})</string>
     <string name="arquivo_em_breve" formatted="false">Espacio reservado para una próxima función.</string>
     <string name="arquivo_explicacao" formatted="false">Las obras llegan aquí tras el plazo elegido en Personalizar (2 días si no lo cambias) o cuando las archivas, y van a la Papelera tras 15 días.</string>
+    <string name="arquivo_lixeira_n" formatted="false">Papelera ({n})</string>
     <string name="arquivo_vai_para_lixeira" formatted="false">Va a la Papelera en {n} día(s)</string>
     <string name="arquivo_vazio" formatted="false">No hay obras archivadas.</string>
     <string name="atualizacao_atualizada" formatted="false">Estás en la versión más reciente.</string>
@@ -594,7 +598,10 @@
     <string name="planilha_abrir_navegador" formatted="false">Abrir en navegador</string>
     <string name="planilha_escolha_tecnico" formatted="false">Indique el Técnico de la agenda arriba para filtrar e importar solo sus obras futuras.</string>
     <string name="planilha_ler_agora" formatted="false">Leer agenda de la hoja</string>
+    <string name="planilha_lista_desc" formatted="false">Hojas de cálculo de tu Google Drive que Obra no Bolso ya puede leer.</string>
+    <string name="planilha_lista_titulo" formatted="false">Elegir hoja de cálculo</string>
     <string name="planilha_picker_titulo" formatted="false">Seleccionar hoja</string>
+    <string name="planilha_procurar_outra" formatted="false">Buscar otra en Google Drive</string>
     <string name="planilha_validando" formatted="false">Validando y leyendo hoja…</string>
     <string name="predio_adicionar_apartamento" formatted="false">+ Añadir piso</string>
     <string name="predio_apartamento_placeholder" formatted="false">Ej.: 2º IZQ, Bajo DCHA</string>
@@ -701,6 +708,7 @@
     <string name="toast_foto_excluida" formatted="false">Foto eliminada.</string>
     <string name="toast_fotos_baixadas" formatted="false">{n} archivo(s) descargado(s) con éxito en {destino}</string>
     <string name="toast_fotos_giradas" formatted="false">{n} foto(s) girada(s)</string>
+    <string name="toast_google_conectado" formatted="false">Sesión iniciada correctamente: {email}</string>
     <string name="toast_lixeira_limpa" formatted="false">Elementos eliminados definitivamente.</string>
     <string name="toast_lixeira_restaurada" formatted="false">Elemento(s) restaurado(s) de la Papelera.</string>
     <string name="toast_nota_excluida" formatted="false">Nota eliminada.</string>
@@ -711,6 +719,7 @@
     <string name="toast_obra_criada" formatted="false">¡Obra creada con éxito!</string>
     <string name="toast_obra_desarquivada" formatted="false">Obra devuelta a la lista principal.</string>
     <string name="toast_obra_lixeira" formatted="false">Obra movida a la Papelera.</string>
+    <string name="toast_obras_desarquivadas" formatted="false">{n} obra(s) devuelta(s) a la lista principal.</string>
     <string name="toast_obras_lixeira" formatted="false">{n} obra(s) movida(s) a la Papelera.</string>
     <string name="toast_pasta_obra_exportada" formatted="false">Carpeta de obra exportada ({n} archivo(s)) en {destino}</string>
     <string name="toast_pdf_salvo" formatted="false">Informe en PDF guardado con éxito en {destino}</string>

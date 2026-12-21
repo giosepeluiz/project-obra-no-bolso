@@ -715,5 +715,14 @@
   "fotos.girar_esquerda": "Rodar para a esquerda",
   "fotos.girar_direita_n": "Rodar {n} para a direita",
   "fotos.girar_esquerda_n": "Rodar {n} para a esquerda",
-  "toast.fotos_giradas": "{n} fotografia(s) rodada(s)"
+  "toast.fotos_giradas": "{n} fotografia(s) rodada(s)",
+  "toast.google_conectado": "Sessão iniciada com sucesso: {email}",
+  "planilha.lista_titulo": "Escolher folha de cálculo",
+  "planilha.lista_desc": "Folhas de cálculo do seu Google Drive que o Obra no Bolso já pode ler.",
+  "planilha.procurar_outra": "Procurar outra no Google Drive",
+  "arquivo.desarquivar_n": "Desarquivar ({n})",
+  "arquivo.lixeira_n": "Reciclagem ({n})",
+  "arquivo.confirmar_n": "Desarquivar {n} obra(s)? A contagem de dias recomeça.",
+  "arquivo.confirmar_lixeira_n": "Mover {n} obra(s) para a Reciclagem?",
+  "toast.obras_desarquivadas": "{n} obra(s) devolvida(s) à lista principal."
 }

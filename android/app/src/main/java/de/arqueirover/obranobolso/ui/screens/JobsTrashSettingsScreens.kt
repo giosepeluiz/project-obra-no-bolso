@@ -120,23 +120,12 @@ fun ListaObrasScreen(
     var filtro by remember { mutableStateOf(FiltroListaObras.TODAS) }
     var agrupamento by remember { mutableStateOf(AgrupamentoObras.DATA) }
     var ordem by remember { mutableStateOf(OrdemObras.DATA_ASC) }
-    var menuFiltro by remember { mutableStateOf(false) }
-    var menuAgrupar by remember { mutableStateOf(false) }
-    var menuOrdem by remember { mutableStateOf(false) }
     var modoSelecao by remember { mutableStateOf(false) }
     var selecionadasIds by remember { mutableStateOf(setOf<String>()) }
     var confirmarExcluirLote by remember { mutableStateOf<List<ObraEntity>?>(null) }
 
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    val rotulosOrg = RotulosOrganizacaoObras(
-        hoje = stringResource(R.string.lista_grupo_hoje),
-        semData = stringResource(R.string.lista_grupo_sem_data),
-        anteriores = stringResource(R.string.lista_grupo_anteriores),
-        planilha = stringResource(R.string.lista_filtro_planilha),
-        preparada = stringResource(R.string.retificacao_estado_preparada),
-        emObra = stringResource(R.string.retificacao_estado_em_obra),
-        concluida = stringResource(R.string.retificacao_estado_concluida),
-    )
+    val rotulosOrg = rotulosOrganizacaoObras()
     val grupos = remember(obras, busca, filtro, agrupamento, ordem, locale, rotulosOrg) {
         OrganizacaoObras.organizar(
             obras = obras,
@@ -237,137 +226,20 @@ fun ListaObrasScreen(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box {
-                val filtroAtivo = filtro != FiltroListaObras.TODAS
-                Surface(
-                    shape = FormaBotao,
-                    color = if (filtroAtivo) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, if (filtroAtivo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.size(44.dp).clickable { menuFiltro = true },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.FilterList,
-                            contentDescription = stringResource(R.string.lista_filtrar),
-                            tint = if (filtroAtivo) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                MenuSuspenso(expanded = menuFiltro, onDismissRequest = { menuFiltro = false }) {
-                    listOf(
-                        FiltroListaObras.TODAS to R.string.lista_filtro_todas,
-                        FiltroListaObras.HOJE to R.string.lista_agenda_hoje,
-                        FiltroListaObras.FUTURAS to R.string.lista_filtro_futuras,
-                        FiltroListaObras.PLANILHA to R.string.lista_filtro_planilha,
-                        FiltroListaObras.PREPARADA to R.string.lista_filtro_preparada,
-                        FiltroListaObras.EM_OBRA to R.string.lista_filtro_em_obra,
-                        FiltroListaObras.CONCLUIDA to R.string.lista_filtro_concluida,
-                        FiltroListaObras.PREDIO to R.string.lista_filtro_predio,
-                    ).forEach { (op, resId) ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(resId)) },
-                            trailingIcon = if (filtro == op) {
-                                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                            } else null,
-                            onClick = { filtro = op; menuFiltro = false },
-                        )
-                    }
-                }
-            }
-            Box {
-                val agruparAtivo = agrupamento != AgrupamentoObras.DATA
-                Surface(
-                    shape = FormaBotao,
-                    color = if (agruparAtivo) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, if (agruparAtivo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.size(44.dp).clickable { menuAgrupar = true },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.ViewAgenda,
-                            contentDescription = stringResource(R.string.lista_agrupar),
-                            tint = if (agruparAtivo) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                MenuSuspenso(expanded = menuAgrupar, onDismissRequest = { menuAgrupar = false }) {
-                    listOf(
-                        AgrupamentoObras.DATA to R.string.lista_agrupar_data,
-                        AgrupamentoObras.ESTADO to R.string.lista_agrupar_estado,
-                        AgrupamentoObras.NENHUM to R.string.lista_agrupar_nenhum,
-                    ).forEach { (op, resId) ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(resId)) },
-                            trailingIcon = if (agrupamento == op) {
-                                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                            } else null,
-                            onClick = { agrupamento = op; menuAgrupar = false },
-                        )
-                    }
-                }
-            }
-            Box {
-                val ordemAtiva = ordem != OrdemObras.DATA_ASC
-                Surface(
-                    shape = FormaBotao,
-                    color = if (ordemAtiva) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, if (ordemAtiva) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.size(44.dp).clickable { menuOrdem = true },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Sort,
-                            contentDescription = stringResource(R.string.lista_ordenar),
-                            tint = if (ordemAtiva) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                MenuSuspenso(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }) {
-                    listOf(
-                        OrdemObras.DATA_ASC to R.string.lista_ordenar_data_asc,
-                        OrdemObras.DATA_DESC to R.string.lista_ordenar_data_desc,
-                        OrdemObras.NOME_ASC to R.string.lista_ordenar_nome_asc,
-                        OrdemObras.NOME_DESC to R.string.lista_ordenar_nome_desc,
-                        OrdemObras.RECENTE to R.string.lista_ordenar_recente,
-                    ).forEach { (op, resId) ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(resId)) },
-                            trailingIcon = if (ordem == op) {
-                                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                            } else null,
-                            onClick = { ordem = op; menuOrdem = false },
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Surface(
-                shape = FormaBotao,
-                color = if (modoSelecao) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, if (modoSelecao) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                modifier = Modifier.size(44.dp).clickable(enabled = obras.isNotEmpty()) {
-                    modoSelecao = !modoSelecao
-                    if (!modoSelecao) selecionadasIds = emptySet()
-                },
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Checklist,
-                        contentDescription = stringResource(R.string.galeria_selecionar),
-                        tint = if (modoSelecao) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
+        BarraOrganizarObras(
+            filtro = filtro,
+            onFiltro = { filtro = it },
+            agrupamento = agrupamento,
+            onAgrupamento = { agrupamento = it },
+            ordem = ordem,
+            onOrdem = { ordem = it },
+            modoSelecao = modoSelecao,
+            habilitada = obras.isNotEmpty(),
+            onAlternarSelecao = {
+                modoSelecao = !modoSelecao
+                if (!modoSelecao) selecionadasIds = emptySet()
+            },
+        )
 
         if (modoSelecao) {
             Row(
@@ -553,6 +425,166 @@ fun ListaObrasScreen(
         )
     }
 }
+
+
+/** Filtrar, agrupar, ordenar e selecionar: a mesma barra na lista de obras e no Arquivo. */
+@Composable
+internal fun BarraOrganizarObras(
+    filtro: FiltroListaObras,
+    onFiltro: (FiltroListaObras) -> Unit,
+    agrupamento: AgrupamentoObras,
+    onAgrupamento: (AgrupamentoObras) -> Unit,
+    ordem: OrdemObras,
+    onOrdem: (OrdemObras) -> Unit,
+    modoSelecao: Boolean,
+    habilitada: Boolean,
+    onAlternarSelecao: () -> Unit,
+) {
+    var menuFiltro by remember { mutableStateOf(false) }
+    var menuAgrupar by remember { mutableStateOf(false) }
+    var menuOrdem by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            val filtroAtivo = filtro != FiltroListaObras.TODAS
+            Surface(
+                shape = FormaBotao,
+                color = if (filtroAtivo) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (filtroAtivo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                modifier = Modifier.size(44.dp).clickable { menuFiltro = true },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.FilterList,
+                        contentDescription = stringResource(R.string.lista_filtrar),
+                        tint = if (filtroAtivo) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            MenuSuspenso(expanded = menuFiltro, onDismissRequest = { menuFiltro = false }) {
+                listOf(
+                    FiltroListaObras.TODAS to R.string.lista_filtro_todas,
+                    FiltroListaObras.HOJE to R.string.lista_agenda_hoje,
+                    FiltroListaObras.FUTURAS to R.string.lista_filtro_futuras,
+                    FiltroListaObras.PLANILHA to R.string.lista_filtro_planilha,
+                    FiltroListaObras.PREPARADA to R.string.lista_filtro_preparada,
+                    FiltroListaObras.EM_OBRA to R.string.lista_filtro_em_obra,
+                    FiltroListaObras.CONCLUIDA to R.string.lista_filtro_concluida,
+                    FiltroListaObras.PREDIO to R.string.lista_filtro_predio,
+                ).forEach { (op, resId) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(resId)) },
+                        trailingIcon = if (filtro == op) {
+                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        } else null,
+                        onClick = { onFiltro(op); menuFiltro = false },
+                    )
+                }
+            }
+        }
+        Box {
+            val agruparAtivo = agrupamento != AgrupamentoObras.DATA
+            Surface(
+                shape = FormaBotao,
+                color = if (agruparAtivo) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (agruparAtivo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                modifier = Modifier.size(44.dp).clickable { menuAgrupar = true },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.ViewAgenda,
+                        contentDescription = stringResource(R.string.lista_agrupar),
+                        tint = if (agruparAtivo) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            MenuSuspenso(expanded = menuAgrupar, onDismissRequest = { menuAgrupar = false }) {
+                listOf(
+                    AgrupamentoObras.DATA to R.string.lista_agrupar_data,
+                    AgrupamentoObras.ESTADO to R.string.lista_agrupar_estado,
+                    AgrupamentoObras.NENHUM to R.string.lista_agrupar_nenhum,
+                ).forEach { (op, resId) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(resId)) },
+                        trailingIcon = if (agrupamento == op) {
+                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        } else null,
+                        onClick = { onAgrupamento(op); menuAgrupar = false },
+                    )
+                }
+            }
+        }
+        Box {
+            val ordemAtiva = ordem != OrdemObras.DATA_ASC
+            Surface(
+                shape = FormaBotao,
+                color = if (ordemAtiva) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (ordemAtiva) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                modifier = Modifier.size(44.dp).clickable { menuOrdem = true },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Sort,
+                        contentDescription = stringResource(R.string.lista_ordenar),
+                        tint = if (ordemAtiva) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            MenuSuspenso(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }) {
+                listOf(
+                    OrdemObras.DATA_ASC to R.string.lista_ordenar_data_asc,
+                    OrdemObras.DATA_DESC to R.string.lista_ordenar_data_desc,
+                    OrdemObras.NOME_ASC to R.string.lista_ordenar_nome_asc,
+                    OrdemObras.NOME_DESC to R.string.lista_ordenar_nome_desc,
+                    OrdemObras.RECENTE to R.string.lista_ordenar_recente,
+                ).forEach { (op, resId) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(resId)) },
+                        trailingIcon = if (ordem == op) {
+                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        } else null,
+                        onClick = { onOrdem(op); menuOrdem = false },
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        Surface(
+            shape = FormaBotao,
+            color = if (modoSelecao) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, if (modoSelecao) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+            modifier = Modifier.size(44.dp).clickable(enabled = habilitada) { onAlternarSelecao() },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Checklist,
+                    contentDescription = stringResource(R.string.galeria_selecionar),
+                    tint = if (modoSelecao) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+
+}
+
+/** Textos dos grupos da lista de obras no idioma atual. */
+@Composable
+internal fun rotulosOrganizacaoObras() = RotulosOrganizacaoObras(
+    hoje = stringResource(R.string.lista_grupo_hoje),
+    semData = stringResource(R.string.lista_grupo_sem_data),
+    anteriores = stringResource(R.string.lista_grupo_anteriores),
+    planilha = stringResource(R.string.lista_filtro_planilha),
+    preparada = stringResource(R.string.retificacao_estado_preparada),
+    emObra = stringResource(R.string.retificacao_estado_em_obra),
+    concluida = stringResource(R.string.retificacao_estado_concluida),
+)
 
 /** Confirmação simples, para desarquivar e restaurar. */
 @Composable

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invalidarCacheObra } from "./photoCache";
-import { Archive, ArrowUpDown, Check, CheckCheck, CheckSquare, ChevronsLeft, ClipboardList, Filter, HardDrive, Layers, ListChecks, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
+import { Archive, CheckCheck, CheckSquare, ChevronsLeft, ClipboardList, HardDrive, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
 import { MenuContexto, type EstadoMenuContexto } from "./components/ContextMenu";
 import { RotuloCodigoContext, codigoComRotulo, rotuloDaConfig } from "./jobLabel";
-import { BotaoIcone, DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio } from "./components/ui";
+import { DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio } from "./components/ui";
 import { notificarAviso, notificarErro, notificarSucesso, ToastContainer } from "./components/Toast";
 import { Divisor } from "./components/Divider";
 import { LAYOUT_PADRAO, LIMITES, larguraEmPx, limitar, mudarLayout, useLarguraJanela, useLayout } from "./layout";
@@ -28,6 +28,8 @@ import { ObraDetalhe } from "./components/JobDetail";
 import { NovaObraModal } from "./components/NewJobModal";
 import { LixeiraView } from "./components/TrashView";
 import { ArquivoView } from "./components/ArchiveView";
+import { ControlesLista } from "./components/ListControls";
+import { selecionarComTeclas } from "./data/selection";
 import { arquivada, diasNaLista } from "./lifecycle";
 import { ConfiguracoesModal } from "./components/SettingsModal";
 import { GerenciarCategoriasModal } from "./components/ManageCategoriesModal";
@@ -64,19 +66,22 @@ export function App({ api }: AppProps) {
   const [filtro, setFiltro] = useState<FiltroLista>("todas");
   const [agrupamento, setAgrupamento] = useState<AgrupamentoLista>("data");
   const [ordem, setOrdem] = useState<OrdemLista>("data_asc");
-  const [menuListaAberto, setMenuListaAberto] = useState<"filtro" | "agrupar" | "ordenar" | null>(null);
   const [modoSelecaoObras, setModoSelecaoObras] = useState(false);
   const [obrasSelecionadasIds, setObrasSelecionadasIds] = useState<string[]>([]);
+  // Última obra clicada na seleção: ponto de partida do Shift + clique.
+  const [ancoraObras, setAncoraObras] = useState<string | null>(null);
   const [pedidoExcluirLote, setPedidoExcluirLote] = useState<Pedido | null>(null);
   const [menuObra, setMenuObra] = useState<EstadoMenuContexto | null>(null);
   const [editarSolicitado, setEditarSolicitado] = useState<{ id: string; n: number } | null>(null);
-  const menuListaRef = useRef<HTMLDivElement>(null);
 
   const [modalNovaObra, setModalNovaObra] = useState(false);
   const [modalConfig, setModalConfig] = useState(false);
   const [modalCategorias, setModalCategorias] = useState(false);
   const [modalItens, setModalItens] = useState(false);
   const [sincronizandoDrive, setSincronizandoDrive] = useState(false);
+  // Leitura da planilha disparada pelo botão de atualizar (gira o mesmo ícone).
+  const [lendoPlanilha, setLendoPlanilha] = useState(false);
+  const planilhaEmCursoRef = useRef(false);
   const [erroDrive, setErroDrive] = useState<string | null>(null);
   const syncEmCursoRef = useRef(false);
   const guardarItens = (value: ItemChecklist[]) =>
@@ -140,15 +145,24 @@ export function App({ api }: AppProps) {
   const intervaloSync = bootstrap?.config.syncIntervalMinutes?.value;
   const temPlanilhas = (bootstrap?.config.spreadsheets.value.length ?? 0) > 0;
 
-  /** Drive e, se houver planilhas vinculadas, a planilha também. */
-  const sincronizarTudo = useCallback(async () => {
-    await sincronizarDrive();
-    if (api.sincronizarPlanilhas && temPlanilhas) {
+  /**
+   * Drive e, se houver planilhas vinculadas, a planilha também. No botão de atualizar (manual),
+   * o aviso de erro da planilha aparece; no automático ela é opcional e falha em silêncio.
+   */
+  const sincronizarTudo = useCallback(async (manual = false) => {
+    await sincronizarDrive(manual);
+    if (api.sincronizarPlanilhas && temPlanilhas && !planilhaEmCursoRef.current) {
+      planilhaEmCursoRef.current = true;
+      setLendoPlanilha(true);
       try {
-        await api.sincronizarPlanilhas();
+        const res = await api.sincronizarPlanilhas();
         setBootstrap(await api.obterBootstrap());
-      } catch {
-        // A planilha é opcional: o erro aparece quando a pessoa sincroniza à mão.
+        if (manual && res.warning) notificarErro(res.warning);
+      } catch (e) {
+        if (manual) notificarErro(e instanceof Error ? e.message : String(e));
+      } finally {
+        planilhaEmCursoRef.current = false;
+        setLendoPlanilha(false);
       }
     }
     try {
@@ -294,23 +308,6 @@ export function App({ api }: AppProps) {
     [gruposObras],
   );
 
-  useEffect(() => {
-    if (!menuListaAberto) return;
-    const aoClicarFora = (e: MouseEvent) => {
-      if (menuListaRef.current && !menuListaRef.current.contains(e.target as Node)) {
-        setMenuListaAberto(null);
-      }
-    };
-    const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuListaAberto(null);
-    };
-    document.addEventListener("mousedown", aoClicarFora);
-    window.addEventListener("keydown", aoTeclar);
-    return () => {
-      document.removeEventListener("mousedown", aoClicarFora);
-      window.removeEventListener("keydown", aoTeclar);
-    };
-  }, [menuListaAberto]);
 
   const obraAtual: Obra | null = useMemo(() => {
     if (!bootstrap || !obraSelecionadaId) return null;
@@ -335,31 +332,6 @@ export function App({ api }: AppProps) {
       </div>
     );
   }
-
-  const filtrosLista: [FiltroLista, string][] = [
-    ["todas", t("lista.filtro_todas")],
-    ["hoje", t("lista.agenda_hoje")],
-    ["futuras", t("lista.filtro_futuras")],
-    ["planilha", t("lista.filtro_planilha")],
-    ["prepared", t("lista.filtro_preparada")],
-    ["in_progress", t("lista.filtro_em_obra")],
-    ["completed", t("lista.filtro_concluida")],
-    ["building", t("lista.filtro_predio")],
-  ];
-
-  const opcoesAgrupamento: [AgrupamentoLista, string][] = [
-    ["data", t("lista.agrupar_data")],
-    ["estado", t("lista.agrupar_estado")],
-    ["nenhum", t("lista.agrupar_nenhum")],
-  ];
-
-  const opcoesOrdem: [OrdemLista, string][] = [
-    ["data_asc", t("lista.ordenar_data_asc")],
-    ["data_desc", t("lista.ordenar_data_desc")],
-    ["nome_asc", t("lista.ordenar_nome_asc")],
-    ["nome_desc", t("lista.ordenar_nome_desc")],
-    ["recente", t("lista.ordenar_recente")],
-  ];
 
   const listaAtual = bootstrap.config.technicians;
   const tecnicos = {
@@ -550,113 +522,45 @@ export function App({ api }: AppProps) {
             />
           </div>
 
-          <div ref={menuListaRef} className="relative mt-2">
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1.5">
-                {(
-                  [
-                    ["filtro", t("lista.filtrar"), Filter, filtro !== "todas"],
-                    ["agrupar", t("lista.agrupar"), Layers, agrupamento !== "data"],
-                    ["ordenar", t("lista.ordenar"), ArrowUpDown, ordem !== "data_asc"],
-                  ] as const
-                ).map(([id, rotulo, Icone, alterado]) => (
-                  <BotaoIcone
-                    key={id}
-                    rotulo={rotulo}
-                    icone={Icone}
-                    contorno
-                    ativo={menuListaAberto === id || alterado}
-                    onClick={() => setMenuListaAberto((atual) => (atual === id ? null : id))}
-                  />
-                ))}
+          <div className="relative mt-2">
+            <ControlesLista
+              t={t}
+              filtro={filtro}
+              onFiltro={(f) => {
+                setFiltro(f);
+                setVisao("obras");
+              }}
+              agrupamento={agrupamento}
+              onAgrupamento={setAgrupamento}
+              ordem={ordem}
+              onOrdem={setOrdem}
+              modoSelecao={modoSelecaoObras}
+              onAlternarSelecao={() => {
+                setModoSelecaoObras((v) => !v);
+                setObrasSelecionadasIds([]);
+              }}
+              extra={
+                <>
                 {bootstrap.googleConnectedEmail && api.sincronizarGoogleDrive && (
                   <button
                     type="button"
-                    aria-label={sincronizandoDrive ? t("drive.sincronizando") : t("drive.sincronizar_agora")}
-                    title={sincronizandoDrive ? t("drive.sincronizando") : t("drive.sincronizar_agora")}
-                    disabled={sincronizandoDrive}
-                    onClick={() => void sincronizarDrive(true)}
+                    aria-label={sincronizandoDrive || lendoPlanilha ? t("drive.sincronizando") : t("drive.sincronizar_agora")}
+                    title={sincronizandoDrive || lendoPlanilha ? t("drive.sincronizando") : t("drive.sincronizar_agora")}
+                    disabled={sincronizandoDrive || lendoPlanilha}
+                    onClick={() => void sincronizarTudo(true)}
                     className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-muted)] disabled:cursor-default disabled:opacity-40 ${
                       erroDrive ? "border-[var(--status-err-fg)] text-[var(--status-err-fg)]" : ""
                     }`}
                   >
                     <RefreshCw
-                      className={`h-[18px] w-[18px] ${sincronizandoDrive ? "animate-spin text-[var(--color-primary)]" : ""}`}
+                      className={`h-[18px] w-[18px] ${sincronizandoDrive || lendoPlanilha ? "animate-spin text-[var(--color-primary)]" : ""}`}
                       aria-hidden="true"
                     />
                   </button>
                 )}
-              </div>
-              <BotaoIcone
-                rotulo={t("galeria.selecionar")}
-                icone={ListChecks}
-                contorno
-                ativo={modoSelecaoObras}
-                onClick={() => {
-                  setModoSelecaoObras((v) => !v);
-                  setObrasSelecionadasIds([]);
-                  setMenuListaAberto(null);
-                }}
-              />
-            </div>
-
-            {menuListaAberto && (
-              <div
-                role="menu"
-                aria-label={
-                  menuListaAberto === "filtro"
-                    ? t("lista.filtrar")
-                    : menuListaAberto === "agrupar"
-                      ? t("lista.agrupar")
-                      : t("lista.ordenar")
-                }
-                className="absolute right-0 left-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-xl"
-              >
-                {(menuListaAberto === "filtro"
-                  ? filtrosLista.map(([id, rot]) => ({
-                      id,
-                      rot,
-                      selecionado: filtro === id,
-                      escolher: () => {
-                        setFiltro(id);
-                        setVisao("obras");
-                      },
-                    }))
-                  : menuListaAberto === "agrupar"
-                    ? opcoesAgrupamento.map(([id, rot]) => ({
-                        id,
-                        rot,
-                        selecionado: agrupamento === id,
-                        escolher: () => setAgrupamento(id),
-                      }))
-                    : opcoesOrdem.map(([id, rot]) => ({
-                        id,
-                        rot,
-                        selecionado: ordem === id,
-                        escolher: () => setOrdem(id),
-                      }))
-                ).map((op) => (
-                  <button
-                    key={op.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={op.selecionado}
-                    onClick={() => {
-                      op.escolher();
-                      setMenuListaAberto(null);
-                    }}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
-                      op.selecionado
-                        ? "bg-[var(--status-info-bg)] font-semibold text-[var(--color-primary)]"
-                        : "text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)]"
-                    }`}
-                  >
-                    <span className="truncate">{op.rot}</span>
-                    {op.selecionado && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
-            )}
+                </>
+              }
+            />
 
             {modoSelecaoObras && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-2 py-1.5">
@@ -731,11 +635,21 @@ export function App({ api }: AppProps) {
                           <button
                             type="button"
                             onContextMenu={(e) => abrirMenuObra(e, o)}
-                            onClick={() => {
-                              if (modoSelecaoObras) {
-                                setObrasSelecionadasIds((prev) =>
-                                  prev.includes(o.id) ? prev.filter((x) => x !== o.id) : [...prev, o.id],
-                                );
+                            onMouseDown={(e) => {
+                              if (e.shiftKey) e.preventDefault(); // Shift + clique não seleciona texto.
+                            }}
+                            onClick={(e) => {
+                              // Ctrl ou Shift + clique marcam como no Windows, mesmo com a seleção desligada.
+                              const teclas = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey };
+                              if (modoSelecaoObras || teclas.ctrl || teclas.shift) {
+                                // Fora da seleção, a obra aberta entra junto (como o item já selecionado no Windows).
+                                const aberta = visao === "obras" && obraSelecionadaId && obraSelecionadaId !== o.id ? [obraSelecionadaId] : [];
+                                const base = modoSelecaoObras ? obrasSelecionadasIds : teclas.shift ? [] : aberta;
+                                const ancora = modoSelecaoObras ? ancoraObras : visao === "obras" ? obraSelecionadaId : null;
+                                const res = selecionarComTeclas(obrasVisiveisIds, base, ancora, o.id, teclas);
+                                setModoSelecaoObras(true);
+                                setObrasSelecionadasIds(res.selecionadas);
+                                setAncoraObras(res.ancora);
                               } else {
                                 setVisao("obras");
                                 setObraSelecionadaId(o.id);
@@ -814,12 +728,22 @@ export function App({ api }: AppProps) {
             obras={bootstrap.jobs.filter((o) => arquivada(o, diasArquivo))}
             diasNaLista={diasArquivo}
             idioma={idioma}
-            onDesarquivar={async (id) => {
-              await api.desarquivarObra(id);
+            onDesarquivar={async (ids) => {
+              for (const id of ids) await api.desarquivarObra(id);
               await carregarTudo();
-              setObraSelecionadaId(id);
-              setVisao("obras");
-              notificarSucesso(t("toast.obra_desarquivada"));
+              // Uma só: abre a obra na lista; várias: continua no Arquivo.
+              if (ids.length === 1) {
+                setObraSelecionadaId(ids[0]);
+                setVisao("obras");
+                notificarSucesso(t("toast.obra_desarquivada"));
+              } else {
+                notificarSucesso(t("toast.obras_desarquivadas", { n: ids.length }));
+              }
+            }}
+            onLixeira={async (ids) => {
+              for (const id of ids) await api.moverObraLixeira(id);
+              await carregarTudo();
+              notificarSucesso(ids.length === 1 ? t("toast.obra_lixeira") : t("toast.obras_lixeira", { n: ids.length }));
             }}
           />
         ) : obraAtual ? (
@@ -1172,6 +1096,7 @@ export function App({ api }: AppProps) {
                 ? { ...prev, googleConnectedEmail: st.email ?? null, googleRootFolderId: st.rootFolderId ?? null, googleConfigured: st.configured }
                 : prev
             );
+            if (st.email) notificarSucesso(t("toast.google_conectado", { email: st.email }));
             void sincronizarDrive();
           }
         }}

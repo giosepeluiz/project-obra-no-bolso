@@ -8,6 +8,7 @@ import type { CategoriaEquipamento, Foto, IdiomaApp, Obra, VideoAcesso } from ".
 import { formatarDataHora, traduzir } from "../i18n";
 import { nomesDasFotos } from "../photoNames";
 import { carregarComCache, chaveFotoCache, obterMidiaCache } from "../photoCache";
+import { selecionarComTeclas } from "../data/selection";
 import { MenuContexto, type EstadoMenuContexto, type ItemMenuContexto } from "./ContextMenu";
 import { ListaVideos, type AcoesVideo } from "./VideoCard";
 import { BotaoIcone, DuplaConfirmacao, SeloDrive, campo, estadoDriveFoto, type Pedido } from "./ui";
@@ -73,6 +74,8 @@ export function Galeria({
   const [visao, setVisao] = useState<Visao>(visaoInicial);
   const [filtro, setFiltro] = useState<string>(filtroInicial || "todas");
   const [marcadas, setMarcadas] = useState<string[]>([]);
+  // Última foto clicada na seleção: ponto de partida do Shift + clique.
+  const [ancora, setAncora] = useState<string | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [aberta, setAberta] = useState<number | null>(null);
   const [grande, setGrande] = useState("");
@@ -195,8 +198,10 @@ export function Galeria({
     globalThis.localStorage?.setItem("obra.visaoGaleria", v);
   }
 
-  const marcar = (id: string) =>
+  const marcar = (id: string) => {
     setMarcadas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
+    setAncora(id);
+  };
 
   const apagar = (ids: string[]) => {
     if (ids.length === 0) return;
@@ -287,12 +292,26 @@ export function Galeria({
 
   // Com alguma foto marcada, o clique marca/desmarca em vez de abrir o visor.
   const emSelecao = selecionadas.length > 0;
-  const clicar = (f: Foto, i: number) => (emSelecao ? marcar(f.id) : setAberta(i));
+  /** Clique simples abre (ou marca, com seleção); Ctrl marca/desmarca e Shift marca o intervalo, como no Windows. */
+  const clicar = (f: Foto, i: number, e?: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+    const teclas = { ctrl: Boolean(e?.ctrlKey || e?.metaKey), shift: Boolean(e?.shiftKey) };
+    if (!emSelecao && !teclas.ctrl && !teclas.shift) {
+      setAberta(i);
+      return;
+    }
+    const res = selecionarComTeclas(fotosFiltradas.map((x) => x.id), selecionadas, ancora, f.id, teclas);
+    setMarcadas(res.selecionadas);
+    setAncora(res.ancora);
+  };
+  // Shift + clique não seleciona o texto da página.
+  const semTextoNoShift = (e: { shiftKey: boolean; preventDefault: () => void }) => {
+    if (e.shiftKey) e.preventDefault();
+  };
 
   const miniatura = (f: Foto, i: number, classe: string) => {
     const url = urls[chaveDe(f)];
     return (
-      <button type="button" onClick={() => clicar(f, i)} aria-label={nomes[f.id]} aria-pressed={emSelecao ? selecionadas.includes(f.id) : undefined} className={`shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface-muted)] ${classe}`}>
+      <button type="button" onMouseDown={semTextoNoShift} onClick={(e) => clicar(f, i, e)} aria-label={nomes[f.id]} aria-pressed={emSelecao ? selecionadas.includes(f.id) : undefined} className={`shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface-muted)] ${classe}`}>
         {url ? (
           <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : (
@@ -379,7 +398,7 @@ export function Galeria({
             <li key={f.id} onContextMenu={(e) => abrirMenuFoto(e, f)} className="flex items-center gap-3 px-3 py-2">
               {caixa(f)}
               {visao === "detalhes" && miniatura(f, i, "h-16 w-16 rounded-lg")}
-              <button type="button" onClick={() => clicar(f, i)} className="min-w-0 flex-1 cursor-pointer text-left">
+              <button type="button" onMouseDown={semTextoNoShift} onClick={(e) => clicar(f, i, e)} className="min-w-0 flex-1 cursor-pointer text-left">
                 <span className="block truncate text-sm font-medium">{nomes[f.id]}</span>
                 {visao === "detalhes" && <span className="block text-xs text-[var(--color-muted-foreground)]">{detalhe(f)}</span>}
               </button>

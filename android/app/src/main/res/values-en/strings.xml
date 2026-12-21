@@ -724,4 +724,13 @@
     <string name="fotos_girar_direita_n" formatted="false">Rotate {n} right</string>
     <string name="fotos_girar_esquerda_n" formatted="false">Rotate {n} left</string>
     <string name="toast_fotos_giradas" formatted="false">{n} photo(s) rotated</string>
+    <string name="toast_google_conectado" formatted="false">Signed in successfully: {email}</string>
+    <string name="planilha_lista_titulo" formatted="false">Choose spreadsheet</string>
+    <string name="planilha_lista_desc" formatted="false">Spreadsheets in your Google Drive that Obra no Bolso can already read.</string>
+    <string name="planilha_procurar_outra" formatted="false">Find another in Google Drive</string>
+    <string name="arquivo_desarquivar_n" formatted="false">Unarchive ({n})</string>
+    <string name="arquivo_lixeira_n" formatted="false">Bin ({n})</string>
+    <string name="arquivo_confirmar_n" formatted="false">Unarchive {n} job(s)? The day count starts again.</string>
+    <string name="arquivo_confirmar_lixeira_n" formatted="false">Move {n} job(s) to the Bin?</string>
+    <string name="toast_obras_desarquivadas" formatted="false">{n} job(s) returned to the main list.</string>
 </resources>

@@ -68,7 +68,7 @@ class RegrasLocalTest {
         assertEquals(1.0f, fatorFonte("medio"), 0.001f)
         assertEquals(1.15f, fatorFonte("grande"), 0.001f)
         assertEquals(1.30f, fatorFonte("muito_grande"), 0.001f)
-        assertEquals("0.17.0", BuildConfig.VERSION_NAME)
+        assertEquals("0.18.0", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -181,5 +181,17 @@ class RegrasLocalTest {
         assertFalse(pode(atualizadaRemota = "ontem"))
         // Data daqui ilegível e a de lá válida: vale a de lá.
         assertTrue(pode(atualizadaLocal = "???"))
+    }
+
+    @Test
+    fun planilhasDaConfigNoFormatoNovoAntigoEComLixo() {
+        val json = """[{"id":"abc","name":"Agenda"},"xyz",{"id":"","name":"vazia"},{"id":"q1","nome":"Antiga"},{"id":"q2"}]"""
+        assertEquals(
+            listOf("abc" to "Agenda", "xyz" to "xyz", "q1" to "Antiga", "q2" to "q2"),
+            de.arqueirover.obranobolso.core.PlanilhasSync.idsDaConfig(json),
+        )
+        // Configuração vazia ou corrompida: nenhuma planilha, sem travar.
+        assertTrue(de.arqueirover.obranobolso.core.PlanilhasSync.idsDaConfig("").isEmpty())
+        assertTrue(de.arqueirover.obranobolso.core.PlanilhasSync.idsDaConfig("{lixo").isEmpty())
     }
 }

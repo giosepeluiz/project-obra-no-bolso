@@ -42,9 +42,13 @@
     <string name="armazenamento_modo_local" formatted="false">Modo local · salvo neste aparelho</string>
     <string name="armazenamento_so_aparelho" formatted="false">Só no aparelho</string>
     <string name="arquivo_confirmar" formatted="false">Desarquivar {nome}? A contagem de dias recomeça.</string>
+    <string name="arquivo_confirmar_lixeira_n" formatted="false">Mover {n} obra(s) para a Lixeira?</string>
+    <string name="arquivo_confirmar_n" formatted="false">Desarquivar {n} obra(s)? A contagem de dias recomeça.</string>
     <string name="arquivo_desarquivar" formatted="false">Desarquivar</string>
+    <string name="arquivo_desarquivar_n" formatted="false">Desarquivar ({n})</string>
     <string name="arquivo_em_breve" formatted="false">Espaço reservado para uma próxima função.</string>
     <string name="arquivo_explicacao" formatted="false">As obras chegam aqui depois do prazo escolhido em Personalizar (2 dias, se você não mudar) ou quando você arquiva, e vão para a Lixeira após 15 dias.</string>
+    <string name="arquivo_lixeira_n" formatted="false">Lixeira ({n})</string>
     <string name="arquivo_vai_para_lixeira" formatted="false">Vai para a Lixeira em {n} dia(s)</string>
     <string name="arquivo_vazio" formatted="false">Nenhuma obra arquivada.</string>
     <string name="atualizacao_atualizada" formatted="false">Você está na versão mais recente.</string>
@@ -594,7 +598,10 @@
     <string name="planilha_abrir_navegador" formatted="false">Abrir no navegador</string>
     <string name="planilha_escolha_tecnico" formatted="false">Informe o Técnico da agenda acima para filtrar e importar apenas suas obras futuras.</string>
     <string name="planilha_ler_agora" formatted="false">Ler agenda da planilha</string>
+    <string name="planilha_lista_desc" formatted="false">Planilhas do seu Google Drive que o Obra no Bolso já pode ler.</string>
+    <string name="planilha_lista_titulo" formatted="false">Escolher planilha</string>
     <string name="planilha_picker_titulo" formatted="false">Selecionar planilha</string>
+    <string name="planilha_procurar_outra" formatted="false">Procurar outra no Google Drive</string>
     <string name="planilha_validando" formatted="false">Validando e lendo planilha…</string>
     <string name="predio_adicionar_apartamento" formatted="false">+ Adicionar apartamento</string>
     <string name="predio_apartamento_placeholder" formatted="false">Ex.: 2º ESQ, R/C DTO</string>
@@ -701,6 +708,7 @@
     <string name="toast_foto_excluida" formatted="false">Foto excluída.</string>
     <string name="toast_fotos_baixadas" formatted="false">{n} arquivo(s) baixado(s) com sucesso em {destino}</string>
     <string name="toast_fotos_giradas" formatted="false">{n} foto(s) girada(s)</string>
+    <string name="toast_google_conectado" formatted="false">Login feito com sucesso: {email}</string>
     <string name="toast_lixeira_limpa" formatted="false">Itens excluídos definitivamente.</string>
     <string name="toast_lixeira_restaurada" formatted="false">Item(ns) restaurado(s) da Lixeira.</string>
     <string name="toast_nota_excluida" formatted="false">Nota excluída.</string>
@@ -711,6 +719,7 @@
     <string name="toast_obra_criada" formatted="false">Obra criada com sucesso!</string>
     <string name="toast_obra_desarquivada" formatted="false">Obra devolvida à lista principal.</string>
     <string name="toast_obra_lixeira" formatted="false">Obra movida para a Lixeira.</string>
+    <string name="toast_obras_desarquivadas" formatted="false">{n} obra(s) devolvida(s) à lista principal.</string>
     <string name="toast_obras_lixeira" formatted="false">{n} obra(s) movida(s) para a Lixeira.</string>
     <string name="toast_pasta_obra_exportada" formatted="false">Pasta da obra exportada ({n} arquivo(s)) em {destino}</string>
     <string name="toast_pdf_salvo" formatted="false">Relatório em PDF salvo com sucesso em {destino}</string>

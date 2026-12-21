@@ -715,5 +715,14 @@
   "fotos.girar_esquerda": "Girar a la izquierda",
   "fotos.girar_direita_n": "Girar {n} a la derecha",
   "fotos.girar_esquerda_n": "Girar {n} a la izquierda",
-  "toast.fotos_giradas": "{n} foto(s) girada(s)"
+  "toast.fotos_giradas": "{n} foto(s) girada(s)",
+  "toast.google_conectado": "Sesión iniciada correctamente: {email}",
+  "planilha.lista_titulo": "Elegir hoja de cálculo",
+  "planilha.lista_desc": "Hojas de cálculo de tu Google Drive que Obra no Bolso ya puede leer.",
+  "planilha.procurar_outra": "Buscar otra en Google Drive",
+  "arquivo.desarquivar_n": "Desarchivar ({n})",
+  "arquivo.lixeira_n": "Papelera ({n})",
+  "arquivo.confirmar_n": "¿Desarchivar {n} obra(s)? El recuento de días vuelve a empezar.",
+  "arquivo.confirmar_lixeira_n": "¿Mover {n} obra(s) a la Papelera?",
+  "toast.obras_desarquivadas": "{n} obra(s) devuelta(s) a la lista principal."
 }

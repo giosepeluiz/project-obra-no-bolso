@@ -313,7 +313,8 @@ fn aguardar_callback_com_timeout(
                 let (status, corpo) = match &resultado {
                     Ok(_) => (
                         "200 OK",
-                        "<!DOCTYPE html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>Obra no Bolso</title><body style=\"font-family:system-ui;padding:2rem\"><h1>Login concluído</h1><p>Você já pode fechar esta aba e voltar ao Obra no Bolso.</p></body></html>",
+                        // Tenta fechar a aba sozinha; se o navegador não deixar, fica só o aviso curto.
+                        "<!DOCTYPE html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>Obra no Bolso</title><body style=\"font-family:system-ui;padding:2rem\"><h1>Login concluído</h1><p>O Obra no Bolso já está aberto de novo. Esta aba pode ser fechada.</p><script>window.close();setTimeout(function(){window.open('','_self');window.close();},150);</script></body></html>",
                     ),
                     Err(_) => (
                         "400 Bad Request",
@@ -2463,8 +2464,27 @@ pub fn status_google_drive_cmd(estado: State<'_, EstadoApp>) -> Result<StatusGoo
 }
 
 #[tauri::command]
-pub async fn conectar_google_drive_cmd(estado: State<'_, EstadoApp>) -> Result<StatusGoogleDrive, String> {
-    conectar_google_drive_impl(&estado).await.map_err(|e| e.to_string())
+pub async fn conectar_google_drive_cmd(app: tauri::AppHandle, estado: State<'_, EstadoApp>) -> Result<StatusGoogleDrive, String> {
+    let res = conectar_google_drive_impl(&estado).await.map_err(|e| e.to_string());
+    // Depois do login no navegador, traz a janela do app de volta para a frente.
+    trazer_app_para_frente(&app);
+    res
+}
+
+/// Mostra, restaura e foca a janela principal. Se o Windows não deixar roubar o foco,
+/// ao menos pisca o ícone na barra de tarefas.
+fn trazer_app_para_frente(app: &tauri::AppHandle) {
+    let Some(janela) = app.webview_windows().into_values().find(|w| w.label() != "google-picker") else {
+        return;
+    };
+    let _ = janela.unminimize();
+    let _ = janela.show();
+    // Truque comum no Windows: ficar "sempre no topo" por um instante traz a janela à frente.
+    let _ = janela.set_always_on_top(true);
+    let _ = janela.set_always_on_top(false);
+    if janela.set_focus().is_err() {
+        let _ = janela.request_user_attention(Some(tauri::UserAttentionType::Informational));
+    }
 }
 
 #[tauri::command]

@@ -715,5 +715,14 @@
   "fotos.girar_esquerda": "Rotate left",
   "fotos.girar_direita_n": "Rotate {n} right",
   "fotos.girar_esquerda_n": "Rotate {n} left",
-  "toast.fotos_giradas": "{n} photo(s) rotated"
+  "toast.fotos_giradas": "{n} photo(s) rotated",
+  "toast.google_conectado": "Signed in successfully: {email}",
+  "planilha.lista_titulo": "Choose spreadsheet",
+  "planilha.lista_desc": "Spreadsheets in your Google Drive that Obra no Bolso can already read.",
+  "planilha.procurar_outra": "Find another in Google Drive",
+  "arquivo.desarquivar_n": "Unarchive ({n})",
+  "arquivo.lixeira_n": "Bin ({n})",
+  "arquivo.confirmar_n": "Unarchive {n} job(s)? The day count starts again.",
+  "arquivo.confirmar_lixeira_n": "Move {n} job(s) to the Bin?",
+  "toast.obras_desarquivadas": "{n} job(s) returned to the main list."
 }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import de.arqueirover.obranobolso.core.BaseEncastres
 import de.arqueirover.obranobolso.core.IntervaloBase
 import de.arqueirover.obranobolso.core.IntervaloSincronia
+import de.arqueirover.obranobolso.core.PlanilhasSync
 import de.arqueirover.obranobolso.core.SincronizadorDrive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -194,6 +195,8 @@ class MainActivity : ComponentActivity() {
 
             var abaPrincipal by remember { mutableIntStateOf(0) }
             var obraAbertaId by remember { mutableStateOf<String?>(null) }
+            // Leitura da planilha pelo botão de atualizar da tela inicial.
+            var lendoPlanilhaInicio by remember { mutableStateOf(false) }
             var cameraContexto by remember { mutableStateOf<String?>(null) }
             var cameraEquipamentoId by remember { mutableStateOf<String?>(null) }
             var mostrarNovaObra by remember { mutableStateOf(false) }
@@ -269,7 +272,7 @@ class MainActivity : ComponentActivity() {
                                         config = config,
                                         obrasComPendencia = obrasComPendencia,
                                         obrasEnviando = estadoSyncDrive.obrasEnviando,
-                                        sincronizandoDrive = estadoSyncDrive.sincronizando,
+                                        sincronizandoDrive = estadoSyncDrive.sincronizando || lendoPlanilhaInicio,
                                         erroSyncDrive = estadoSyncDrive.ultimoErro,
                                         onSincronizarAgora = {
                                             scope.launch {
@@ -279,6 +282,12 @@ class MainActivity : ComponentActivity() {
                                                 } else {
                                                     SincronizadorDrive.estado.value.ultimoErro?.let { ToastBus.erro(it) }
                                                 }
+                                                // Depois do Drive, relê a planilha vinculada (se houver).
+                                                lendoPlanilhaInicio = true
+                                                runCatching { PlanilhasSync.relerTodas(applicationContext) }
+                                                    .onSuccess { res -> if (res != null) ToastBus.sucesso(ctxApp.getString(R.string.toast_planilha_importada)) }
+                                                    .onFailure { ToastBus.erro(it.message ?: it.javaClass.simpleName) }
+                                                lendoPlanilhaInicio = false
                                             }
                                         },
                                         onAbrirObra = { obraAbertaId = it },
@@ -292,12 +301,28 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                     )
-                                    1 -> ArquivoScreen(arquivadas, RegrasLocal.diasNaLista(config.diasArquivo)) { obra ->
-                                        scope.launch {
-                                            repository.desarquivar(obra.id)
-                                            ToastBus.sucesso(ctxApp.getString(R.string.toast_obra_desarquivada))
-                                        }
-                                    }
+                                    1 -> ArquivoScreen(
+                                        obras = arquivadas,
+                                        diasNaLista = RegrasLocal.diasNaLista(config.diasArquivo),
+                                        onDesarquivar = { lista ->
+                                            scope.launch {
+                                                lista.forEach { repository.desarquivar(it.id) }
+                                                ToastBus.sucesso(
+                                                    if (lista.size == 1) ctxApp.getString(R.string.toast_obra_desarquivada)
+                                                    else ctxApp.getString(R.string.toast_obras_desarquivadas).replace("{n}", "${lista.size}"),
+                                                )
+                                            }
+                                        },
+                                        onLixeira = { lista ->
+                                            scope.launch {
+                                                lista.forEach { repository.moverObraParaLixeira(it) }
+                                                ToastBus.sucesso(
+                                                    if (lista.size == 1) ctxApp.getString(R.string.toast_obra_lixeira)
+                                                    else ctxApp.getString(R.string.toast_obras_lixeira).replace("{n}", "${lista.size}"),
+                                                )
+                                            }
+                                        },
+                                    )
                                     2 -> LixeiraScreen(
                                         itens = lixeira,
                                         tamanho = repository::tamanhoNaLixeira,

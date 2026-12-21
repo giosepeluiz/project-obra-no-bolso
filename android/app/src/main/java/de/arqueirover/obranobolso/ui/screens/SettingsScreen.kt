@@ -23,6 +23,7 @@ import de.arqueirover.obranobolso.core.GoogleDriveAuth
 import de.arqueirover.obranobolso.core.GoogleDrivePicker
 import de.arqueirover.obranobolso.core.LeitorPlanilha
 import de.arqueirover.obranobolso.core.ObraRepository
+import de.arqueirover.obranobolso.core.PlanilhasSync
 import de.arqueirover.obranobolso.core.SincronizadorDrive
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
 import de.arqueirover.obranobolso.ui.common.ToastBus
@@ -158,6 +159,8 @@ fun ConfiguracoesScreen(
     var resumoPlanilha by remember { mutableStateOf<String?>(null) }
     var lendoPlanilha by remember { mutableStateOf(false) }
     var tokenPickerAberto by remember { mutableStateOf<String?>(null) }
+    // Lista nativa de planilhas já liberadas (com o token usado para lê-las).
+    var listaPlanilhasAberta by remember { mutableStateOf<Pair<String, List<GoogleDriveAuth.PlanilhaDriveAndroid>>?>(null) }
     var planilhaManualPendente by remember { mutableStateOf<String?>(null) }
     var conectandoGoogle by remember { mutableStateOf(false) }
     var confirmarDesconectar by remember { mutableStateOf(false) }
@@ -205,20 +208,7 @@ fun ConfiguracoesScreen(
         }
     }
 
-    fun listaPlanilhasIds(): List<Pair<String, String>> {
-        val arr = runCatching { org.json.JSONArray(config.planilhasJson) }.getOrElse { org.json.JSONArray() }
-        return List(arr.length()) { idx ->
-            val el = arr.opt(idx)
-            if (el is org.json.JSONObject) {
-                val id = el.optString("id")
-                val nome = el.optString("name").ifBlank { el.optString("nome") }.ifBlank { id }
-                id to nome
-            } else {
-                val id = el?.toString().orEmpty()
-                id to id
-            }
-        }.filter { it.first.isNotBlank() }
-    }
+    fun listaPlanilhasIds(): List<Pair<String, String>> = PlanilhasSync.idsDaConfig(config.planilhasJson)
 
     fun validarEImportarComToken(token: String?, idOuUrl: String, nomeFallback: String? = null) {
         scope.launch {
@@ -304,7 +294,11 @@ fun ConfiguracoesScreen(
             runCatching {
                 when (acaoAposToken) {
                     "planilhas" -> {
-                        if (GoogleDrivePicker.possuiChavePicker()) {
+                        // Primeiro a janela do app com as planilhas já liberadas; sem nenhuma, vai direto ao seletor.
+                        val conhecidas = runCatching { GoogleDriveAuth.listarPlanilhas(token) }.getOrDefault(emptyList())
+                        if (conhecidas.isNotEmpty()) {
+                            listaPlanilhasAberta = token to conhecidas
+                        } else if (GoogleDrivePicker.possuiChavePicker()) {
                             tokenPickerAberto = token
                         } else {
                             erroPlanilha = semChavePickerTexto
@@ -765,6 +759,21 @@ fun ConfiguracoesScreen(
                                 prefs.atualizarTecnicoAgenda(nome)
                             }
                         },
+                    )
+                }
+
+                listaPlanilhasAberta?.let { (tok, lista) ->
+                    DialogoListaPlanilhas(
+                        planilhas = lista,
+                        onEscolher = { escolhida ->
+                            listaPlanilhasAberta = null
+                            validarEImportarComToken(tok, escolhida.id, escolhida.nome)
+                        },
+                        onProcurarOutra = {
+                            listaPlanilhasAberta = null
+                            if (GoogleDrivePicker.possuiChavePicker()) tokenPickerAberto = tok else erroPlanilha = semChavePickerTexto
+                        },
+                        onFechar = { listaPlanilhasAberta = null },
                     )
                 }
 

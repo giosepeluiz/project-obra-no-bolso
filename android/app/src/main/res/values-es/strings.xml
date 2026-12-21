@@ -724,4 +724,13 @@
     <string name="fotos_girar_direita_n" formatted="false">Girar {n} a la derecha</string>
     <string name="fotos_girar_esquerda_n" formatted="false">Girar {n} a la izquierda</string>
     <string name="toast_fotos_giradas" formatted="false">{n} foto(s) girada(s)</string>
+    <string name="toast_google_conectado" formatted="false">Sesión iniciada correctamente: {email}</string>
+    <string name="planilha_lista_titulo" formatted="false">Elegir hoja de cálculo</string>
+    <string name="planilha_lista_desc" formatted="false">Hojas de cálculo de tu Google Drive que Obra no Bolso ya puede leer.</string>
+    <string name="planilha_procurar_outra" formatted="false">Buscar otra en Google Drive</string>
+    <string name="arquivo_desarquivar_n" formatted="false">Desarchivar ({n})</string>
+    <string name="arquivo_lixeira_n" formatted="false">Papelera ({n})</string>
+    <string name="arquivo_confirmar_n" formatted="false">¿Desarchivar {n} obra(s)? El recuento de días vuelve a empezar.</string>
+    <string name="arquivo_confirmar_lixeira_n" formatted="false">¿Mover {n} obra(s) a la Papelera?</string>
+    <string name="toast_obras_desarquivadas" formatted="false">{n} obra(s) devuelta(s) a la lista principal.</string>
 </resources>

@@ -42,9 +42,13 @@
     <string name="armazenamento_modo_local" formatted="false">Local mode · saved on this device</string>
     <string name="armazenamento_so_aparelho" formatted="false">On device only</string>
     <string name="arquivo_confirmar" formatted="false">Unarchive {nome}? The day count starts again.</string>
+    <string name="arquivo_confirmar_lixeira_n" formatted="false">Move {n} job(s) to the Bin?</string>
+    <string name="arquivo_confirmar_n" formatted="false">Unarchive {n} job(s)? The day count starts again.</string>
     <string name="arquivo_desarquivar" formatted="false">Unarchive</string>
+    <string name="arquivo_desarquivar_n" formatted="false">Unarchive ({n})</string>
     <string name="arquivo_em_breve" formatted="false">Reserved for an upcoming feature.</string>
     <string name="arquivo_explicacao" formatted="false">Jobs arrive here after the time chosen in Customise (2 days unless you change it) or when you archive them, and go to the Bin after 15 days.</string>
+    <string name="arquivo_lixeira_n" formatted="false">Bin ({n})</string>
     <string name="arquivo_vai_para_lixeira" formatted="false">Moves to the Bin in {n} day(s)</string>
     <string name="arquivo_vazio" formatted="false">No archived jobs.</string>
     <string name="atualizacao_atualizada" formatted="false">You are on the latest version.</string>
@@ -594,7 +598,10 @@
     <string name="planilha_abrir_navegador" formatted="false">Open in browser</string>
     <string name="planilha_escolha_tecnico" formatted="false">Enter the Schedule technician above to filter and import only their upcoming jobs.</string>
     <string name="planilha_ler_agora" formatted="false">Read spreadsheet schedule</string>
+    <string name="planilha_lista_desc" formatted="false">Spreadsheets in your Google Drive that Obra no Bolso can already read.</string>
+    <string name="planilha_lista_titulo" formatted="false">Choose spreadsheet</string>
     <string name="planilha_picker_titulo" formatted="false">Select spreadsheet</string>
+    <string name="planilha_procurar_outra" formatted="false">Find another in Google Drive</string>
     <string name="planilha_validando" formatted="false">Validating and reading spreadsheet…</string>
     <string name="predio_adicionar_apartamento" formatted="false">+ Add apartment</string>
     <string name="predio_apartamento_placeholder" formatted="false">e.g. 2nd Left, Ground Right</string>
@@ -701,6 +708,7 @@
     <string name="toast_foto_excluida" formatted="false">Photo deleted.</string>
     <string name="toast_fotos_baixadas" formatted="false">{n} file(s) downloaded successfully to {destino}</string>
     <string name="toast_fotos_giradas" formatted="false">{n} photo(s) rotated</string>
+    <string name="toast_google_conectado" formatted="false">Signed in successfully: {email}</string>
     <string name="toast_lixeira_limpa" formatted="false">Items permanently deleted.</string>
     <string name="toast_lixeira_restaurada" formatted="false">Item(s) restored from Bin.</string>
     <string name="toast_nota_excluida" formatted="false">Note deleted.</string>
@@ -711,6 +719,7 @@
     <string name="toast_obra_criada" formatted="false">Job created successfully!</string>
     <string name="toast_obra_desarquivada" formatted="false">Job moved back to the main list.</string>
     <string name="toast_obra_lixeira" formatted="false">Job moved to Bin.</string>
+    <string name="toast_obras_desarquivadas" formatted="false">{n} job(s) returned to the main list.</string>
     <string name="toast_obras_lixeira" formatted="false">{n} job(s) moved to Bin.</string>
     <string name="toast_pasta_obra_exportada" formatted="false">Job folder exported ({n} file(s)) to {destino}</string>
     <string name="toast_pdf_salvo" formatted="false">PDF report saved successfully to {destino}</string>

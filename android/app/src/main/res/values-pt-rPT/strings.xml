@@ -786,4 +786,13 @@
     <string name="fotos_girar_direita_n" formatted="false">Rodar {n} para a direita</string>
     <string name="fotos_girar_esquerda_n" formatted="false">Rodar {n} para a esquerda</string>
     <string name="toast_fotos_giradas" formatted="false">{n} fotografia(s) rodada(s)</string>
+    <string name="toast_google_conectado" formatted="false">Sessão iniciada com sucesso: {email}</string>
+    <string name="planilha_lista_titulo" formatted="false">Escolher folha de cálculo</string>
+    <string name="planilha_lista_desc" formatted="false">Folhas de cálculo do seu Google Drive que o Obra no Bolso já pode ler.</string>
+    <string name="planilha_procurar_outra" formatted="false">Procurar outra no Google Drive</string>
+    <string name="arquivo_desarquivar_n" formatted="false">Desarquivar ({n})</string>
+    <string name="arquivo_lixeira_n" formatted="false">Reciclagem ({n})</string>
+    <string name="arquivo_confirmar_n" formatted="false">Desarquivar {n} obra(s)? A contagem de dias recomeça.</string>
+    <string name="arquivo_confirmar_lixeira_n" formatted="false">Mover {n} obra(s) para a Reciclagem?</string>
+    <string name="toast_obras_desarquivadas" formatted="false">{n} obra(s) devolvida(s) à lista principal.</string>
 </resources>
