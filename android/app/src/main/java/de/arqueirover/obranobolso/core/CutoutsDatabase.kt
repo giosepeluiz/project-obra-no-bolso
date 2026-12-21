@@ -12,7 +12,20 @@ import kotlinx.coroutines.withContext
 
 /** Cópia local da base de encastres. Uma base inválida nunca substitui a que já existe. */
 object BaseEncastres {
+    /** Arquivo público antigo: reserva para builds sem a API configurada. */
     private const val URL_BASE = "https://drive.google.com/uc?export=download&id=1ALsXUeyBGaufyqIJ_IBWGNzydAvpcHW-"
+
+    /**
+     * API de encastres (Apps Script, só leitura). URL e chave vêm do build
+     * (config/google.local.toml), nunca do código; a chave vai codificada (pode ter "#").
+     */
+    fun enderecoBase(url: String = de.arqueirover.obranobolso.BuildConfig.ENCASTRES_URL, chave: String = de.arqueirover.obranobolso.BuildConfig.ENCASTRES_KEY): URL {
+        if (url.isBlank() || chave.isBlank()) return URL(URL_BASE)
+        val u = URL(url.trim())
+        check(u.protocol == "https" && u.host == "script.google.com" && u.path.endsWith("/exec")) { "Endereço da base de encastres fora do permitido." }
+        val k = java.net.URLEncoder.encode(chave.trim(), "UTF-8")
+        return URL("https://script.google.com${u.path}?key=$k")
+    }
     private const val ARQUIVO = "base_encastres.json"
     private const val LISTA_IMPORTADA = "catalogo_equipamentos.txt"
     private const val UM_DIA = 24 * 3_600_000L
@@ -46,6 +59,11 @@ object BaseEncastres {
         return (minha + base + extra).distinctBy { it.nome.lowercase() }.also { emMemoria = marca to it }
     }
 
+    /** Verdadeiro enquanto a base está sendo baixada; a tela de Personalizar mostra um ícone girando. */
+    val atualizando = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Muda a cada atualização gravada, para quem mostra o total recarregar. */
+    val versao = kotlinx.coroutines.flow.MutableStateFlow(0)
+
     fun total(context: Context): Int = ficheiro(context).takeIf { it.isFile }?.let { Catalogo.lerBase(it.readText()).size } ?: 0
 
     /**
@@ -56,8 +74,10 @@ object BaseEncastres {
         travaEscrita.withLock {
             val quando = atualizadaEm(context)
             if (!forcar && quando != null && System.currentTimeMillis() - quando < validadeMs) return@withLock
-            val texto = descarregarSeguro(URL(URL_BASE))
-            check(Catalogo.lerBase(texto).isNotEmpty())
+            atualizando.value = true
+            val texto = try { descarregarSeguro(enderecoBase()) } finally { atualizando.value = false }
+            Catalogo.erroDaApi(texto)?.let { error(it) }
+            check(Catalogo.lerBase(texto).isNotEmpty()) { "A base de encastres veio vazia ou mal formada." }
             val destino = ficheiro(context)
             if (destino.isFile && destino.readText() != texto) {
                 destino.copyTo(File(context.filesDir, "base_encastres.anterior.json"), overwrite = true)
@@ -68,6 +88,7 @@ object BaseEncastres {
                 provisorio.delete()
                 error("Não foi possível substituir a base local.")
             }
+            versao.value += 1
         }
     }
 

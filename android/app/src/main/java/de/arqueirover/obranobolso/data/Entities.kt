@@ -88,6 +88,10 @@ data class DocumentoEntity(
     val criadoEm: String,
     val excluidoEm: String? = null,
     @ColumnInfo(defaultValue = "") val driveFileId: String = "",
+    /** "" = documento da obra; "project" = projeto em obra (entregue na obra, não por e-mail). */
+    @ColumnInfo(defaultValue = "") val tipo: String = "",
+    /** Equipamento a que o documento pertence (digitalizado no próprio equipamento). */
+    val equipamentoId: String? = null,
 )
 
 @Entity(tableName = "videos_acesso")

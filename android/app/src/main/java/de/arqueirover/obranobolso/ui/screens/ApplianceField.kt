@@ -71,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import de.arqueirover.obranobolso.data.DocumentoEntity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -332,18 +334,19 @@ fun CampoEquipamento(
     }
 }
 
-/** PDFs digitalizados na obra: tocar abre; o botão ao lado envia. */
+/**
+ * PDFs digitalizados da obra: tocar abre; o botão ao lado envia.
+ * [filtro] escolhe quais mostrar (padrão: os da obra, sem equipamento e sem ser projeto em obra).
+ */
 @Composable
-fun ListaDocumentos(obraId: String) {
+fun ListaDocumentos(
+    obraId: String,
+    filtro: (DocumentoEntity) -> Boolean = { it.equipamentoId == null && it.tipo.isEmpty() },
+) {
     val context = LocalContext.current
     val dao = remember { AppDatabase.obter(context).documentoDao() }
-    val documentos by remember(obraId) { dao.observar(obraId) }.collectAsState(initial = emptyList())
-
-    fun abrir(caminho: String) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(caminho))
-        val pedido = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        runCatching { context.startActivity(Intent.createChooser(pedido, null)) }
-    }
+    val todos by remember(obraId) { dao.observar(obraId) }.collectAsState(initial = emptyList())
+    val documentos = todos.filter(filtro)
 
     // Em grelha, como as fotos.
     documentos.withIndex().chunked(3).forEach { linha ->
@@ -351,18 +354,7 @@ fun ListaDocumentos(obraId: String) {
             linha.forEach { (i, d) ->
                 val numero = documentos.size - i
                 Column(Modifier.weight(1f)) {
-                    var imagem by remember(d.id) { mutableStateOf<Bitmap?>(null) }
-                    LaunchedEffect(d.id) { imagem = withContext(Dispatchers.IO) { miniaturaPdf(d.caminhoLocal) } }
-                    Box(
-                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable(onClickLabel = "PDF $numero") { abrir(d.caminhoLocal) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        imagem?.let {
-                            Image(it.asImageBitmap(), contentDescription = "PDF $numero", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-                        } ?: Icon(Icons.Rounded.PictureAsPdf, contentDescription = "PDF $numero")
-                    }
+                    MiniaturaDocumento(d, "PDF $numero")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("PDF $numero", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                         IconButton(onClick = {
@@ -373,6 +365,52 @@ fun ListaDocumentos(obraId: String) {
             }
             repeat(3 - linha.size) { Box(Modifier.weight(1f)) }
         }
+    }
+}
+
+/**
+ * Contagem do que o equipamento tem: "1 foto", "3 fotos"; havendo algum PDF, tudo conta como
+ * anexo ("1 anexo", "2 anexos" para uma foto e um PDF).
+ */
+@Composable
+fun rotuloAnexosEquipamento(fotos: Int, documentos: Int): String {
+    val total = fotos + documentos
+    val chave = when {
+        documentos == 0 && total == 1 -> R.string.equip_qtd_foto_um
+        documentos == 0 -> R.string.equip_qtd_fotos
+        total == 1 -> R.string.equip_qtd_anexo_um
+        else -> R.string.equip_qtd_anexos
+    }
+    return stringResource(chave).replace("{n}", "$total")
+}
+
+/** Abre o PDF no leitor do aparelho. */
+fun abrirDocumento(context: Context, caminho: String) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(caminho))
+    val pedido = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    runCatching { context.startActivity(Intent.createChooser(pedido, null)) }
+}
+
+/** Miniatura quadrada da primeira página do PDF, como uma foto; tocar abre o documento. */
+@Composable
+fun MiniaturaDocumento(d: DocumentoEntity, rotulo: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var imagem by remember(d.id) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(d.id) { imagem = withContext(Dispatchers.IO) { miniaturaPdf(d.caminhoLocal) } }
+    Box(
+        modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClickLabel = rotulo) { abrirDocumento(context, d.caminhoLocal) },
+        contentAlignment = Alignment.Center,
+    ) {
+        imagem?.let {
+            Image(it.asImageBitmap(), contentDescription = rotulo, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+        } ?: Icon(Icons.Rounded.PictureAsPdf, contentDescription = rotulo)
+        // Selo PDF no canto, para distinguir de uma foto.
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp))
+                .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 4.dp, vertical = 1.dp),
+        ) { Text("PDF", color = Color.White, style = MaterialTheme.typography.labelSmall) }
     }
 }
 

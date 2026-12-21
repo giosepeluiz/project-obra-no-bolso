@@ -50,6 +50,8 @@ data class ConfigUsuario(
     val diasArquivo: Int = 2,
     /** Checklist de conferência editado (JSON igual ao do PC); vazio = lista padrão. */
     val checklistConferenciaJson: String = "",
+    /** Bandeja inferior da obra ("layout;ids"); vazio = padrão. Ver [de.arqueirover.obranobolso.core.Bandeja]. */
+    val bandeja: String = "",
 )
 
 class PreferenciasStore(private val context: Context) {
@@ -76,6 +78,7 @@ class PreferenciasStore(private val context: Context) {
         val INTERVALO_BASE = intPreferencesKey("intervalo_base_min")
         val DIAS_ARQUIVO = intPreferencesKey("dias_arquivo")
         val CHECKLIST_CONFERENCIA = stringPreferencesKey("checklist_conferencia")
+        val BANDEJA = stringPreferencesKey("bandeja")
         /** Quando cada opção sincronizada mudou (JSON chave → data), para a junção com o PC. */
         val DATAS_PREFERENCIAS = stringPreferencesKey("datas_preferencias")
     }
@@ -116,6 +119,7 @@ class PreferenciasStore(private val context: Context) {
             intervaloBaseMin = p[Chaves.INTERVALO_BASE] ?: -1,
             diasArquivo = p[Chaves.DIAS_ARQUIVO]?.takeIf { it in RegrasLocal.OPCOES_DIAS_ARQUIVO } ?: RegrasLocal.DIAS_NA_LISTA.toInt(),
             checklistConferenciaJson = p[Chaves.CHECKLIST_CONFERENCIA].orEmpty(),
+            bandeja = p[Chaves.BANDEJA].orEmpty(),
         )
     }
 
@@ -156,6 +160,12 @@ class PreferenciasStore(private val context: Context) {
     suspend fun atualizarIntervaloSinc(min: Int) = context.dataStore.edit {
         if (min == IntervaloSincronia.AUTOMATICO || !IntervaloSincronia.valido(min)) it.remove(Chaves.INTERVALO_SINC) else it[Chaves.INTERVALO_SINC] = min
         marcar(it, "syncIntervalMinutes")
+    }
+    /** Nulo ou padrão = remove (volta ao padrão). */
+    suspend fun atualizarBandeja(c: de.arqueirover.obranobolso.core.Bandeja.Config?) = context.dataStore.edit {
+        if (c == null || c == de.arqueirover.obranobolso.core.Bandeja.Config()) it.remove(Chaves.BANDEJA)
+        else it[Chaves.BANDEJA] = de.arqueirover.obranobolso.core.Bandeja.texto(c)
+        marcar(it, "androidTray")
     }
     suspend fun atualizarChecklistConferencia(json: String?) = context.dataStore.edit {
         if (json.isNullOrBlank()) it.remove(Chaves.CHECKLIST_CONFERENCIA) else it[Chaves.CHECKLIST_CONFERENCIA] = json
@@ -206,6 +216,11 @@ class PreferenciasStore(private val context: Context) {
                     "baseRefreshMinutes" -> when {
                         nulo -> { p.remove(Chaves.INTERVALO_BASE); true }
                         v is Number && IntervaloBase.valido(v.toInt()) && v.toInt() >= 0 -> { p[Chaves.INTERVALO_BASE] = v.toInt(); true }
+                        else -> false
+                    }
+                    "androidTray" -> when {
+                        nulo -> { p.remove(Chaves.BANDEJA); true }
+                        v is String && de.arqueirover.obranobolso.core.Bandeja.valido(v) -> { p[Chaves.BANDEJA] = v; true }
                         else -> false
                     }
                     "archiveAfterDays" -> when {

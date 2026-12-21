@@ -1410,6 +1410,8 @@ pub fn enviar_arquivos_obra_impl(
                     criado_em: agora.clone(),
                     atualizado_em: agora.clone(),
                     excluido_em: None,
+                    tipo: None,
+                    equipamento_id: None,
                 });
                 adicionados += 1;
             }
@@ -3302,6 +3304,12 @@ pub fn ler_logotipo_empresa_data_url_impl(estado: &EstadoApp) -> Result<Option<S
 }
 
 /// Pré-preenche placa, lava-loiça e tomada de bancada a partir da linha da planilha.
+/// Id fixo do que nasce da planilha (notas e equipamentos): o mesmo no PC e no Android.
+/// Assim, quando os dois importam a mesma obra, o Drive junta os itens em vez de duplicar.
+pub(crate) fn id_item_planilha(obra_id: &str, tipo: &str, indice: usize) -> String {
+    format!("{obra_id}-{tipo}-{indice}")
+}
+
 pub(crate) fn preencher_equipamentos_planilha(
     obra: &mut Obra,
     linha: &LinhaObraPlanilha,
@@ -3346,7 +3354,7 @@ pub(crate) fn preencher_equipamentos_planilha(
             continue;
         }
         obra.equipamentos.push(Equipamento {
-            id: novo_id_v7(),
+            id: id_item_planilha(&obra.id, cat, 0),
             categoria: cat.into(),
             rotulo: rotulo.into(),
             marca: String::new(),
@@ -3413,9 +3421,9 @@ pub fn importar_linha_planilha_impl(
     let id_tmp = std::mem::replace(&mut res.obra.id, id_det);
     res.obra.spreadsheet_key = Some(chave_canon);
     let agora = agora_utc_iso();
-    for np in &linha.notas {
+    for (i, np) in linha.notas.iter().enumerate() {
         res.obra.notas.push(Nota {
-            id: novo_id_v7(),
+            id: id_item_planilha(&res.obra.id, "nota", i),
             tipo: match np.tipo {
                 TipoNotaPlanilha::Nota => TipoNota::Nota,
                 TipoNotaPlanilha::SolicitarCliente => TipoNota::SolicitarCliente,

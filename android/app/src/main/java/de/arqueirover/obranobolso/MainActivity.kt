@@ -27,8 +27,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import de.arqueirover.obranobolso.ui.common.AcaoCentral
-import de.arqueirover.obranobolso.ui.common.BarraInferior
-import de.arqueirover.obranobolso.ui.common.ItemBarra
+import de.arqueirover.obranobolso.ui.common.BandejaInferior
+import de.arqueirover.obranobolso.ui.common.BotaoFlutuante
+import de.arqueirover.obranobolso.ui.common.CamadaMenuRadial
+import de.arqueirover.obranobolso.ui.common.rememberCamadaRadial
+import de.arqueirover.obranobolso.ui.common.ItemBandeja
 import de.arqueirover.obranobolso.ui.screens.GerenciarCategoriasSheet
 import de.arqueirover.obranobolso.ui.screens.LinhaGerenciador
 import androidx.activity.compose.setContent
@@ -227,6 +230,7 @@ class MainActivity : ComponentActivity() {
                         estadoTelas.SaveableStateProvider(obraIdAtual) {
                             DetalheObraScreen(
                                 obraId = obraIdAtual,
+                                bandeja = config.bandeja,
                                 db = db,
                                 repository = repository,
                                 onVoltar = { obraAbertaId = null },
@@ -248,115 +252,126 @@ class MainActivity : ComponentActivity() {
                             val dias = RegrasLocal.diasNaLista(config.diasArquivo)
                             obras.partition { RegrasLocal.arquivada(it.cicloEm, diasNaLista = dias, arquivadaEm = it.arquivadaEm) }
                         }
-                        Scaffold(
-                            bottomBar = {
-                                fun destino(i: Int, icone: androidx.compose.ui.graphics.vector.ImageVector, rotulo: String, contador: Int = 0) =
-                                    ItemBarra(icone, rotulo, abaPrincipal == i, contador) { abaPrincipal = i }
-                                BarraInferior(
-                                    itens = listOf(
-                                        destino(0, Icons.Rounded.HomeWork, stringResource(R.string.lista_titulo)),
-                                        destino(1, Icons.Rounded.Archive, stringResource(R.string.arquivo_titulo), arquivadas.size),
-                                        destino(2, Icons.Rounded.Delete, stringResource(R.string.lixeira_titulo), lixeira.size),
-                                        destino(3, Icons.Rounded.Settings, stringResource(R.string.config_titulo_curto)),
-                                    ),
-                                    central = AcaoCentral(Icons.Rounded.Add, stringResource(R.string.lista_adicionar_retificacao)) {
-                                        mostrarNovaObra = true
-                                    },
-                                )
-                            }
-                        ) { padding ->
-                            Box(modifier = Modifier.padding(padding).entrada(abaPrincipal)) {
-                                when (abaPrincipal) {
-                                    0 -> ListaObrasScreen(
-                                        obras = naLista,
-                                        config = config,
-                                        obrasComPendencia = obrasComPendencia,
-                                        obrasEnviando = estadoSyncDrive.obrasEnviando,
-                                        sincronizandoDrive = estadoSyncDrive.sincronizando || lendoPlanilhaInicio,
-                                        erroSyncDrive = estadoSyncDrive.ultimoErro,
-                                        onSincronizarAgora = {
-                                            scope.launch {
-                                                val ok = SincronizadorDrive.sincronizarAgora(applicationContext)
-                                                if (ok) {
-                                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_sync_concluida))
-                                                } else {
-                                                    SincronizadorDrive.estado.value.ultimoErro?.let { ToastBus.erro(it) }
-                                                }
-                                                // Depois do Drive, relê a planilha vinculada (se houver).
-                                                lendoPlanilhaInicio = true
-                                                runCatching { PlanilhasSync.relerTodas(applicationContext) }
-                                                    .onSuccess { res -> if (res != null) ToastBus.sucesso(ctxApp.getString(R.string.toast_planilha_importada)) }
-                                                    .onFailure { ToastBus.erro(it.message ?: it.javaClass.simpleName) }
-                                                lendoPlanilhaInicio = false
-                                            }
-                                        },
-                                        onAbrirObra = { obraAbertaId = it },
-                                        onEditarObra = { obraEditando = it },
-                                        onExcluirObras = { lista ->
-                                            scope.launch {
-                                                lista.forEach { repository.moverObraParaLixeira(it) }
-                                                if (lista.isNotEmpty()) {
-                                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_obra_lixeira))
-                                                }
-                                            }
-                                        },
-                                    )
-                                    1 -> ArquivoScreen(
-                                        obras = arquivadas,
-                                        diasNaLista = RegrasLocal.diasNaLista(config.diasArquivo),
-                                        onDesarquivar = { lista ->
-                                            scope.launch {
-                                                lista.forEach { repository.desarquivar(it.id) }
-                                                ToastBus.sucesso(
-                                                    if (lista.size == 1) ctxApp.getString(R.string.toast_obra_desarquivada)
-                                                    else ctxApp.getString(R.string.toast_obras_desarquivadas).replace("{n}", "${lista.size}"),
-                                                )
-                                            }
-                                        },
-                                        onLixeira = { lista ->
-                                            scope.launch {
-                                                lista.forEach { repository.moverObraParaLixeira(it) }
-                                                ToastBus.sucesso(
-                                                    if (lista.size == 1) ctxApp.getString(R.string.toast_obra_lixeira)
-                                                    else ctxApp.getString(R.string.toast_obras_lixeira).replace("{n}", "${lista.size}"),
-                                                )
-                                            }
-                                        },
-                                    )
-                                    2 -> LixeiraScreen(
-                                        itens = lixeira,
-                                        tamanho = repository::tamanhoNaLixeira,
-                                        onRestaurar = { lista ->
-                                            scope.launch {
-                                                lista.forEach { repository.restaurarItemLixeira(it) }
-                                                if (lista.isNotEmpty()) ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_restaurada))
-                                            }
-                                        },
-                                        onApagar = { lista ->
-                                            scope.launch {
-                                                if (repository.apagarDaLixeira(lista, RegrasLocal.CONFIRMACAO_LIMPAR)) {
-                                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_limpa))
-                                                }
-                                            }
-                                        },
-                                        onLimparTudo = { conf ->
-                                            scope.launch {
-                                                if (repository.limparLixeiraDefinitivo(conf)) {
-                                                    ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_limpa))
-                                                }
-                                            }
-                                        },
-                                    )
-                                    else -> ConfiguracoesScreen(
-                                        config = config,
-                                        prefs = prefs,
-                                        scope = scope,
-                                        db = db,
-                                        repository = repository,
-                                        onAbrirGerenciarCategorias = { gerirCategorias = true },
+                        val camadaRadial = rememberCamadaRadial()
+                        Box(Modifier.fillMaxSize()) {
+                            Scaffold(
+                                // Nova obra no botão flutuante (só na lista); a bandeja leva às 4 áreas do app.
+                                floatingActionButton = {
+                                    if (abaPrincipal == 0) {
+                                        BotaoFlutuante(AcaoCentral(Icons.Rounded.Add, stringResource(R.string.lista_adicionar_retificacao)) {
+                                            mostrarNovaObra = true
+                                        }, camadaRadial)
+                                    }
+                                },
+                                bottomBar = {
+                                    fun destino(i: Int, id: String, icone: androidx.compose.ui.graphics.vector.ImageVector, rotulo: String, contador: Int = 0) =
+                                        ItemBandeja(id, icone, rotulo, abaPrincipal == i, contador) { abaPrincipal = i }
+                                    BandejaInferior(
+                                        itens = listOf(
+                                            destino(0, "obras", Icons.Rounded.HomeWork, stringResource(R.string.lista_titulo)),
+                                            destino(1, "arquivo", Icons.Rounded.Archive, stringResource(R.string.arquivo_titulo), arquivadas.size),
+                                            destino(2, "lixeira", Icons.Rounded.Delete, stringResource(R.string.lixeira_titulo), lixeira.size),
+                                            destino(3, "ajustes", Icons.Rounded.Settings, stringResource(R.string.config_titulo_curto)),
+                                        ),
+                                        umaLinha = false,
+                                        chaveEstado = "bandeja-inicio",
                                     )
                                 }
+                            ) { padding ->
+                                Box(modifier = Modifier.padding(padding).entrada(abaPrincipal)) {
+                                    when (abaPrincipal) {
+                                        0 -> ListaObrasScreen(
+                                            obras = naLista,
+                                            config = config,
+                                            obrasComPendencia = obrasComPendencia,
+                                            obrasEnviando = estadoSyncDrive.obrasEnviando,
+                                            sincronizandoDrive = estadoSyncDrive.sincronizando || lendoPlanilhaInicio,
+                                            erroSyncDrive = estadoSyncDrive.ultimoErro,
+                                            onSincronizarAgora = {
+                                                scope.launch {
+                                                    val ok = SincronizadorDrive.sincronizarAgora(applicationContext)
+                                                    if (ok) {
+                                                        ToastBus.sucesso(ctxApp.getString(R.string.toast_sync_concluida))
+                                                    } else {
+                                                        SincronizadorDrive.estado.value.ultimoErro?.let { ToastBus.erro(it) }
+                                                    }
+                                                    // Depois do Drive, relê a planilha vinculada (se houver).
+                                                    lendoPlanilhaInicio = true
+                                                    runCatching { PlanilhasSync.relerTodas(applicationContext) }
+                                                        .onSuccess { res -> if (res != null) ToastBus.sucesso(ctxApp.getString(R.string.toast_planilha_importada)) }
+                                                        .onFailure { ToastBus.erro(it.message ?: it.javaClass.simpleName) }
+                                                    lendoPlanilhaInicio = false
+                                                }
+                                            },
+                                            onAbrirObra = { obraAbertaId = it },
+                                            onEditarObra = { obraEditando = it },
+                                            onExcluirObras = { lista ->
+                                                scope.launch {
+                                                    lista.forEach { repository.moverObraParaLixeira(it) }
+                                                    if (lista.isNotEmpty()) {
+                                                        ToastBus.sucesso(ctxApp.getString(R.string.toast_obra_lixeira))
+                                                    }
+                                                }
+                                            },
+                                        )
+                                        1 -> ArquivoScreen(
+                                            obras = arquivadas,
+                                            diasNaLista = RegrasLocal.diasNaLista(config.diasArquivo),
+                                            onDesarquivar = { lista ->
+                                                scope.launch {
+                                                    lista.forEach { repository.desarquivar(it.id) }
+                                                    ToastBus.sucesso(
+                                                        if (lista.size == 1) ctxApp.getString(R.string.toast_obra_desarquivada)
+                                                        else ctxApp.getString(R.string.toast_obras_desarquivadas).replace("{n}", "${lista.size}"),
+                                                    )
+                                                }
+                                            },
+                                            onLixeira = { lista ->
+                                                scope.launch {
+                                                    lista.forEach { repository.moverObraParaLixeira(it) }
+                                                    ToastBus.sucesso(
+                                                        if (lista.size == 1) ctxApp.getString(R.string.toast_obra_lixeira)
+                                                        else ctxApp.getString(R.string.toast_obras_lixeira).replace("{n}", "${lista.size}"),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                        2 -> LixeiraScreen(
+                                            itens = lixeira,
+                                            tamanho = repository::tamanhoNaLixeira,
+                                            onRestaurar = { lista ->
+                                                scope.launch {
+                                                    lista.forEach { repository.restaurarItemLixeira(it) }
+                                                    if (lista.isNotEmpty()) ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_restaurada))
+                                                }
+                                            },
+                                            onApagar = { lista ->
+                                                scope.launch {
+                                                    if (repository.apagarDaLixeira(lista, RegrasLocal.CONFIRMACAO_LIMPAR)) {
+                                                        ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_limpa))
+                                                    }
+                                                }
+                                            },
+                                            onLimparTudo = { conf ->
+                                                scope.launch {
+                                                    if (repository.limparLixeiraDefinitivo(conf)) {
+                                                        ToastBus.sucesso(ctxApp.getString(R.string.toast_lixeira_limpa))
+                                                    }
+                                                }
+                                            },
+                                        )
+                                        else -> ConfiguracoesScreen(
+                                            config = config,
+                                            prefs = prefs,
+                                            scope = scope,
+                                            db = db,
+                                            repository = repository,
+                                            onAbrirGerenciarCategorias = { gerirCategorias = true },
+                                        )
+                                    }
+                                }
                             }
+                            CamadaMenuRadial(camadaRadial)
                         }
                         if (gerirCategorias) {
                             val categorias by db.categoriaDao().observarAtivas().collectAsState(initial = emptyList())

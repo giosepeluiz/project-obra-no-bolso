@@ -1,9 +1,10 @@
 // Aba "Personalizar": a pessoa ou a empresa adapta o app ao próprio trabalho.
 // Tudo parte do padrão atual e volta a ele com um clique.
 import { useEffect, useState } from "react";
-import { Archive, ClipboardCheck, Download, LayoutPanelTop, FileSpreadsheet, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Archive, ClipboardCheck, CloudCheck, CloudOff, Download, LayoutPanelTop, FileSpreadsheet, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
 import type { ChaveConfig, ConfigSincronizada, IdiomaApp } from "../types";
 import { apiTauri } from "../api/tauri";
+import { estadoBase, ouvirBase } from "../api/baseStatus";
 import { traduzir } from "../i18n";
 import { MAX_ROTULO, ROTULO_PADRAO, codigoComRotulo, rotuloDaConfig } from "../jobLabel";
 import { notificarErro, notificarSucesso } from "./Toast";
@@ -77,6 +78,13 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
   const [rotuloEdit, setRotuloEdit] = useState(rotulo);
   useEffect(() => setRotuloEdit(rotulo), [rotulo]);
 
+  const [totalBase, setTotalBase] = useState<number | null>(null);
+  const [base, setBase] = useState(estadoBase());
+  useEffect(() => ouvirBase(setBase) as () => void, []);
+  // Recarrega o total sempre que uma atualização da base termina.
+  useEffect(() => {
+    apiTauri.infoBase().then((i) => setTotalBase(i.total)).catch(() => setTotalBase(null));
+  }, [base.versao]);
   const recarregarTotal = () => apiTauri.totalCatalogoProprio().then(setTotalProprio).catch(() => setTotalProprio(0));
   useEffect(() => {
     void recarregarTotal();
@@ -241,7 +249,32 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
       </Cartao>
 
       <Cartao icone={<Upload className="h-4 w-4" />} titulo={t("personalizar.equip_titulo")} descricao={t("personalizar.equip_desc")}>
-        <p className="text-xs font-semibold">{t("personalizar.equip_total", { n: totalProprio })}</p>
+        <div className="grid max-w-md grid-cols-2 gap-3">
+          <div className="flex items-start justify-between gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2">
+            <div>
+              <p className="text-xl font-semibold text-[var(--color-primary)]">{totalBase ? totalBase : "—"}</p>
+              <p className="text-xs text-[var(--color-muted-foreground)]">{t("personalizar.equip_base_rotulo")}</p>
+            </div>
+            {/* Estado da cópia local: atualizando, baixada ou ainda não baixada. */}
+            {base.atualizando ? (
+              <RefreshCw className="mt-1 h-4 w-4 animate-spin text-[var(--color-primary)]" role="img" aria-label={t("personalizar.equip_base_atualizando")}>
+                <title>{t("personalizar.equip_base_atualizando")}</title>
+              </RefreshCw>
+            ) : totalBase ? (
+              <CloudCheck className="mt-1 h-4 w-4 text-[var(--color-success,var(--color-primary))]" role="img" aria-label={t("personalizar.equip_base_baixada")}>
+                <title>{t("personalizar.equip_base_baixada")}</title>
+              </CloudCheck>
+            ) : (
+              <CloudOff className="mt-1 h-4 w-4 text-[var(--color-muted-foreground)]" role="img" aria-label={t("personalizar.equip_base_vazia")}>
+                <title>{t("personalizar.equip_base_vazia")}</title>
+              </CloudOff>
+            )}
+          </div>
+          <div className="rounded-lg border border-[var(--color-border)] px-3 py-2">
+            <p className="text-xl font-semibold text-[var(--color-primary)]">{totalProprio}</p>
+            <p className="text-xs text-[var(--color-muted-foreground)]">{t("personalizar.equip_seus_rotulo")}</p>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={ocupado} onClick={() => void importar()} className={botaoSecundario}>
             <Upload className="h-4 w-4" aria-hidden="true" />

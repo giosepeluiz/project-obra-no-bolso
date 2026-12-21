@@ -428,13 +428,19 @@ fun Vazio(icone: ImageVector, texto: String, modifier: Modifier = Modifier) {
  * para digitar: a pessoa confirma segurando o botão até a barra encher.
  */
 @Composable
-fun DuplaConfirmacao(pergunta: String, onConfirmar: () -> Unit, onFechar: () -> Unit) {
+fun DuplaConfirmacao(
+    pergunta: String,
+    onConfirmar: () -> Unit,
+    onFechar: () -> Unit,
+    /** Lixeira para apagar; outro ícone (ex.: lápis) quando é só alterar. */
+    icone: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.Delete,
+) {
     AlertDialog(
         onDismissRequest = onFechar,
-        icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
-        text = { Text(pergunta) },
+        icon = { Icon(icone, contentDescription = null) },
+        text = { Text(pergunta, style = MaterialTheme.typography.bodyLarge) },
         confirmButton = {
-            BotaoSegurar(descricao = stringResource(R.string.comum_confirmar)) {
+            BotaoSegurar(descricao = stringResource(R.string.comum_confirmar), icone = icone) {
                 onConfirmar()
                 onFechar()
             }
@@ -450,7 +456,12 @@ fun DuplaConfirmacao(pergunta: String, onConfirmar: () -> Unit, onFechar: () -> 
  * o gesto de toque longo.
  */
 @Composable
-fun BotaoSegurar(descricao: String, duracaoMs: Int = 1200, onCompleto: () -> Unit) {
+fun BotaoSegurar(
+    descricao: String,
+    duracaoMs: Int = 1200,
+    icone: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.Delete,
+    onCompleto: () -> Unit,
+) {
     val progresso = remember { Animatable(0f) }
     val escopo = rememberCoroutineScope()
     val atual by rememberUpdatedState(onCompleto)
@@ -495,7 +506,7 @@ fun BotaoSegurar(descricao: String, duracaoMs: Int = 1200, onCompleto: () -> Uni
                 .background(cor),
         )
         Icon(
-            Icons.Rounded.Delete,
+            icone,
             contentDescription = null,
             tint = if (progresso.value > 0.5f) MaterialTheme.colorScheme.onError else cor,
         )
@@ -522,7 +533,7 @@ fun LinhaInterruptor(
         }
         extra()
         Spacer(Modifier.width(8.dp))
-        Switch(checked = ligado, onCheckedChange = onMudar)
+        InterruptorElastico(ligado, onMudar)
     }
 }
 

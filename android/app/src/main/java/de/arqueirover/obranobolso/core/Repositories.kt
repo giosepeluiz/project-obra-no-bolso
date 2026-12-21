@@ -539,8 +539,11 @@ class ObraRepository(
         SincronizadorDrive.agendarAgora(context)
     }
 
-    /** Copia o PDF digitalizado para a obra e só depois o regista. */
-    suspend fun guardarDocumento(obraId: String, origem: Uri) = withContext(Dispatchers.IO) {
+    /**
+     * Copia o PDF digitalizado para a obra e só depois o regista. Devolve o id do documento.
+     * [tipo] "project" = projeto em obra; [equipamentoId] = digitalizado no próprio equipamento.
+     */
+    suspend fun guardarDocumento(obraId: String, origem: Uri, tipo: String = "", equipamentoId: String? = null): String = withContext(Dispatchers.IO) {
         val id = bridge.novoId()
         val dir = File(File(dirMidia, obraId), "documentos").apply { mkdirs() }
         val destino = File(dir, "doc_$id.pdf")
@@ -559,9 +562,32 @@ class ObraRepository(
         }
         check(destino.length() > 0) { "PDF vazio." }
         val sha = resumo.digest().joinToString("") { "%02x".format(it) }
-        db.documentoDao().salvar(DocumentoEntity(id, obraId, destino.absolutePath, sha, destino.length(), RegrasLocal.agoraIsoUtc()))
+        val agora = RegrasLocal.agoraIsoUtc()
+        db.documentoDao().salvar(
+            DocumentoEntity(id, obraId, destino.absolutePath, sha, destino.length(), agora, tipo = tipo, equipamentoId = equipamentoId),
+        )
+        tocarObra(obraId, agora)
         materializarSePlanilha(obraId)
         SincronizadorDrive.agendarAgora(context)
+        id
+    }
+
+    /** Documentos digitalizados com o formulário de um equipamento novo aberto passam a ser dele. */
+    private suspend fun vincularDocumentos(obraId: String, ids: List<String>, equipamentoId: String) {
+        if (ids.isEmpty()) return
+        val docs = db.documentoDao().listarDaObra(obraId).associateBy { it.id }
+        for (id in ids) {
+            val d = docs[id] ?: continue
+            if (d.equipamentoId == null) db.documentoDao().salvar(d.copy(equipamentoId = equipamentoId))
+        }
+        tocarObra(obraId, RegrasLocal.agoraIsoUtc())
+    }
+
+    /** Sobe a versão da obra para o job.json ser enviado de novo (documentos não têm versão própria). */
+    private suspend fun tocarObra(obraId: String, agora: String) {
+        db.obraDao().buscarPorId(obraId)?.let { obra ->
+            db.obraDao().salvar(obra.copy(atualizadoEm = agora, versao = obra.versao + 1L))
+        }
     }
 
     suspend fun salvarEquipamento(
@@ -577,6 +603,7 @@ class ObraRepository(
         referencia: String = "",
         notaId: String? = null,
         fotoIds: List<String> = emptyList(),
+        docIds: List<String> = emptyList(),
     ): String {
         val agora = RegrasLocal.agoraIsoUtc()
         val eq = EquipamentoEntity(
@@ -606,6 +633,7 @@ class ObraRepository(
                 db.obraDao().salvarFoto(foto.copy(equipamentoId = eq.id, atualizadoEm = agora))
             }
         }
+        vincularDocumentos(obraId, docIds, eq.id)
         if (categoriaId == "tomada-bancada") {
             garantirTomadaSelecionadaECategoria(obraId, agora)
         }

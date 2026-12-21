@@ -137,10 +137,19 @@ object SincronizadorDrive {
                 puxarObrasDoDrive(appCtx, token, raizId, db)
 
                 val obrasAtivas = db.obraDao().listarAtivas().filter { !it.soPlanilha }
+                // Um problema numa obra não trava as outras: segue em frente e avisa no fim.
+                var falhaObra: String? = null
                 for (obra in obrasAtivas) {
                     _estado.update { it.copy(obrasEnviando = it.obrasEnviando + obra.id) }
                     try {
                         sincronizarObra(token, raizId, db, obra)
+                    } catch (e: ErroTransitorioDrive) {
+                        throw e
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        android.util.Log.w("SincronizadorDrive", "Falha ao enviar a obra ${obra.id}", t)
+                        if (falhaObra == null) falhaObra = "${obra.nome}: ${t.message ?: t.javaClass.simpleName}"
                     } finally {
                         _estado.update { it.copy(obrasEnviando = it.obrasEnviando - obra.id) }
                     }
@@ -151,11 +160,11 @@ object SincronizadorDrive {
                     it.copy(
                         sincronizando = false,
                         ultimaSincroniaEm = RegrasLocal.agoraIsoUtc(),
-                        ultimoErro = null,
+                        ultimoErro = falhaObra,
                         obrasEnviando = emptySet(),
                     )
                 }
-                true
+                falhaObra == null
             } catch (e: ErroTransitorioDrive) {
                 _estado.update {
                     it.copy(
@@ -671,8 +680,20 @@ object SincronizadorDrive {
                                 criadoEm = jsonStr(dObj, "createdAt", "criadoEm").ifBlank { criadoEm },
                                 excluidoEm = null,
                                 driveFileId = fileId,
+                                tipo = dObj.optString("kind").trim(),
+                                equipamentoId = dObj.optString("applianceId").trim().takeIf { it.isNotEmpty() },
                             ),
                         )
+                    } else {
+                        // Já existe: só completa o que falta aqui (um vínculo feito no outro aparelho).
+                        // Nunca apaga o que já está preenchido: um documento não muda de dono.
+                        val tipoR = dObj.optString("kind").trim()
+                        val eqR = dObj.optString("applianceId").trim().takeIf { it.isNotEmpty() }
+                        val novoTipo = docExist.tipo.ifEmpty { tipoR }
+                        val novoEq = docExist.equipamentoId ?: eqR
+                        if (novoTipo != docExist.tipo || novoEq != docExist.equipamentoId) {
+                            db.documentoDao().salvar(docExist.copy(tipo = novoTipo, equipamentoId = novoEq))
+                        }
                     }
                 }
             }
@@ -846,7 +867,7 @@ object SincronizadorDrive {
             val arq = File(doc.caminhoLocal)
             if (!arq.isFile || arq.length() <= 0L) continue
 
-            val pastaEncomenda = pastaContexto("ENCOMENDA")
+            val pastaEncomenda = pastaContexto(if (doc.tipo == "project") "PROJETO EM OBRA" else "ENCOMENDA")
             val md5Local = calcularHashHex(arq, "MD5")
             val shaLocal = doc.sha256.ifBlank { calcularHashHex(arq, "SHA-256") }
             val fileId = enviarEConfirmarArquivo(
@@ -1185,7 +1206,9 @@ object SincronizadorDrive {
                     .put("sha256", d.sha256)
                     .put("bytes", d.bytes)
                     .put("createdAt", d.criadoEm)
-                    .put("updatedAt", d.criadoEm),
+                    .put("updatedAt", d.criadoEm)
+                    .put("kind", d.tipo.ifBlank { JSONObject.NULL })
+                    .put("applianceId", d.equipamentoId ?: JSONObject.NULL),
             )
         }
         obj.put("attachments", arrAnexos)

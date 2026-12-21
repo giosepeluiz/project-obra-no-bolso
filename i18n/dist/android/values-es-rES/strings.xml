@@ -63,6 +63,27 @@
     <string name="atualizacao_ultima_verificacao" formatted="false">Última comprobación</string>
     <string name="atualizacao_verificando" formatted="false">Comprobando…</string>
     <string name="atualizacao_verificar" formatted="false">Buscar actualizaciones</string>
+    <string name="bandeja_acesso" formatted="false">Acceso</string>
+    <string name="bandeja_arrastar" formatted="false">Arrastra por el asa para cambiar el orden.</string>
+    <string name="bandeja_checklist" formatted="false">Checklist</string>
+    <string name="bandeja_desc" formatted="false">Elige qué secciones aparecen, en qué orden y si van en dos filas (recogida, mostrando solo la de arriba) o en una sola fila con desplazamiento.</string>
+    <string name="bandeja_descer" formatted="false">Bajar</string>
+    <string name="bandeja_desenho" formatted="false">Dibujo</string>
+    <string name="bandeja_desligadas" formatted="false">Fuera de la barra</string>
+    <string name="bandeja_duas_linhas" formatted="false">Dos filas</string>
+    <string name="bandeja_expandir" formatted="false">Mostrar más secciones</string>
+    <string name="bandeja_fotos" formatted="false">Fotos</string>
+    <string name="bandeja_linha_de_cima" formatted="false">Las 5 primeras van en la fila de arriba, siempre a la vista. Arrastra por el asa para cambiar el orden.</string>
+    <string name="bandeja_menu_aberto" formatted="false">menú abierto</string>
+    <string name="bandeja_menu_fechado" formatted="false">toca para ver las opciones</string>
+    <string name="bandeja_projeto" formatted="false">Proyecto</string>
+    <string name="bandeja_recolher" formatted="false">Mostrar menos secciones</string>
+    <string name="bandeja_restaurar" formatted="false">Volver al predeterminado</string>
+    <string name="bandeja_secoes" formatted="false">Secciones y orden</string>
+    <string name="bandeja_secoes_resumo" formatted="false">{n} de {t} activadas · toca para editar</string>
+    <string name="bandeja_subir" formatted="false">Subir</string>
+    <string name="bandeja_titulo" formatted="false">Barra inferior de la obra</string>
+    <string name="bandeja_uma_linha" formatted="false">Una fila con desplazamiento</string>
     <string name="base_atualizada" formatted="false">Base actualizada.</string>
     <string name="base_atualizar" formatted="false">Actualizar bases de datos</string>
     <string name="base_estado" formatted="false">{n} modelos · actualizada el {data}</string>
@@ -285,6 +306,11 @@
     <string name="drive_status_enviando" formatted="false">Subiendo a Google Drive…</string>
     <string name="drive_status_pendente" formatted="false">Pendiente de subida a Drive</string>
     <string name="drive_status_planilha" formatted="false">Solo de la hoja (aún no guardada en el dispositivo ni en Drive)</string>
+    <string name="equip_confirmar_edicao" formatted="false">¿Guardar los cambios en {nome}?</string>
+    <string name="equip_qtd_anexo_um" formatted="false">{n} adjunto</string>
+    <string name="equip_qtd_anexos" formatted="false">{n} adjuntos</string>
+    <string name="equip_qtd_foto_um" formatted="false">{n} foto</string>
+    <string name="equip_qtd_fotos" formatted="false">{n} fotos</string>
     <string name="equipamentos_adicionar" formatted="false">+ Añadir equipo</string>
     <string name="equipamentos_adicionar_categoria" formatted="false">+ Añadir categoría</string>
     <string name="equipamentos_adicionar_informacoes" formatted="false">Añadir información</string>
@@ -380,6 +406,7 @@
     <string name="itens_dificil" formatted="false">Difícil</string>
     <string name="itens_direita" formatted="false">Derecha</string>
     <string name="itens_editar" formatted="false">Editar elemento</string>
+    <string name="itens_equipamentos_qtd" formatted="false">{n} equipos</string>
     <string name="itens_esquerda" formatted="false">Izquierda</string>
     <string name="itens_excluir" formatted="false">Eliminar elemento</string>
     <string name="itens_f_carro" formatted="false">Necesita vehículo de transporte</string>
@@ -401,6 +428,7 @@
     <string name="itens_gerenciar" formatted="false">Gestionar elementos</string>
     <string name="itens_lado" formatted="false">lado</string>
     <string name="itens_logistica" formatted="false">Logística y entrega</string>
+    <string name="itens_marcados" formatted="false">elementos marcados</string>
     <string name="itens_medio" formatted="false">Medio</string>
     <string name="itens_modelo_tomada" formatted="false">Modelo del enchufe</string>
     <string name="itens_nao" formatted="false">No</string>
@@ -413,6 +441,7 @@
     <string name="itens_tipo_simNao" formatted="false">Sí o no</string>
     <string name="itens_tipo_resposta" formatted="false">Tipo de respuesta</string>
     <string name="itens_tomada_adicionada" formatted="false">Enchufe de encimera añadido</string>
+    <string name="itens_ver_equipamentos" formatted="false">Ver equipos</string>
     <string name="layout_expandir_abas" formatted="false">Expandir la barra de la obra</string>
     <string name="layout_mostrar_lista" formatted="false">Mostrar la lista de obras</string>
     <string name="layout_mostrar_trilho" formatted="false">Mostrar la barra de iconos</string>
@@ -573,6 +602,10 @@
     <string name="personalizar_codigo_restaurar" formatted="false">Volver al valor por defecto (FO)</string>
     <string name="personalizar_codigo_rotulo" formatted="false">Nombre del código</string>
     <string name="personalizar_codigo_titulo" formatted="false">Identificación de la obra</string>
+    <string name="personalizar_equip_base_atualizando" formatted="false">Actualizando la base</string>
+    <string name="personalizar_equip_base_baixada" formatted="false">Base descargada en este dispositivo</string>
+    <string name="personalizar_equip_base_rotulo" formatted="false">En la base estándar</string>
+    <string name="personalizar_equip_base_vazia" formatted="false">Base aún no descargada</string>
     <string name="personalizar_equip_desc" formatted="false">Sume sus equipos a la base de la aplicación. Lo que importe se suma, nunca sustituye la base oficial. Acepta JSON, CSV y Excel.</string>
     <string name="personalizar_equip_exemplo_json" formatted="false">Descargar ejemplo JSON</string>
     <string name="personalizar_equip_exemplo_xlsx" formatted="false">Descargar ejemplo Excel</string>
@@ -580,6 +613,7 @@
     <string name="personalizar_equip_importar" formatted="false">Importar archivo</string>
     <string name="personalizar_equip_remover" formatted="false">Quitar mi base</string>
     <string name="personalizar_equip_remover_confirmar" formatted="false">¿Quitar los equipos que importó? La base oficial se mantiene.</string>
+    <string name="personalizar_equip_seus_rotulo" formatted="false">Añadidos por usted</string>
     <string name="personalizar_equip_titulo" formatted="false">Mi base de equipos</string>
     <string name="personalizar_equip_total" formatted="false">Equipos suyos: {n}</string>
     <string name="personalizar_exemplo_erro" formatted="false">No se pudo guardar el archivo de ejemplo.</string>
@@ -628,6 +662,11 @@
     <string name="priv_saida_texto" formatted="false">Descargar una foto guarda una copia en Imágenes/Obra no Bolso, visible para otras apps con acceso a las fotos. Enviar a WhatsApp entrega una copia a WhatsApp; a partir de ahí valen sus reglas.</string>
     <string name="priv_saida_titulo" formatted="false">Lo que sale de la app solo por ti</string>
     <string name="privacidade_resumo" formatted="false">Obra no Bolso no tiene servidor propio ni recopila datos personales, telemetría ni anuncios. Todo se guarda localmente en este dispositivo. Si decides conectar tu cuenta Google, los archivos se suben directamente a tu propio Google Drive con el permiso mínimo drive.file. Puedes exportar o borrar los datos locales en Configuración. La lista de encastres se descarga de Google Drive una vez al día, sin enviar datos suyos.</string>
+    <string name="projeto_obra_digitalizar" formatted="false">Digitalizar proyecto</string>
+    <string name="projeto_obra_explicacao_pc" formatted="false">Proyectos impresos encontrados en la obra y digitalizados en el móvil.</string>
+    <string name="projeto_obra_titulo" formatted="false">Proyecto en obra</string>
+    <string name="projeto_obra_vazio" formatted="false">Aún no hay proyecto en obra. Si en la obra hay un proyecto impreso que no se envió por correo, digitalízalo aquí con el botón central.</string>
+    <string name="projeto_obra_vazio_pc" formatted="false">No hay proyecto en obra. Si en la obra hay un proyecto impreso que no se envió por correo, digitalízalo en el móvil en Adjuntos → Proyecto en obra; aparecerá aquí.</string>
     <string name="relatorio_anexos" formatted="false">Adjuntos</string>
     <string name="relatorio_cliente" formatted="false">Cliente y lugar</string>
     <string name="relatorio_emitido" formatted="false">Emitido el</string>

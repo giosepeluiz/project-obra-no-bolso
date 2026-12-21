@@ -63,6 +63,27 @@
     <string name="atualizacao_ultima_verificacao" formatted="false">Last checked</string>
     <string name="atualizacao_verificando" formatted="false">Checking…</string>
     <string name="atualizacao_verificar" formatted="false">Check for updates</string>
+    <string name="bandeja_acesso" formatted="false">Access</string>
+    <string name="bandeja_arrastar" formatted="false">Drag by the handle to change the order.</string>
+    <string name="bandeja_checklist" formatted="false">Checklist</string>
+    <string name="bandeja_desc" formatted="false">Choose which sections appear, in what order, and whether they sit in two rows (collapsed, showing only the top one) or in a single scrolling row.</string>
+    <string name="bandeja_descer" formatted="false">Move down</string>
+    <string name="bandeja_desenho" formatted="false">Drawing</string>
+    <string name="bandeja_desligadas" formatted="false">Not in the bar</string>
+    <string name="bandeja_duas_linhas" formatted="false">Two rows</string>
+    <string name="bandeja_expandir" formatted="false">Show more sections</string>
+    <string name="bandeja_fotos" formatted="false">Photos</string>
+    <string name="bandeja_linha_de_cima" formatted="false">The first 5 go in the top row, always visible. Drag by the handle to change the order.</string>
+    <string name="bandeja_menu_aberto" formatted="false">menu open</string>
+    <string name="bandeja_menu_fechado" formatted="false">tap to see the options</string>
+    <string name="bandeja_projeto" formatted="false">Plans</string>
+    <string name="bandeja_recolher" formatted="false">Show fewer sections</string>
+    <string name="bandeja_restaurar" formatted="false">Restore default</string>
+    <string name="bandeja_secoes" formatted="false">Sections and order</string>
+    <string name="bandeja_secoes_resumo" formatted="false">{n} of {t} on · tap to edit</string>
+    <string name="bandeja_subir" formatted="false">Move up</string>
+    <string name="bandeja_titulo" formatted="false">Job bottom bar</string>
+    <string name="bandeja_uma_linha" formatted="false">One scrolling row</string>
     <string name="base_atualizada" formatted="false">Database updated.</string>
     <string name="base_atualizar" formatted="false">Update databases</string>
     <string name="base_estado" formatted="false">{n} models · updated {data}</string>
@@ -285,6 +306,11 @@
     <string name="drive_status_enviando" formatted="false">Uploading to Google Drive…</string>
     <string name="drive_status_pendente" formatted="false">Waiting to upload to Drive</string>
     <string name="drive_status_planilha" formatted="false">From spreadsheet only (not saved to device or Drive yet)</string>
+    <string name="equip_confirmar_edicao" formatted="false">Save the changes to {nome}?</string>
+    <string name="equip_qtd_anexo_um" formatted="false">{n} attachment</string>
+    <string name="equip_qtd_anexos" formatted="false">{n} attachments</string>
+    <string name="equip_qtd_foto_um" formatted="false">{n} photo</string>
+    <string name="equip_qtd_fotos" formatted="false">{n} photos</string>
     <string name="equipamentos_adicionar" formatted="false">+ Add appliance</string>
     <string name="equipamentos_adicionar_categoria" formatted="false">+ Add category</string>
     <string name="equipamentos_adicionar_informacoes" formatted="false">Add information</string>
@@ -380,6 +406,7 @@
     <string name="itens_dificil" formatted="false">Hard</string>
     <string name="itens_direita" formatted="false">Right</string>
     <string name="itens_editar" formatted="false">Edit item</string>
+    <string name="itens_equipamentos_qtd" formatted="false">{n} appliances</string>
     <string name="itens_esquerda" formatted="false">Left</string>
     <string name="itens_excluir" formatted="false">Delete item</string>
     <string name="itens_f_carro" formatted="false">Needs a transport vehicle</string>
@@ -401,6 +428,7 @@
     <string name="itens_gerenciar" formatted="false">Manage items</string>
     <string name="itens_lado" formatted="false">side</string>
     <string name="itens_logistica" formatted="false">Logistics and delivery</string>
+    <string name="itens_marcados" formatted="false">items ticked</string>
     <string name="itens_medio" formatted="false">Medium</string>
     <string name="itens_modelo_tomada" formatted="false">Socket model</string>
     <string name="itens_nao" formatted="false">No</string>
@@ -413,6 +441,7 @@
     <string name="itens_tipo_simNao" formatted="false">Yes or no</string>
     <string name="itens_tipo_resposta" formatted="false">Answer type</string>
     <string name="itens_tomada_adicionada" formatted="false">Worktop socket added</string>
+    <string name="itens_ver_equipamentos" formatted="false">See appliances</string>
     <string name="layout_expandir_abas" formatted="false">Expand the job bar</string>
     <string name="layout_mostrar_lista" formatted="false">Show the job list</string>
     <string name="layout_mostrar_trilho" formatted="false">Show the icon bar</string>
@@ -573,6 +602,10 @@
     <string name="personalizar_codigo_restaurar" formatted="false">Back to default (FO)</string>
     <string name="personalizar_codigo_rotulo" formatted="false">Code name</string>
     <string name="personalizar_codigo_titulo" formatted="false">Job identifier</string>
+    <string name="personalizar_equip_base_atualizando" formatted="false">Updating the database</string>
+    <string name="personalizar_equip_base_baixada" formatted="false">Database downloaded on this device</string>
+    <string name="personalizar_equip_base_rotulo" formatted="false">In the standard database</string>
+    <string name="personalizar_equip_base_vazia" formatted="false">Database not downloaded yet</string>
     <string name="personalizar_equip_desc" formatted="false">Add your own equipment to the app\'s database. What you import is added, it never replaces the official database. Accepts JSON, CSV and Excel.</string>
     <string name="personalizar_equip_exemplo_json" formatted="false">Download JSON example</string>
     <string name="personalizar_equip_exemplo_xlsx" formatted="false">Download Excel example</string>
@@ -580,6 +613,7 @@
     <string name="personalizar_equip_importar" formatted="false">Import file</string>
     <string name="personalizar_equip_remover" formatted="false">Remove my database</string>
     <string name="personalizar_equip_remover_confirmar" formatted="false">Remove the equipment you imported? The official database stays.</string>
+    <string name="personalizar_equip_seus_rotulo" formatted="false">Added by you</string>
     <string name="personalizar_equip_titulo" formatted="false">My equipment database</string>
     <string name="personalizar_equip_total" formatted="false">Your equipment: {n}</string>
     <string name="personalizar_exemplo_erro" formatted="false">Could not save the example file.</string>
@@ -628,6 +662,11 @@
     <string name="priv_saida_texto" formatted="false">Downloading a photo saves a copy to Pictures/Obra no Bolso, visible to other apps with photo access. Sharing to WhatsApp hands a copy to WhatsApp; from then on its own rules apply.</string>
     <string name="priv_saida_titulo" formatted="false">What leaves the app only by your choice</string>
     <string name="privacidade_resumo" formatted="false">Obra no Bolso has no backend server and collects no personal data, telemetry or ads. Everything stays stored locally on this device. If you choose to connect your Google account, files are uploaded straight to your own Google Drive using the minimal drive.file scope. You can export or delete local data in Settings. The cut-out list is downloaded from Google Drive once a day, without sending any of your data.</string>
+    <string name="projeto_obra_digitalizar" formatted="false">Scan plans</string>
+    <string name="projeto_obra_explicacao_pc" formatted="false">Printed plans found at the job and scanned on the phone.</string>
+    <string name="projeto_obra_titulo" formatted="false">On-site plans</string>
+    <string name="projeto_obra_vazio" formatted="false">No on-site plans yet. If there are printed plans at the job that were not sent by email, scan them here with the middle button.</string>
+    <string name="projeto_obra_vazio_pc" formatted="false">No on-site plans. If there are printed plans at the job that were not sent by email, scan them on the phone in Attachments → On-site plans; they will show up here.</string>
     <string name="relatorio_anexos" formatted="false">Attachments</string>
     <string name="relatorio_cliente" formatted="false">Client and site</string>
     <string name="relatorio_emitido" formatted="false">Issued on</string>

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { acompanharBase } from "./baseStatus";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   BootstrapApp,
@@ -248,7 +249,7 @@ export const apiTauri: ApiDesktop = {
   arquivarObra: (obraId) => invoke("arquivar_obra_cmd", { obraId }),
   listarEquipamentos: () => invoke("listar_equipamentos_cmd"),
   infoBase: () => invoke("info_base_cmd"),
-  atualizarBase: (forcar, validadeMin) => invoke("atualizar_base_cmd", { forcar, validadeMin: validadeMin ?? null }),
+  atualizarBase: (forcar, validadeMin) => acompanharBase(() => invoke("atualizar_base_cmd", { forcar, validadeMin: validadeMin ?? null })),
   lerFotoEquipamento: (caminho) => invoke("ler_foto_equipamento_cmd", { caminho }),
   responderItem: (obraId, itemId, resposta) => invoke("responder_item_obra_cmd", { obraId, itemId, resposta }),
   adicionarItemChecklist: (rotulo, grupo, tipo) => invoke("adicionar_item_checklist_cmd", { rotulo, grupo, tipo }),

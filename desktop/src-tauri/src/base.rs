@@ -65,6 +65,14 @@ pub fn info_base_cmd(estado: State<'_, EstadoApp>) -> InfoBase {
     info(&estado)
 }
 
+/// API de encastres configurada no build; sem ela, o arquivo público antigo.
+fn endereco_base() -> Result<String, String> {
+    match (option_env!("OBRA_ENCASTRES_URL"), option_env!("OBRA_ENCASTRES_KEY")) {
+        (Some(url), Some(chave)) => catalog::url_api(url, chave),
+        _ => Ok(catalog::URL_BASE.to_string()),
+    }
+}
+
 /// Sem `forcar`, só vai à internet se a cópia for mais velha que `validade_min` (padrão: um dia).
 #[tauri::command]
 pub async fn atualizar_base_cmd(
@@ -77,7 +85,7 @@ pub async fn atualizar_base_cmd(
     if recente && !forcar {
         return Ok(info(&estado));
     }
-    let texto = catalog::descarregar(catalog::URL_BASE).await?;
+    let texto = catalog::descarregar(&endereco_base()?).await?;
     guardar(&estado, &texto)
 }
 

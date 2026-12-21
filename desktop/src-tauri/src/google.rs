@@ -802,6 +802,8 @@ pub fn parse_obra_remota(
                         criado_em: d.get("criadoEm").and_then(|x| x.as_str()).unwrap_or(&criado_em).to_string(),
                         atualizado_em: atualizado_em.clone(),
                         excluido_em: None,
+                        tipo: d.get("kind").and_then(|x| x.as_str()).filter(|x| !x.is_empty()).map(ToString::to_string),
+                        equipamento_id: d.get("applianceId").and_then(|x| x.as_str()).filter(|x| !x.is_empty()).map(ToString::to_string),
                     })
                 })
                 .collect()
@@ -2214,9 +2216,9 @@ async fn validar_e_ler_planilha_com_token(
         let id_tmp = std::mem::replace(&mut res.obra.id, id_det);
         res.obra.spreadsheet_key = Some(chave_canon);
         let agora = agora_utc_iso();
-        for np in &linha.notas {
+        for (i, np) in linha.notas.iter().enumerate() {
             res.obra.notas.push(Nota {
-                id: novo_id_v7(),
+                id: crate::commands::id_item_planilha(&res.obra.id, "nota", i),
                 tipo: match np.tipo {
                     TipoNotaPlanilha::Nota => TipoNota::Nota,
                     TipoNotaPlanilha::SolicitarCliente => TipoNota::SolicitarCliente,

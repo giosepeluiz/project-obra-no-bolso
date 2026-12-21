@@ -127,6 +127,16 @@ object Catalogo {
         return arr.toString()
     }
 
+    /**
+     * Erro devolvido pela API de encastres (`{"error":"unauthorized"}`, com HTTP 200); nulo se não for erro.
+     */
+    fun erroDaApi(texto: String): String? = runCatching {
+        val o = JSONObject(texto.removePrefix("\uFEFF"))
+        if (!o.has("error") || o.has("categories")) return null
+        val e = o.optString("error").filterNot { it.isISOControl() }.take(80)
+        if (e == "unauthorized") "A base de encastres recusou o acesso (chave inválida)." else "A base de encastres respondeu com erro: $e"
+    }.getOrNull()
+
     /** JSON `categories → categoria → marca → [modelos]`. Lista vazia = base inválida. */
     fun lerBase(texto: String): List<ItemCatalogo> = runCatching {
         if (texto.length > MAX_BYTES) return emptyList()
@@ -156,6 +166,7 @@ object Catalogo {
     val CATEGORIA_APP = mapOf(
         "hobs" to "placa", "sinks" to "lava-loica", "laundry_sinks" to "tanque",
         "washbasins" to "lavatorio-wc", "fireplaces" to "lareira", "sockets" to "tomada-bancada",
+        "faucets" to "torneira",
     )
     private val CUBAS = setOf("lava-loica", "tanque", "lavatorio-wc")
     private val INSTALACAO = mapOf("superior" to "SUPERIOR", "inferior" to "INFERIOR", "pousado" to "POUSADO", "à face" to "À FACE")
@@ -178,8 +189,10 @@ object Catalogo {
     fun nomeCompleto(marca: String, modelo: String, medida: String, referencia: String, categoriaId: String): String {
         val base = "$marca $modelo".trim()
         if (base.isEmpty()) return ""
-        val corte = if (medida.isBlank()) "" else " (${if (categoriaId in CUBAS) "" else "encastre "}${medida.trim()})"
-        return base + corte + if (referencia.isBlank()) "" else " – Ref. ${referencia.trim()}"
+        // Texto vindo da planilha já pode trazer a medida ou a referência: não repete.
+        fun jaTem(parte: String) = letrasENumeros(parte).let { it.isNotEmpty() && it in letrasENumeros(base) }
+        val corte = if (medida.isBlank() || jaTem(medida)) "" else " (${if (categoriaId in CUBAS) "" else "encastre "}${medida.trim()})"
+        return base + corte + if (referencia.isBlank() || jaTem(referencia)) "" else " – Ref. ${referencia.trim()}"
     }
 
     private fun linhaCsv(linha: String): ItemCatalogo? {

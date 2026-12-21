@@ -2,6 +2,30 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.19.0] - 2026-12-21
+
+### Adicionado
+- **Nova base de encastres (PC e Android):** a lista de medidas vem da nova API, só de leitura. Ganhou a categoria **torneiras**. A chave de acesso fica fora do código público e entra só na hora de compilar.
+- **Botão flutuante no lugar do botão central (Android):** fica no canto inferior direito e muda conforme a seção. Quando há várias opções (Notas, Acesso), abre um menu em leque ao redor dele.
+- **Barra inferior nova (Android):** até 10 seções em duas linhas de 5. Vem recolhida, mostrando só a linha de cima, e abre pela seta ou arrastando para cima. O item tocado dá um pulinho e acende, como uma aba.
+- **Personalizar a barra (Android):** escolha por miniaturas entre duas linhas ou uma linha com rolagem, quais seções aparecem e a ordem, **arrastando e soltando**. A escolha sincroniza pelo Drive.
+- **Checklist redesenhado (Android):** resumo "marcados / total", atalho para os equipamentos e cartões em duas colunas com ícone. Os itens com lado usam um seletor Esquerda/Direita.
+- **Total da base padrão (PC e Android):** em Personalizar aparecem quantos equipamentos tem a base padrão e quantos você somou. Um ícone mostra se a base foi baixada, ainda não foi ou está atualizando.
+- **Projeto em obra (Android e PC):** nova parte em Anexos para o projeto impresso que está na obra e não chegou por e-mail. No Android digitaliza em PDF; no PC aparece para consulta. No Drive fica na pasta PROJETO EM OBRA.
+- **PDF digitalizado no equipamento fica no equipamento (Android e PC):** aparece junto das fotos dele, como uma miniatura. A contagem diz "1 foto", "3 fotos" ou, havendo PDF, "2 anexos".
+
+### Mudado
+- **Interruptores elásticos (Android):** a bolinha estica e volta ao mudar, em todo o app.
+- **Cores iguais às do PC (Android):** seleções e chips usam o azul claro do app, e não mais o roxo padrão do Android.
+- **Configurações com mais respiro (Android):** seções mais separadas, títulos maiores e botões de exemplo lado a lado.
+
+### Corrigido
+- **Equipamento duplicado ao editar (Android):** voltar da câmara ou do digitalizador abria o formulário como equipamento novo e o Confirmar criava uma cópia.
+- **Notas e equipamentos da planilha duplicados entre PC e Android:** o que nasce da planilha passa a ter o mesmo id nos dois aparelhos, e o Drive junta em vez de duplicar.
+- **Medida repetida no nome** ("(encastre 56×49) … (encastre 56×49)") quando o texto da planilha já trazia a medida ou a referência.
+- **Envio travado (Android):** um erro numa obra parava o envio de todas; agora as outras seguem e o aviso diz qual obra falhou.
+- **Confirmação "vazia" ao editar um equipamento (Android):** tinha só "Editar?" e o ícone de lixeira. Agora diz o que vai ser guardado, usa o lápis e nem aparece quando nada mudou.
+
 ## [0.18.0] - 2026-12-21
 
 ### Adicionado

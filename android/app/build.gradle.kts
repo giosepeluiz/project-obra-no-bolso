@@ -12,7 +12,17 @@ fun lerTomlSimples(arquivo: java.io.File, secaoAlvo: String, chaveAlvo: String):
     if (!arquivo.exists()) return ""
     var secao = ""
     for (bruta in arquivo.readLines()) {
-        val linha = bruta.substringBefore("#").trim()
+        // Corta o comentário fora de aspas: a chave da API pode conter "#".
+        var aspas: Char? = null
+        val corte = bruta.indexOfFirst { c ->
+            when {
+                aspas == null && c == '#' -> true
+                aspas == null && (c == '"' || c == '\'') -> { aspas = c; false }
+                c == aspas -> { aspas = null; false }
+                else -> false
+            }
+        }
+        val linha = (if (corte >= 0) bruta.substring(0, corte) else bruta).trim()
         if (linha.isEmpty()) continue
         if (linha.startsWith("[") && linha.endsWith("]")) {
             secao = linha.substring(1, linha.length - 1)
@@ -40,6 +50,8 @@ val googleLocalToml = rootProject.file("../config/google.local.toml")
 val googleClientDebug = lerTomlSimples(googleLocalToml, "android", "client_id_debug").replace("\"", "\\\"")
 val googleClientRelease = lerTomlSimples(googleLocalToml, "android", "client_id_release").replace("\"", "\\\"")
 val googlePickerApiKey = lerTomlSimples(googleLocalToml, "picker", "api_key").replace("\"", "\\\"")
+val encastresUrl = lerTomlSimples(googleLocalToml, "encastres", "url").replace("\\", "").replace("\"", "")
+val encastresChave = lerTomlSimples(googleLocalToml, "encastres", "api_key").replace("\\", "\\\\").replace("\"", "\\\"")
 val googleAppIdRaw = lerTomlSimples(googleLocalToml, "projeto", "numero_do_projeto").replace("\"", "\\\"")
 
 // Fonte única da versão: lê a versão do workspace em ../Cargo.toml
@@ -99,6 +111,8 @@ android {
             buildConfigField("String", "GOOGLE_ANDROID_CLIENT_ID", "\"$cid\"")
             buildConfigField("String", "GOOGLE_PICKER_API_KEY", "\"$googlePickerApiKey\"")
             buildConfigField("String", "GOOGLE_APP_ID", "\"$appIdDebug\"")
+            buildConfigField("String", "ENCASTRES_URL", "\"$encastresUrl\"")
+            buildConfigField("String", "ENCASTRES_KEY", "\"$encastresChave\"")
         }
         release {
             // O APK distribuído é este: não depurável (o Play Protect trata APK de depuração como suspeito).
@@ -111,6 +125,8 @@ android {
             buildConfigField("String", "GOOGLE_ANDROID_CLIENT_ID", "\"$cidRelease\"")
             buildConfigField("String", "GOOGLE_PICKER_API_KEY", "\"$googlePickerApiKey\"")
             buildConfigField("String", "GOOGLE_APP_ID", "\"$appIdRelease\"")
+            buildConfigField("String", "ENCASTRES_URL", "\"$encastresUrl\"")
+            buildConfigField("String", "ENCASTRES_KEY", "\"$encastresChave\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

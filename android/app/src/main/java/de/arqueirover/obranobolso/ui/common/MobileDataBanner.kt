@@ -81,7 +81,7 @@ fun AvisoDadosMoveis(config: ConfigUsuario, prefs: PreferenciasStore) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Switch(checked = naoMostrar, onCheckedChange = null)
+                        de.arqueirover.obranobolso.ui.common.InterruptorElastico(naoMostrar, null)
                         Text(stringResource(R.string.dados_nao_mostrar))
                     }
                 }

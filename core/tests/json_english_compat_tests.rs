@@ -177,6 +177,8 @@ fn obra_serializa_apenas_em_ingles_e_le_legado_em_portugues() {
         criado_em: t.into(),
         atualizado_em: t.into(),
         excluido_em: None,
+        tipo: Some("project".into()),
+        equipamento_id: None,
     });
     obra.planilha = Some(OrigemPlanilhaObra {
         spreadsheet_id: "sp1".into(),

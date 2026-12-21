@@ -35,9 +35,30 @@ pub struct ItemCatalogo {
     pub info: String,
 }
 
-/// Base oficial de encastres da marmoraria (link público, só leitura).
+/// Base antiga (arquivo público no Drive): reserva para builds sem a API configurada.
 pub const URL_BASE: &str = "https://drive.google.com/uc?export=download&id=1ALsXUeyBGaufyqIJ_IBWGNzydAvpcHW-";
+
+/// Endereço da API de encastres (Apps Script, só leitura) com a chave na consulta.
+/// A URL e a chave vêm do build (`config/google.local.toml`), nunca do código.
+/// Só aceita HTTPS em `script.google.com`; a chave é codificada (pode ter `#`, `&`…).
+pub fn url_api(url: &str, chave: &str) -> Result<String, String> {
+    let mut u = url::Url::parse(url.trim()).map_err(|_| "Endereço da base de encastres inválido.".to_string())?;
+    if u.scheme() != "https" || u.host_str() != Some("script.google.com") || !u.path().ends_with("/exec") {
+        return Err("Endereço da base de encastres fora do permitido.".into());
+    }
+    if chave.trim().is_empty() {
+        return Err("Chave da base de encastres em falta.".into());
+    }
+    u.query_pairs_mut().clear().append_pair("key", chave.trim());
+    Ok(u.into())
+}
 const MAX_INFO: usize = 1000;
+
+/// Resposta de erro da API (`{"error":"unauthorized"}`), que vem com HTTP 200.
+#[derive(Deserialize)]
+struct ErroApi {
+    error: String,
+}
 
 #[derive(Deserialize)]
 struct Base {
@@ -63,8 +84,15 @@ pub fn ler_base(texto: &str) -> Result<Vec<ItemCatalogo>, String> {
     if texto.len() > MAX_BYTES {
         return Err("A base é grande demais (máximo 5 MB).".into());
     }
-    let base: Base = serde_json::from_str(texto.trim_start_matches('\u{feff}'))
-        .map_err(|_| "A base de encastres está mal formada.".to_string())?;
+    let limpo = texto.trim_start_matches('\u{feff}');
+    if let Ok(e) = serde_json::from_str::<ErroApi>(limpo) {
+        return Err(if e.error == "unauthorized" {
+            "A base de encastres recusou o acesso (chave inválida).".into()
+        } else {
+            format!("A base de encastres respondeu com erro: {}", curto(&e.error, 80))
+        });
+    }
+    let base: Base = serde_json::from_str(limpo).map_err(|_| "A base de encastres está mal formada.".to_string())?;
     let mut itens = Vec::new();
     for (categoria, marcas) in base.categories {
         for (marca, modelos) in marcas {
@@ -132,6 +160,7 @@ pub fn normalizar_categoria_catalogo(cat: &str) -> String {
         "washbasins" | "lavatorio-wc" | "lavatório" | "lavatório wc" | "washbasin" | "lavabo" | "cuba" => "washbasins".into(),
         "fireplaces" | "lareira" | "lareiras" | "fireplace" | "chimenea" => "fireplaces".into(),
         "sockets" | "tomada-bancada" | "tomada" | "tomadas" | "tomada de bancada" | "socket" | "enchufe" => "sockets".into(),
+        "faucets" | "torneira" | "torneiras" | "faucet" | "tap" | "taps" | "grifo" | "grifos" => "faucets".into(),
         _ => curto(&limpo, MAX_CAMPO),
     }
 }
@@ -567,6 +596,22 @@ pub fn reconhecer(lista: &[ItemCatalogo], texto: &str) -> Option<ItemCatalogo> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn api_de_encastres_monta_url_e_recusa_erros() {
+        let u = url_api("https://script.google.com/macros/s/ABC/exec", "#a&b c#").unwrap();
+        assert_eq!(u, "https://script.google.com/macros/s/ABC/exec?key=%23a%26b+c%23");
+        for mau in ["http://script.google.com/macros/s/ABC/exec", "https://evil.com/macros/s/ABC/exec", "https://script.google.com/macros/s/ABC/dev", "lixo"] {
+            assert!(url_api(mau, "k").is_err(), "{mau}");
+        }
+        assert!(url_api("https://script.google.com/macros/s/ABC/exec", "  ").is_err());
+        assert!(ler_base(r#"{"error":"unauthorized"}"#).unwrap_err().contains("chave"));
+        assert!(ler_base(r#"{"error":"<b>x</b>"}"#).is_err());
+        let com_torneira = r#"{"metadata":{"unit":"cm"},"categories":{"faucets":{"Alkanatur":[{"model":"Grifo","reference":"ACC_005","cutout":"Ø2.5","type":"superior","info":null}]}},"not_found":[]}"#;
+        let itens = ler_base(com_torneira).unwrap();
+        assert_eq!((itens[0].categoria.as_str(), itens[0].medida.as_str()), ("faucets", "Ø2.5"));
+        assert_eq!(normalizar_categoria_catalogo("Torneira"), "faucets");
+    }
 
     #[test]
     fn le_a_base_de_encastres() {

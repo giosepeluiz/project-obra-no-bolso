@@ -508,6 +508,12 @@ pub struct Anexo {
     pub atualizado_em: String,
     #[serde(default, rename = "deletedAt", alias = "excluidoEm")]
     pub excluido_em: Option<String>,
+    /// `Some("project")` = projeto em obra (entregue na obra, não por e-mail); vazio = documento da obra.
+    #[serde(default, rename = "kind", skip_serializing_if = "Option::is_none")]
+    pub tipo: Option<String>,
+    /// Equipamento a que o documento pertence (digitalizado no próprio equipamento).
+    #[serde(default, rename = "applianceId", skip_serializing_if = "Option::is_none")]
+    pub equipamento_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

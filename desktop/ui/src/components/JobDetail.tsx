@@ -1,7 +1,7 @@
 // Tela de uma obra: cabeçalho com as ações, abas e conteúdo.
 import { useEffect, useState } from "react";
 import {
-  Building2, Camera, CheckCircle2, ClipboardCheck, DoorOpen, FolderOutput, ImagePlus, ListChecks, Monitor, Plus, Ruler, Smartphone, StickyNote, Trash2, Upload, Wrench, Pencil, FileText,
+  Building2, Camera, CheckCircle2, ClipboardCheck, DoorOpen, FolderOutput, ImagePlus, ListChecks, Monitor, Plus, Ruler, Smartphone, StickyNote, Trash2, Upload, Wrench, Pencil, FileText, ScrollText,
 } from "lucide-react";
 import type {
   CategoriaEquipamento, Conferencia, ContextoFoto, IdiomaApp, ItemChecklist, ItemConferenciaConfig, Nota, Resposta,
@@ -29,7 +29,7 @@ import { Relatorio } from "./ReportPanel";
 import type { ListaTecnicos } from "./jobFields";
 import { Abas, AbasLaterais, BotaoIcone, DuplaConfirmacao, Interruptor, Modal, SeloDrive, estadoDriveObra, Vazio, botaoPrimario, campo, cartao, type Pedido } from "./ui";
 
-type Aba = "fotos" | "desenho_tecnico" | "acesso" | "notas" | "equipamentos" | "itens" | "conferencia" | "relatorio" | "predio";
+type Aba = "fotos" | "desenho_tecnico" | "projeto" | "acesso" | "notas" | "equipamentos" | "itens" | "conferencia" | "relatorio" | "predio";
 
 interface Props {
   obra: Obra;
@@ -171,7 +171,10 @@ export function ObraDetalhe({
   const fotos = obra.photos.filter((f) => !f.deletedAt && f.context !== "note" && f.context !== "technical_drawing");
   const videos = obra.accessVideos.filter((v) => !v.deletedAt);
   const desenhosTecnicos = obra.photos.filter((f) => !f.deletedAt && f.context === "technical_drawing");
-  const anexos = obra.attachments.filter((a) => !a.deletedAt);
+  // PDFs da obra; os de um equipamento ficam no equipamento (voltam aqui se ele for apagado).
+  const idsEquip = new Set(obra.appliances.filter((e) => !e.deletedAt).map((e) => e.id));
+  const anexos = obra.attachments.filter((a) => !a.deletedAt && a.kind !== "project" && (!a.applianceId || !idsEquip.has(a.applianceId)));
+  const projetos = obra.attachments.filter((a) => !a.deletedAt && a.kind === "project");
   const acoesFoto = {
     onLerFotoUrl,
     onExportarFotos,
@@ -211,6 +214,7 @@ export function ObraDetalhe({
   const itensAbas = [
           { id: "fotos", rotulo: t("aba.fotos"), icone: Camera, selo: fotos.length + videos.length },
           { id: "desenho_tecnico", rotulo: t("desenho_tecnico.titulo"), icone: Ruler, selo: desenhosTecnicos.length },
+          { id: "projeto", rotulo: t("projeto_obra.titulo"), icone: ScrollText, selo: projetos.length },
           { id: "acesso", rotulo: t("aba.acesso_obra"), icone: DoorOpen },
           { id: "notas", rotulo: t("notas.titulo"), icone: StickyNote },
           { id: "equipamentos", rotulo: t("equipamentos.titulo"), icone: Wrench },
@@ -417,6 +421,19 @@ export function ObraDetalhe({
 
         {aba === "conferencia" && (
           <ConferenciaPainel obra={obra} idioma={idioma} onAtualizar={onAtualizarConferencia} itensConfig={itensConferencia} />
+        )}
+
+        {aba === "projeto" && (
+          <div className="space-y-3">
+            {projetos.length === 0 ? (
+              <Vazio icone={ScrollText} texto={t("projeto_obra.vazio_pc")} />
+            ) : (
+              <>
+                <p className="text-sm text-[var(--color-muted-foreground)]">{t("projeto_obra.explicacao_pc")}</p>
+                <Anexos obraId={obra.id} anexos={projetos} idioma={idioma} ler={onLerMiniaturaAnexo} />
+              </>
+            )}
+          </div>
         )}
 
         {aba === "relatorio" && (

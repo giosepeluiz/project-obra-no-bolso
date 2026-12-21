@@ -18,6 +18,8 @@ object SincPreferencias {
     val CHAVES = listOf(
         "theme", "font", "language", "animations", "scheduleTechnician",
         "jobCodeLabel", "reviewChecklist", "syncIntervalMinutes", "baseRefreshMinutes", "archiveAfterDays",
+        // Só do Android (o PC guarda sem mexer): a bandeja inferior personalizada.
+        "androidTray",
     )
     val TEMAS = setOf("sistema", "claro", "escuro")
     val FONTES = setOf("pequeno", "medio", "grande", "muito_grande")
@@ -43,6 +45,7 @@ object SincPreferencias {
         "syncIntervalMinutes" to (if (c.intervaloSincMin == IntervaloSincronia.AUTOMATICO) JSONObject.NULL else c.intervaloSincMin),
         "baseRefreshMinutes" to (if (c.intervaloBaseMin == IntervaloBase.AO_ABRIR) JSONObject.NULL else c.intervaloBaseMin),
         "archiveAfterDays" to (if (c.diasArquivo == RegrasLocal.DIAS_NA_LISTA.toInt()) JSONObject.NULL else c.diasArquivo),
+        "androidTray" to (c.bandeja.takeIf { it.isNotBlank() } ?: JSONObject.NULL),
     )
 
     fun entradasLocais(c: ConfigUsuario, datas: Map<String, String>): Map<String, Entrada> =

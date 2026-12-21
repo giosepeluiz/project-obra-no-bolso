@@ -290,6 +290,7 @@ export function EquipamentosPainel(props: Props) {
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
                   {daSecao.map((e) => {
                     const qtdFotos = (e.photos ?? []).filter((pid) => obra.photos.some((p) => p.id === pid && !p.deletedAt)).length;
+                    const pdfsEq = obra.attachments.filter((a) => !a.deletedAt && a.applianceId === e.id);
                     return (
                       <li key={e.id} className={`${cartao} flex items-start justify-between gap-2`}>
                         <div className="min-w-0 text-sm">
@@ -300,14 +301,14 @@ export function EquipamentosPainel(props: Props) {
                           {e.notes && <p className="text-[var(--color-muted-foreground)]">{e.notes}</p>}
                           <div className="mt-1.5 flex flex-wrap items-center gap-2">
                             <span className="text-[11px] text-[var(--color-muted-foreground)]">{formatarDataHora(e.createdAt, idioma)}</span>
-                            {qtdFotos > 0 && (
+                            {qtdFotos + pdfsEq.length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => props.onVerFotosCategoria?.(e.category)}
                                 className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[var(--status-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)] hover:opacity-90"
                               >
-                                <Camera className="h-3 w-3" aria-hidden="true" />
-                                <span>{t("equipamentos.fotos_qtd", { n: qtdFotos })}</span>
+                                {pdfsEq.length > 0 ? <Paperclip className="h-3 w-3" aria-hidden="true" /> : <Camera className="h-3 w-3" aria-hidden="true" />}
+                                <span>{rotuloAnexosEquipamento(qtdFotos, pdfsEq.length, t)}</span>
                               </button>
                             )}
                             {driveConectado && <SeloDrive estado={estadoDriveEquipamento(e)} t={t} />}
@@ -330,7 +331,17 @@ export function EquipamentosPainel(props: Props) {
             );
           })}
           {lista.length === 0 && <Vazio icone={Wrench} texto={t("equipamentos.vazio")} />}
-          <Anexos obraId={obra.id} anexos={obra.attachments.filter((a) => !a.deletedAt && /\.pdf$/i.test(a.originalName))} idioma={idioma} ler={props.onLerMiniaturaAnexo} />
+          {/* PDFs digitalizados nos equipamentos, como fotos de cada um. */}
+          {lista.map((e) => {
+            const pdfs = obra.attachments.filter((a) => !a.deletedAt && a.applianceId === e.id);
+            if (pdfs.length === 0) return null;
+            return (
+              <section key={`pdf-${e.id}`} className="space-y-1.5">
+                <h4 className="text-xs font-semibold text-[var(--color-muted-foreground)]">{nomeEquipamento(e.brand, e.model, e.cutoutSize, e.reference, e.category) || e.label}</h4>
+                <Anexos obraId={obra.id} anexos={pdfs} idioma={idioma} ler={props.onLerMiniaturaAnexo} />
+              </section>
+            );
+          })}
         </>
       )}
 
@@ -536,4 +547,11 @@ export function EquipamentosPainel(props: Props) {
       <DuplaConfirmacao pedido={pedido} t={t} onFechar={() => setPedido(null)} />
     </div>
   );
+}
+
+/** "1 foto", "3 fotos"; havendo PDF, tudo conta como anexo ("2 anexos" para uma foto e um PDF). */
+export function rotuloAnexosEquipamento(fotos: number, pdfs: number, t: (k: string, v?: Record<string, string | number>) => string) {
+  const n = fotos + pdfs;
+  if (pdfs === 0) return t(n === 1 ? "equip.qtd_foto_um" : "equip.qtd_fotos", { n });
+  return t(n === 1 ? "equip.qtd_anexo_um" : "equip.qtd_anexos", { n });
 }

@@ -408,6 +408,9 @@ fn merge_anexos(local: &[Anexo], remoto: &[Anexo]) -> Vec<Anexo> {
                     base.excluido_em = l.excluido_em.clone().or_else(|| r.excluido_em.clone());
                 }
                 base.file_id = l.file_id.clone().or_else(|| r.file_id.clone());
+                // Tipo e equipamento só se completam: um documento não muda de dono.
+                base.tipo = l.tipo.clone().or_else(|| r.tipo.clone());
+                base.equipamento_id = l.equipamento_id.clone().or_else(|| r.equipamento_id.clone());
                 mapa.insert(base.id.clone(), base);
             }
         }

@@ -733,4 +733,43 @@
     <string name="arquivo_confirmar_n" formatted="false">¿Desarchivar {n} obra(s)? El recuento de días vuelve a empezar.</string>
     <string name="arquivo_confirmar_lixeira_n" formatted="false">¿Mover {n} obra(s) a la Papelera?</string>
     <string name="toast_obras_desarquivadas" formatted="false">{n} obra(s) devuelta(s) a la lista principal.</string>
+    <string name="equip_qtd_foto_um" formatted="false">{n} foto</string>
+    <string name="equip_qtd_fotos" formatted="false">{n} fotos</string>
+    <string name="equip_qtd_anexo_um" formatted="false">{n} adjunto</string>
+    <string name="equip_qtd_anexos" formatted="false">{n} adjuntos</string>
+    <string name="equip_confirmar_edicao" formatted="false">¿Guardar los cambios en {nome}?</string>
+    <string name="projeto_obra_titulo" formatted="false">Proyecto en obra</string>
+    <string name="projeto_obra_digitalizar" formatted="false">Digitalizar proyecto</string>
+    <string name="projeto_obra_vazio" formatted="false">Aún no hay proyecto en obra. Si en la obra hay un proyecto impreso que no se envió por correo, digitalízalo aquí con el botón central.</string>
+    <string name="projeto_obra_vazio_pc" formatted="false">No hay proyecto en obra. Si en la obra hay un proyecto impreso que no se envió por correo, digitalízalo en el móvil en Adjuntos → Proyecto en obra; aparecerá aquí.</string>
+    <string name="projeto_obra_explicacao_pc" formatted="false">Proyectos impresos encontrados en la obra y digitalizados en el móvil.</string>
+    <string name="bandeja_fotos" formatted="false">Fotos</string>
+    <string name="bandeja_checklist" formatted="false">Checklist</string>
+    <string name="bandeja_acesso" formatted="false">Acceso</string>
+    <string name="bandeja_desenho" formatted="false">Dibujo</string>
+    <string name="bandeja_projeto" formatted="false">Proyecto</string>
+    <string name="bandeja_expandir" formatted="false">Mostrar más secciones</string>
+    <string name="bandeja_recolher" formatted="false">Mostrar menos secciones</string>
+    <string name="bandeja_menu_aberto" formatted="false">menú abierto</string>
+    <string name="bandeja_menu_fechado" formatted="false">toca para ver las opciones</string>
+    <string name="bandeja_titulo" formatted="false">Barra inferior de la obra</string>
+    <string name="bandeja_desc" formatted="false">Elige qué secciones aparecen, en qué orden y si van en dos filas (recogida, mostrando solo la de arriba) o en una sola fila con desplazamiento.</string>
+    <string name="bandeja_duas_linhas" formatted="false">Dos filas</string>
+    <string name="bandeja_uma_linha" formatted="false">Una fila con desplazamiento</string>
+    <string name="bandeja_subir" formatted="false">Subir</string>
+    <string name="bandeja_descer" formatted="false">Bajar</string>
+    <string name="bandeja_restaurar" formatted="false">Volver al predeterminado</string>
+    <string name="itens_marcados" formatted="false">elementos marcados</string>
+    <string name="itens_equipamentos_qtd" formatted="false">{n} equipos</string>
+    <string name="itens_ver_equipamentos" formatted="false">Ver equipos</string>
+    <string name="bandeja_secoes" formatted="false">Secciones y orden</string>
+    <string name="bandeja_secoes_resumo" formatted="false">{n} de {t} activadas · toca para editar</string>
+    <string name="bandeja_arrastar" formatted="false">Arrastra por el asa para cambiar el orden.</string>
+    <string name="bandeja_desligadas" formatted="false">Fuera de la barra</string>
+    <string name="bandeja_linha_de_cima" formatted="false">Las 5 primeras van en la fila de arriba, siempre a la vista. Arrastra por el asa para cambiar el orden.</string>
+    <string name="personalizar_equip_base_rotulo" formatted="false">En la base estándar</string>
+    <string name="personalizar_equip_seus_rotulo" formatted="false">Añadidos por usted</string>
+    <string name="personalizar_equip_base_baixada" formatted="false">Base descargada en este dispositivo</string>
+    <string name="personalizar_equip_base_atualizando" formatted="false">Actualizando la base</string>
+    <string name="personalizar_equip_base_vazia" formatted="false">Base aún no descargada</string>
 </resources>

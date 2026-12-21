@@ -208,6 +208,10 @@ export interface Anexo {
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
+  /** "project" = projeto em obra (entregue na obra, não por e-mail). */
+  kind?: string | null;
+  /** Equipamento a que o PDF pertence (digitalizado no próprio equipamento). */
+  applianceId?: string | null;
 }
 
 export interface Resposta {

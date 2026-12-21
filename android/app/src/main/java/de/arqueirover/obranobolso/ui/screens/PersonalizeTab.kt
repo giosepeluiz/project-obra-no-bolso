@@ -4,9 +4,29 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import de.arqueirover.obranobolso.core.BaseEncastres
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.ViewAgenda
+import de.arqueirover.obranobolso.core.Bandeja
+import de.arqueirover.obranobolso.ui.common.InterruptorElastico
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -84,10 +104,71 @@ private const val MIME_XLSX = "application/vnd.openxmlformats-officedocument.spr
 
 @Composable
 private fun TituloSecao(icone: ImageVector, texto: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text(texto, style = MaterialTheme.typography.titleSmall)
+        Text(texto, style = MaterialTheme.typography.titleMedium)
     }
+}
+
+/** Texto explicativo de uma seção, um pouco mais leve que o título. */
+@Composable
+private fun Descricao(texto: String) {
+    Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+private enum class EstadoBase { NAO_BAIXADA, BAIXADA, ATUALIZANDO }
+
+/** Cartão pequeno com um número grande, o que ele conta e, à direita, o estado da base (quando houver). */
+@Composable
+private fun ContadorBase(numero: String, rotulo: String, estado: EstadoBase?, modifier: Modifier) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(numero, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(rotulo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (estado != null) IconeEstadoBase(estado)
+    }
+}
+
+/** Nuvem riscada (não baixada), nuvem com visto (baixada) ou setas girando (atualizando). */
+@Composable
+private fun IconeEstadoBase(estado: EstadoBase) {
+    val giro = rememberInfiniteTransition(label = "giroBase")
+    val angulo by giro.animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(900, easing = LinearEasing)),
+        label = "anguloBase",
+    )
+    androidx.compose.animation.Crossfade(estado, label = "estadoBase") { e ->
+        when (e) {
+            EstadoBase.ATUALIZANDO -> Icon(
+                Icons.Rounded.Sync, stringResource(R.string.personalizar_equip_base_atualizando),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = -angulo },
+            )
+            EstadoBase.BAIXADA -> Icon(
+                Icons.Rounded.CloudDone, stringResource(R.string.personalizar_equip_base_baixada),
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp),
+            )
+            EstadoBase.NAO_BAIXADA -> Icon(
+                Icons.Rounded.CloudOff, stringResource(R.string.personalizar_equip_base_vazia),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** Separador entre seções com folga em cima e embaixo, para as seções não ficarem coladas. */
+@Composable
+private fun DivisorSecao() {
+    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** Lê o arquivo escolhido com o limite de tamanho; devolve nulo se passar do limite ou der erro. */
@@ -164,11 +245,11 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
 
     TituloSecao(Icons.Rounded.Business, stringResource(R.string.logo_empresa))
     SecaoLogotipo(config.logotipoEmpresa, prefs, scope)
-    HorizontalDivider()
+    DivisorSecao()
 
     // 1. Nome do código da obra
     TituloSecao(Icons.Rounded.Tag, stringResource(R.string.personalizar_codigo_titulo))
-    Text(stringResource(R.string.personalizar_codigo_desc), style = MaterialTheme.typography.bodySmall)
+    Descricao(stringResource(R.string.personalizar_codigo_desc))
     OutlinedTextField(
         value = rotulo,
         onValueChange = { rotulo = it.filterNot { c -> c.isISOControl() }.take(CodigoObra.MAX_ROTULO) },
@@ -191,11 +272,11 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
             }
         }
     }
-    HorizontalDivider()
+    DivisorSecao()
 
     // 2. Intervalo de sincronização
     TituloSecao(Icons.Rounded.Sync, stringResource(R.string.personalizar_sync_titulo))
-    Text(stringResource(R.string.personalizar_sync_desc), style = MaterialTheme.typography.bodySmall)
+    Descricao(stringResource(R.string.personalizar_sync_desc))
     val nomesSinc = IntervaloSincronia.OPCOES.map { min ->
         min.toString() to when (min) {
             IntervaloSincronia.AUTOMATICO -> stringResource(R.string.personalizar_sync_padrao)
@@ -212,11 +293,11 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
         onEscolher = { v -> v.toIntOrNull()?.let { scope.launch { prefs.atualizarIntervaloSinc(it) } } },
         comVazio = false,
     )
-    HorizontalDivider()
+    DivisorSecao()
 
     // 2b. Atualização da base de encastres
     TituloSecao(Icons.Rounded.Sync, stringResource(R.string.personalizar_base_titulo))
-    Text(stringResource(R.string.personalizar_base_desc), style = MaterialTheme.typography.bodySmall)
+    Descricao(stringResource(R.string.personalizar_base_desc))
     val nomesBase = IntervaloBase.OPCOES.map { min ->
         min.toString() to when (min) {
             IntervaloBase.AO_ABRIR -> stringResource(R.string.personalizar_base_padrao)
@@ -232,11 +313,11 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
         onEscolher = { v -> v.toIntOrNull()?.let { scope.launch { prefs.atualizarIntervaloBase(it) } } },
         comVazio = false,
     )
-    HorizontalDivider()
+    DivisorSecao()
 
     // 2c. Depois de quanto tempo a obra vai sozinha para o Arquivo (começa em "nunca").
     TituloSecao(Icons.Rounded.Archive, stringResource(R.string.personalizar_arquivo_titulo))
-    Text(stringResource(R.string.personalizar_arquivo_desc), style = MaterialTheme.typography.bodySmall)
+    Descricao(stringResource(R.string.personalizar_arquivo_desc))
     val nomesArquivo = RegrasLocal.OPCOES_DIAS_ARQUIVO.map { d ->
         d.toString() to when (d) {
             0 -> stringResource(R.string.personalizar_arquivo_nunca)
@@ -252,22 +333,41 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
         onEscolher = { v -> v.toIntOrNull()?.let { scope.launch { prefs.atualizarDiasArquivo(it) } } },
         comVazio = false,
     )
-    HorizontalDivider()
+    DivisorSecao()
 
     // 3. Base própria de equipamentos
     TituloSecao(Icons.Rounded.Upload, stringResource(R.string.personalizar_equip_titulo))
-    Text(stringResource(R.string.personalizar_equip_desc), style = MaterialTheme.typography.bodySmall)
-    Text(stringResource(R.string.personalizar_equip_total).replace("{n}", totalProprio.toString()), style = MaterialTheme.typography.labelLarge)
+    Descricao(stringResource(R.string.personalizar_equip_desc))
+    // Quantos equipamentos há na base padrão (cópia no aparelho) e quantos a pessoa somou.
+    val baixando by BaseEncastres.atualizando.collectAsState()
+    val versaoBase by BaseEncastres.versao.collectAsState()
+    var totalBase by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(versaoBase) {
+        totalBase = withContext(Dispatchers.IO) { runCatching { BaseEncastres.total(contexto) }.getOrNull() }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ContadorBase(
+            numero = totalBase?.takeIf { it > 0 }?.toString() ?: "—",
+            rotulo = stringResource(R.string.personalizar_equip_base_rotulo),
+            estado = when {
+                baixando -> EstadoBase.ATUALIZANDO
+                (totalBase ?: 0) > 0 -> EstadoBase.BAIXADA
+                else -> EstadoBase.NAO_BAIXADA
+            },
+            modifier = Modifier.weight(1f),
+        )
+        ContadorBase(totalProprio.toString(), stringResource(R.string.personalizar_equip_seus_rotulo), null, Modifier.weight(1f))
+    }
     Button(onClick = { importar.launch("*/*") }, enabled = !ocupado) {
         Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(R.string.personalizar_equip_importar), Modifier.padding(start = 8.dp))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { assetPendente = "equipamentos_$idioma.json"; salvarJson.launch("equipamentos-exemplo.json") }) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { assetPendente = "equipamentos_$idioma.json"; salvarJson.launch("equipamentos-exemplo.json") }, modifier = Modifier.weight(1f)) {
             Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.personalizar_equip_exemplo_json), Modifier.padding(start = 6.dp))
         }
-        OutlinedButton(onClick = { assetPendente = "equipamentos_$idioma.xlsx"; salvarXlsx.launch("equipamentos-exemplo.xlsx") }) {
+        OutlinedButton(onClick = { assetPendente = "equipamentos_$idioma.xlsx"; salvarXlsx.launch("equipamentos-exemplo.xlsx") }, modifier = Modifier.weight(1f)) {
             Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.personalizar_equip_exemplo_xlsx), Modifier.padding(start = 6.dp))
         }
@@ -283,17 +383,23 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
             Text(stringResource(R.string.personalizar_equip_remover), Modifier.padding(start = 6.dp))
         }
     }
-    HorizontalDivider()
+    DivisorSecao()
 
     // 4. Checklist de conferência
     TituloSecao(Icons.Rounded.Checklist, stringResource(R.string.personalizar_check_titulo))
-    Text(stringResource(R.string.personalizar_check_desc), style = MaterialTheme.typography.bodySmall)
+    Descricao(stringResource(R.string.personalizar_check_desc))
     OutlinedButton(onClick = { editandoChecklist = true }) { Text(stringResource(R.string.personalizar_check_editar)) }
-    HorizontalDivider()
+    DivisorSecao()
+
+    // 4b. Bandeja inferior da obra
+    TituloSecao(Icons.Rounded.ViewAgenda, stringResource(R.string.bandeja_titulo))
+    Descricao(stringResource(R.string.bandeja_desc))
+    EditorBandeja(config.bandeja) { nova -> scope.launch { prefs.atualizarBandeja(nova) } }
+    DivisorSecao()
 
     // 5. Planilha modelo
     TituloSecao(Icons.Rounded.TableChart, stringResource(R.string.personalizar_planilha_titulo))
-    Text(stringResource(R.string.personalizar_planilha_desc), style = MaterialTheme.typography.bodySmall)
+    Descricao(stringResource(R.string.personalizar_planilha_desc))
     OutlinedButton(onClick = { assetPendente = "retificacoes_modelo.xlsx"; salvarXlsx.launch("retificacoes-modelo.xlsx") }) {
         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(R.string.personalizar_planilha_baixar), Modifier.padding(start = 6.dp))
@@ -314,6 +420,26 @@ fun PersonalizarAba(config: ConfigUsuario, prefs: PreferenciasStore, scope: Coro
     }
 }
 
+/** Nome de cada seção da bandeja, igual ao que aparece nela. */
+@Composable
+fun nomeSecaoBandeja(id: String): String = stringResource(
+    when (id) {
+        "fotos" -> R.string.bandeja_fotos
+        "equipamentos" -> R.string.aba_equipamentos_curto
+        "bancada" -> R.string.bandeja_checklist
+        "notas" -> R.string.aba_notas
+        "acesso" -> R.string.bandeja_acesso
+        "desenho_tecnico" -> R.string.bandeja_desenho
+        "projeto" -> R.string.bandeja_projeto
+        "conferencia" -> R.string.aba_conferencia
+        else -> R.string.aba_predio
+    },
+)
+
+/**
+ * Escolha do formato (duas linhas ou uma com rolagem), de quais seções aparecem e da ordem.
+ * Grava a cada toque; ao menos uma seção fica sempre ligada.
+ */
 /** Editor do checklist: renomear, ocultar, reordenar, adicionar e voltar ao padrão. */
 @Composable
 private fun EditorChecklistConferencia(jsonAtual: String, onFechar: () -> Unit, onSalvar: (String?) -> Unit) {

@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,7 @@ fun TelaFormularioEquipamento(
         notaId: String?,
         textoNota: String,
         fotoIds: List<String>,
+        docIds: List<String>,
     ) -> Unit,
 ) {
     BackHandler(onBack = onVoltar)
@@ -204,6 +206,15 @@ fun TelaFormularioEquipamento(
             fotosObra.filter { it.equipamentoId == editando.id }
         }
     }
+    // PDFs digitalizados neste formulário: num equipamento já salvo ficam logo dele; num novo,
+    // os ids ficam guardados e passam a ser dele ao adicionar (como as fotos).
+    var docsNovos by rememberSaveable(editando?.id) { mutableStateOf(listOf<String>()) }
+    val docsDao = remember { de.arqueirover.obranobolso.data.AppDatabase.obter(contexto).documentoDao() }
+    val docsObra by remember(obraId) { docsDao.observar(obraId) }.collectAsState(initial = emptyList())
+    val docsEquipamento = docsObra.filter { d ->
+        if (editando != null) d.equipamentoId == editando.id else d.id in docsNovos
+    }
+
     // Categoria do último item preenchido pelo catálogo: se a pessoa trocar o tipo na mão, os
     // dados vindos do catálogo (de outro tipo) saem, para não ficar lava-loiça escrita em placa.
     var categoriaDoCatalogo by rememberSaveable(editando?.id) { mutableStateOf<String?>(null) }
@@ -219,6 +230,15 @@ fun TelaFormularioEquipamento(
         Catalogo.CATEGORIA_APP[item.categoria]?.let { id -> if (categorias.any { it.first == id }) escolhida = id }
         categoriaDoCatalogo = escolhida
         escrevendo = ""
+    }
+
+    /** Algum campo do equipamento já salvo foi alterado? */
+    fun mudouAlgo(): Boolean {
+        val e = editando ?: return true
+        val modeloFinal = modelo.ifBlank { nomeLivre.removePrefix(marca).trim() }
+        return escolhida != e.categoriaId || fornecido != (e.origem == "fornecido") || marca.trim() != e.marca ||
+            modeloFinal.trim() != e.modelo || medida.trim() != e.medidaCorteCm || instalacao != e.instalacao ||
+            referencia.trim() != e.referencia || textoNota.trim() != (notaVinculada?.texto ?: e.observacao).trim()
     }
 
     fun concluir() {
@@ -237,14 +257,16 @@ fun TelaFormularioEquipamento(
             notaIdAtual,
             textoNota.trim(),
             if (editando == null) fotosEquipamento.map { it.id } else emptyList(),
+            if (editando == null) docsNovos else emptyList(),
         )
     }
 
     if (confirmarEdicao) {
         DuplaConfirmacao(
-            pergunta = "${stringResource(R.string.comum_editar)}?",
+            pergunta = stringResource(R.string.equip_confirmar_edicao).replace("{nome}", nomeLivre.ifBlank { categoria?.second.orEmpty() }),
             onConfirmar = { confirmarEdicao = false; concluir() },
             onFechar = { confirmarEdicao = false },
+            icone = Icons.Rounded.Edit,
         )
     }
 
@@ -330,7 +352,10 @@ fun TelaFormularioEquipamento(
                 ) {
                     BotaoAnexar(
                         onAbrirCamera = { onAbrirCameraEquipamento(editando?.id) },
-                        onDocumento = { repository.guardarDocumento(obraId, it) },
+                        onDocumento = { uri ->
+                            val id = repository.guardarDocumento(obraId, uri, equipamentoId = editando?.id)
+                            if (editando == null) docsNovos = docsNovos + id
+                        },
                     )
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onVoltar) {
@@ -340,7 +365,14 @@ fun TelaFormularioEquipamento(
                         shape = FormaBotao,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         enabled = categoria != null && (nomeLivre.isNotBlank() || marca.isNotBlank() || modelo.isNotBlank()),
-                        onClick = { if (editando != null) confirmarEdicao = true else concluir() },
+                        onClick = {
+                            when {
+                                editando == null -> concluir()
+                                // Nada mudou (ex.: só digitalizou ou tirou foto): fecha sem perguntar.
+                                !mudouAlgo() -> onVoltar()
+                                else -> confirmarEdicao = true
+                            }
+                        },
                     ) {
                         Text(stringResource(if (editando != null) R.string.comum_confirmar else R.string.comum_adicionar))
                     }
@@ -552,8 +584,8 @@ fun TelaFormularioEquipamento(
                 }
             }
 
-            // Indicador de fotos e até 4 miniaturas clicáveis (4ª mostra +N quando > 4)
-            if (editando != null) {
+            // Fotos e PDFs do equipamento, lado a lado como fotos (4ª mostra +N quando passa de 4).
+            if (editando != null || docsEquipamento.isNotEmpty() || fotosEquipamento.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -561,7 +593,7 @@ fun TelaFormularioEquipamento(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            stringResource(R.string.equipamentos_fotos_qtd).replace("{n}", "${fotosEquipamento.size}"),
+                            rotuloAnexosEquipamento(fotosEquipamento.size, docsEquipamento.size),
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -570,7 +602,7 @@ fun TelaFormularioEquipamento(
                                     Text(stringResource(R.string.equipamentos_ver_fotos))
                                 }
                             }
-                            OutlinedButton(
+                            if (editando != null) OutlinedButton(
                                 shape = FormaBotao,
                                 onClick = { onAbrirCameraEquipamento(editando.id) },
                             ) {
@@ -580,21 +612,30 @@ fun TelaFormularioEquipamento(
                             }
                         }
                     }
-                    if (fotosEquipamento.isNotEmpty()) {
-                        val visiveis = fotosEquipamento.take(4)
-                        val excedentes = (fotosEquipamento.size - 3).coerceAtLeast(0)
+                    // PDFs primeiro (são poucos e abrem direto), depois as fotos.
+                    val itens: List<Any> = docsEquipamento + fotosEquipamento
+                    if (itens.isNotEmpty()) {
+                        val visiveis = itens.take(4)
+                        val excedentes = (itens.size - 3).coerceAtLeast(0)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            visiveis.forEachIndexed { idx, foto ->
-                                val mostrarMais = idx == 3 && fotosEquipamento.size > 4
-                                MiniaturaFotoEquipamento(
-                                    foto = foto,
-                                    badgeExtra = if (mostrarMais) "+$excedentes" else null,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { if (catAtual.isNotEmpty()) onAbrirGaleriaFiltrada(catAtual) },
-                                )
+                            visiveis.forEachIndexed { idx, item ->
+                                val mostrarMais = idx == 3 && itens.size > 4
+                                when {
+                                    mostrarMais || item is FotoEntity -> MiniaturaFotoEquipamento(
+                                        foto = item as? FotoEntity ?: fotosEquipamento.firstOrNull() ?: return@forEachIndexed,
+                                        badgeExtra = if (mostrarMais) "+$excedentes" else null,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { if (catAtual.isNotEmpty()) onAbrirGaleriaFiltrada(catAtual) },
+                                    )
+                                    item is de.arqueirover.obranobolso.data.DocumentoEntity -> MiniaturaDocumento(
+                                        d = item,
+                                        rotulo = "PDF ${idx + 1}",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                             repeat(4 - visiveis.size) {
                                 Spacer(Modifier.weight(1f))

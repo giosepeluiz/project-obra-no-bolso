@@ -795,4 +795,43 @@
     <string name="arquivo_confirmar_n" formatted="false">Unarchive {n} job(s)? The day count starts again.</string>
     <string name="arquivo_confirmar_lixeira_n" formatted="false">Move {n} job(s) to the Bin?</string>
     <string name="toast_obras_desarquivadas" formatted="false">{n} job(s) returned to the main list.</string>
+    <string name="equip_qtd_foto_um" formatted="false">{n} photo</string>
+    <string name="equip_qtd_fotos" formatted="false">{n} photos</string>
+    <string name="equip_qtd_anexo_um" formatted="false">{n} attachment</string>
+    <string name="equip_qtd_anexos" formatted="false">{n} attachments</string>
+    <string name="equip_confirmar_edicao" formatted="false">Save the changes to {nome}?</string>
+    <string name="projeto_obra_titulo" formatted="false">On-site plans</string>
+    <string name="projeto_obra_digitalizar" formatted="false">Scan plans</string>
+    <string name="projeto_obra_vazio" formatted="false">No on-site plans yet. If there are printed plans at the job that were not sent by email, scan them here with the middle button.</string>
+    <string name="projeto_obra_vazio_pc" formatted="false">No on-site plans. If there are printed plans at the job that were not sent by email, scan them on the phone in Attachments → On-site plans; they will show up here.</string>
+    <string name="projeto_obra_explicacao_pc" formatted="false">Printed plans found at the job and scanned on the phone.</string>
+    <string name="bandeja_fotos" formatted="false">Photos</string>
+    <string name="bandeja_checklist" formatted="false">Checklist</string>
+    <string name="bandeja_acesso" formatted="false">Access</string>
+    <string name="bandeja_desenho" formatted="false">Drawing</string>
+    <string name="bandeja_projeto" formatted="false">Plans</string>
+    <string name="bandeja_expandir" formatted="false">Show more sections</string>
+    <string name="bandeja_recolher" formatted="false">Show fewer sections</string>
+    <string name="bandeja_menu_aberto" formatted="false">menu open</string>
+    <string name="bandeja_menu_fechado" formatted="false">tap to see the options</string>
+    <string name="bandeja_titulo" formatted="false">Job bottom bar</string>
+    <string name="bandeja_desc" formatted="false">Choose which sections appear, in what order, and whether they sit in two rows (collapsed, showing only the top one) or in a single scrolling row.</string>
+    <string name="bandeja_duas_linhas" formatted="false">Two rows</string>
+    <string name="bandeja_uma_linha" formatted="false">One scrolling row</string>
+    <string name="bandeja_subir" formatted="false">Move up</string>
+    <string name="bandeja_descer" formatted="false">Move down</string>
+    <string name="bandeja_restaurar" formatted="false">Restore default</string>
+    <string name="itens_marcados" formatted="false">items ticked</string>
+    <string name="itens_equipamentos_qtd" formatted="false">{n} appliances</string>
+    <string name="itens_ver_equipamentos" formatted="false">See appliances</string>
+    <string name="bandeja_secoes" formatted="false">Sections and order</string>
+    <string name="bandeja_secoes_resumo" formatted="false">{n} of {t} on · tap to edit</string>
+    <string name="bandeja_arrastar" formatted="false">Drag by the handle to change the order.</string>
+    <string name="bandeja_desligadas" formatted="false">Not in the bar</string>
+    <string name="bandeja_linha_de_cima" formatted="false">The first 5 go in the top row, always visible. Drag by the handle to change the order.</string>
+    <string name="personalizar_equip_base_rotulo" formatted="false">In the standard database</string>
+    <string name="personalizar_equip_seus_rotulo" formatted="false">Added by you</string>
+    <string name="personalizar_equip_base_baixada" formatted="false">Database downloaded on this device</string>
+    <string name="personalizar_equip_base_atualizando" formatted="false">Updating the database</string>
+    <string name="personalizar_equip_base_vazia" formatted="false">Database not downloaded yet</string>
 </resources>

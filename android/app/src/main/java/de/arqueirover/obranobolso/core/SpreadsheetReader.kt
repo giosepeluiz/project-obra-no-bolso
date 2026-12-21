@@ -130,6 +130,9 @@ object LeitorPlanilha {
     }
 
     /** ID determinístico (`sheet-<24 hex SHA-256>`) idêntico ao gerado no app PC. */
+    /** Id fixo do que nasce da planilha: o mesmo no PC e no Android, para o Drive juntar em vez de duplicar. */
+    fun idItemPlanilha(obraId: String, tipo: String, indice: Int = 0): String = "$obraId-$tipo-$indice"
+
     fun idDeterministicoPlanilha(
         spreadsheetId: String,
         fo: String,
@@ -751,10 +754,10 @@ object LeitorPlanilha {
                 idFixo = idDet,
             )
             val agora = RegrasLocal.agoraIsoUtc()
-            for (np in linha.notas) {
+            for ((i, np) in linha.notas.withIndex()) {
                 db.obraDao().salvarNota(
                     NotaEntity(
-                        id = CoreBridgeNativo.novoId(),
+                        id = idItemPlanilha(criada.id, "nota", i),
                         obraId = criada.id,
                         tipo = np.tipo,
                         origem = "obra",
@@ -777,7 +780,7 @@ object LeitorPlanilha {
             if (placaInfo.temInformacao) {
                 db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
-                        id = CoreBridgeNativo.novoId(),
+                        id = idItemPlanilha(criada.id, "placa"),
                         obraId = criada.id,
                         apartamentoId = null,
                         categoriaId = "placa",
@@ -804,7 +807,7 @@ object LeitorPlanilha {
             if (lavaInfo.temInformacao) {
                 db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
-                        id = CoreBridgeNativo.novoId(),
+                        id = idItemPlanilha(criada.id, "lava-loica"),
                         obraId = criada.id,
                         apartamentoId = null,
                         categoriaId = "lava-loica",
@@ -828,7 +831,7 @@ object LeitorPlanilha {
                 // "SIM" marca que há tomada; o item só nasce se houver dado de verdade.
                 if (tomadaInfo.temInformacao) db.obraDao().salvarEquipamento(
                     EquipamentoEntity(
-                        id = CoreBridgeNativo.novoId(),
+                        id = idItemPlanilha(criada.id, "tomada-bancada"),
                         obraId = criada.id,
                         apartamentoId = null,
                         categoriaId = "tomada-bancada",
