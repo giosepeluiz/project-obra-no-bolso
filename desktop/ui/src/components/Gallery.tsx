@@ -1,10 +1,10 @@
 // Galeria única: miniaturas, detalhes ou lista, cache em memória, filtros, vídeos, arrasto e menu de contexto.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Archive, CheckSquare, ChevronLeft, ChevronRight, Copy, Download, Image as ImagemIcone,
+  Archive, CheckSquare, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, FileText, Image as ImagemIcone,
   LayoutGrid, Link2, List, Printer, RotateCcw, RotateCw, Rows3, Share2, Square, Trash2, X,
 } from "lucide-react";
-import type { CategoriaEquipamento, Foto, IdiomaApp, Obra, VideoAcesso } from "../types";
+import type { Anexo, CategoriaEquipamento, Foto, IdiomaApp, Obra, VideoAcesso } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { nomesDasFotos } from "../photoNames";
 import { carregarComCache, chaveFotoCache, obterMidiaCache } from "../photoCache";
@@ -22,6 +22,25 @@ export interface AcoesFoto extends AcoesVideo {
   onImprimirFoto?: (fotoId: string) => Promise<void>;
   /** Gira o arquivo das fotos: 90 para a direita, -90 para a esquerda. */
   onGirarFotos?: (fotoIds: string[], graus: number) => Promise<void>;
+  /** PDFs: miniatura, página grande no visor e abrir no leitor do sistema. */
+  onLerMiniaturaAnexo?: (obraId: string, anexoId: string) => Promise<string>;
+  onLerPaginaAnexo?: (obraId: string, anexoId: string, largura: number) => Promise<string>;
+  onAbrirAnexo?: (anexoId: string) => Promise<void>;
+}
+
+/**
+ * PDFs entram na galeria como itens com id "pdf:<id do anexo>": a mesma grade, a mesma
+ * seleção (Ctrl/Shift), o mesmo visor e as setas do teclado. O selo "PDF" os diferencia.
+ */
+const PREFIXO_PDF = "pdf:";
+export const ehPdf = (id: string) => id.startsWith(PREFIXO_PDF);
+const idAnexo = (id: string) => id.slice(PREFIXO_PDF.length);
+function pdfComoFoto(a: Anexo): Foto {
+  return {
+    id: PREFIXO_PDF + a.id, context: "job", file: a.file, fileId: a.fileId ?? null, sha256: a.sha256, md5: "",
+    bytes: a.bytes, format: "pdf", capturedAt: a.createdAt, updatedAt: a.updatedAt, device: "",
+    uploadStatus: a.fileId ? "confirmado" : "preparado",
+  };
 }
 
 // Tamanho das miniaturas (Ctrl + roda do mouse), guardado só neste computador.
@@ -58,9 +77,15 @@ export function Galeria({
   onImprimirFoto,
   onCopiarEnderecoDrive,
   onBaixarVideo,
+  onLerMiniaturaAnexo,
+  onLerPaginaAnexo,
+  onAbrirAnexo,
+  pdfs = [],
 }: AcoesFoto & {
   obra: Obra;
   fotos: Foto[];
+  /** PDFs mostrados junto das fotos (da obra e dos equipamentos). */
+  pdfs?: Anexo[];
   videos?: VideoAcesso[];
   categorias?: CategoriaEquipamento[];
   mostrarFiltros?: boolean;
@@ -121,26 +146,28 @@ export function Galeria({
     return Array.from(mapa.entries()).map(([id, rotulo]) => ({ id, rotulo }));
   }, [equipamentosAtivos, categorias]);
 
+  // Fotos e PDFs numa lista só, na ordem em que aparecem (e em que as setas andam).
+  const itens = useMemo(() => [...fotos, ...pdfs.map(pdfComoFoto)], [fotos, pdfs]);
+  const pdfPorId = useMemo(() => new Map(pdfs.map((a) => [PREFIXO_PDF + a.id, a])), [pdfs]);
+
   const fotosFiltradas = useMemo(() => {
-    if (!mostrarFiltros || filtro === "todas") return fotos;
+    if (!mostrarFiltros || filtro === "todas") return itens;
     if (filtro === "obra") {
-      return fotos.filter((f) => f.context === "job" || f.context === "facade" || f.context === "draft");
+      return itens.filter((f) => (ehPdf(f.id) ? !pdfPorId.get(f.id)?.applianceId : f.context === "job" || f.context === "facade" || f.context === "draft"));
     }
     if (filtro === "acesso") {
-      return fotos.filter((f) => f.context === "access");
+      return itens.filter((f) => !ehPdf(f.id) && f.context === "access");
     }
     if (filtro === "videos") return [];
     if (filtro.startsWith("eq:")) {
       const catId = filtro.slice(3);
-      const idsFotosEq = new Set(
-        equipamentosAtivos
-          .filter((e) => e.category === catId)
-          .flatMap((e) => e.photos ?? [])
-      );
-      return fotos.filter((f) => idsFotosEq.has(f.id));
+      const doFiltro = equipamentosAtivos.filter((e) => e.category === catId);
+      const idsFotosEq = new Set(doFiltro.flatMap((e) => e.photos ?? []));
+      const idsEq = new Set(doFiltro.map((e) => e.id));
+      return itens.filter((f) => (ehPdf(f.id) ? idsEq.has(pdfPorId.get(f.id)?.applianceId ?? "") : idsFotosEq.has(f.id)));
     }
-    return fotos;
-  }, [fotos, mostrarFiltros, filtro, equipamentosAtivos]);
+    return itens;
+  }, [itens, pdfPorId, mostrarFiltros, filtro, equipamentosAtivos]);
 
   const videosVisiveis = useMemo(() => {
     if (!mostrarFiltros) return videos;
@@ -148,7 +175,13 @@ export function Galeria({
     return [];
   }, [videos, mostrarFiltros, filtro]);
 
-  const nomes = nomesDasFotos(obra);
+  const nomes: Record<string, string> = { ...nomesDasFotos(obra), ...Object.fromEntries(pdfs.map((a) => [PREFIXO_PDF + a.id, a.originalName])) };
+  /** Foto pela rotina das fotos; PDF pela primeira página (pequena na grade, grande no visor). */
+  const lerUrl = (id: string, mini: boolean): Promise<string> => {
+    if (!ehPdf(id)) return onLerFotoUrl(obra.id, id, mini);
+    if (onLerPaginaAnexo) return onLerPaginaAnexo(obra.id, idAnexo(id), mini ? 320 : 1400);
+    return onLerMiniaturaAnexo ? onLerMiniaturaAnexo(obra.id, idAnexo(id)) : Promise.reject(new Error("sem leitor de PDF"));
+  };
   // A chave inclui o arquivo: foto girada ganha arquivo novo e a miniatura velha não é reaproveitada.
   const chaveDe = (f: Foto) => `${f.id}|${f.file}`;
   const chave = fotosFiltradas.map(chaveDe).join(",");
@@ -161,7 +194,7 @@ export function Galeria({
     for (const k of chave ? chave.split(",") : []) {
       if (urls[k]) continue;
       const id = k.split("|")[0];
-      void onLerFotoUrl(obra.id, id, true).then(
+      void lerUrl(id, true).then(
         (u) => vivo && u && setUrls((a) => (a[k] === u ? a : { ...a, [k]: u })),
         () => {}
       );
@@ -184,7 +217,7 @@ export function Galeria({
     }
     setGrande("");
     let vivo = true;
-    void carregarComCache(cacheKey, () => onLerFotoUrl(obra.id, atual.id, false)).then(
+    void carregarComCache(cacheKey, () => lerUrl(atual.id, false)).then(
       (u) => vivo && setGrande(u),
       () => {}
     );
@@ -203,7 +236,9 @@ export function Galeria({
     setAncora(id);
   };
 
-  const apagar = (ids: string[]) => {
+  // PDFs não vão para a Lixeira pela galeria; só as fotos da seleção.
+  const apagar = (todos: string[]) => {
+    const ids = todos.filter((id) => !ehPdf(id));
     if (ids.length === 0) return;
     setPedido({
       pergunta: t("fotos.confirmar_lixeira", { n: ids.length }),
@@ -237,21 +272,26 @@ export function Galeria({
     return () => window.removeEventListener("keydown", tecla);
   });
 
-  if (fotos.length === 0 && videos.length === 0) return null;
+  if (itens.length === 0 && videos.length === 0) return null;
+
+  const abrirPdf = (id: string) => {
+    if (onAbrirAnexo) void onAbrirAnexo(idAnexo(id));
+  };
 
   const itensMenuFoto = (f: Foto): ItemMenuContexto[] => {
-    const itens: ItemMenuContexto[] = [
-      { rotulo: t("comum.baixar"), icone: Download, agir: () => onExportarFotos([f.id], false) },
-    ];
+    const pdf = ehPdf(f.id);
+    const itens: ItemMenuContexto[] = [];
+    if (pdf && onAbrirAnexo) itens.push({ rotulo: t("pdf.abrir"), icone: ExternalLink, agir: () => abrirPdf(f.id) });
+    itens.push({ rotulo: t("comum.baixar"), icone: Download, agir: () => onExportarFotos([f.id], false) });
     // "Baixar selecionadas" só aparece com seleção; inclui a foto clicada se ela não estiver marcada.
     if (selecionadas.length > 0) {
       const ids = selecionadas.includes(f.id) ? selecionadas : [...selecionadas, f.id];
       itens.push({ rotulo: t("fotos.baixar_selecionadas_n", { n: ids.length }), icone: Download, agir: () => onExportarFotos(ids, false) });
       itens.push({ rotulo: t("fotos.baixar_zip"), icone: Archive, agir: () => onExportarFotos(ids, true) });
     }
-    if (onGirarFotos) {
-      // Com seleção, gira todas as marcadas (e a clicada); sem seleção, só a clicada.
-      const alvo = selecionadas.length > 0 ? (selecionadas.includes(f.id) ? selecionadas : [...selecionadas, f.id]) : [f.id];
+    if (onGirarFotos && !pdf) {
+      // Com seleção, gira todas as marcadas (e a clicada); sem seleção, só a clicada. PDF não gira.
+      const alvo = (selecionadas.length > 0 ? (selecionadas.includes(f.id) ? selecionadas : [...selecionadas, f.id]) : [f.id]).filter((id) => !ehPdf(id));
       const n = alvo.length;
       itens.push({
         rotulo: n > 1 ? t("fotos.girar_direita_n", { n }) : t("fotos.girar_direita"),
@@ -265,15 +305,15 @@ export function Galeria({
       });
     }
     if (onCopiarArquivo) {
-      itens.push({ rotulo: t("menu_ctx.copiar"), icone: Copy, agir: () => onCopiarArquivo("photo", f.id) });
+      itens.push({ rotulo: t("menu_ctx.copiar"), icone: Copy, agir: () => (pdf ? onCopiarArquivo("attachment", idAnexo(f.id)) : onCopiarArquivo("photo", f.id)) });
     }
     if (onCopiarEnderecoDrive) {
       itens.push({ rotulo: t("menu_ctx.copiar_endereco"), icone: Link2, agir: () => onCopiarEnderecoDrive(f.fileId) });
     }
-    if (onCompartilharArquivo) {
+    if (onCompartilharArquivo && !pdf) {
       itens.push({ rotulo: t("menu_ctx.compartilhar"), icone: Share2, agir: () => onCompartilharArquivo("photo", f.id) });
     }
-    if (onImprimirFoto) {
+    if (onImprimirFoto && !pdf) {
       itens.push({ rotulo: t("menu_ctx.imprimir"), icone: Printer, agir: () => onImprimirFoto(f.id) });
     }
     return itens;
@@ -296,6 +336,8 @@ export function Galeria({
   const clicar = (f: Foto, i: number, e?: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
     const teclas = { ctrl: Boolean(e?.ctrlKey || e?.metaKey), shift: Boolean(e?.shiftKey) };
     if (!emSelecao && !teclas.ctrl && !teclas.shift) {
+      // Abrir também fixa a âncora: o próximo Shift + clique parte desta foto.
+      setAncora(f.id);
       setAberta(i);
       return;
     }
@@ -313,10 +355,14 @@ export function Galeria({
     return (
       <button type="button" onMouseDown={semTextoNoShift} onClick={(e) => clicar(f, i, e)} aria-label={nomes[f.id]} aria-pressed={emSelecao ? selecionadas.includes(f.id) : undefined} className={`shrink-0 cursor-pointer overflow-hidden bg-[var(--color-surface-muted)] ${classe}`}>
         {url ? (
-          <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <img src={url} alt="" loading="lazy" className={`h-full w-full object-cover ${ehPdf(f.id) ? "bg-white object-top" : ""}`} />
         ) : (
           <span className="flex h-full w-full items-center justify-center">
-            <ImagemIcone className="h-5 w-5 text-[var(--color-muted-foreground)]" aria-hidden="true" />
+            {ehPdf(f.id) ? (
+              <FileText className="h-5 w-5 text-[var(--color-muted-foreground)]" aria-hidden="true" />
+            ) : (
+              <ImagemIcone className="h-5 w-5 text-[var(--color-muted-foreground)]" aria-hidden="true" />
+            )}
           </span>
         )}
       </button>
@@ -324,7 +370,13 @@ export function Galeria({
   };
 
   const caixa = (f: Foto) => (
-    <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer" aria-label={`${t("fotos.selecionar")} ${nomes[f.id]}`} checked={selecionadas.includes(f.id)} onChange={() => marcar(f.id)} />
+    <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer" aria-label={`${t("fotos.selecionar")} ${nomes[f.id]}`} checked={selecionadas.includes(f.id)} onMouseDown={semTextoNoShift} onChange={() => {}} onClick={(e) => {
+      // Na caixinha, Shift marca o intervalo somando ao que já está; sem Shift, inverte só esta.
+      if (!e.shiftKey) return marcar(f.id);
+      const res = selecionarComTeclas(fotosFiltradas.map((x) => x.id), selecionadas, ancora, f.id, { ctrl: true, shift: true });
+      setMarcadas(res.selecionadas);
+      setAncora(res.ancora);
+    }} />
   );
 
   return (
@@ -360,7 +412,9 @@ export function Galeria({
               <span role="status" className="px-1 text-xs font-semibold">{t("fotos.selecionadas_n", { n: selecionadas.length })}</span>
               <BotaoIcone rotulo={t("fotos.baixar_originais")} icone={Download} onClick={() => void onExportarFotos(selecionadas, false)} />
               <BotaoIcone rotulo={t("fotos.baixar_zip")} icone={Archive} onClick={() => void onExportarFotos(selecionadas, true)} />
-              <BotaoIcone rotulo={t("fotos.mover_lixeira")} icone={Trash2} perigo onClick={() => apagar(selecionadas)} />
+              {selecionadas.some((id) => !ehPdf(id)) && (
+                <BotaoIcone rotulo={t("fotos.mover_lixeira")} icone={Trash2} perigo onClick={() => apagar(selecionadas)} />
+              )}
             </>
           )}
         </div>
@@ -384,6 +438,7 @@ export function Galeria({
             >
               {miniatura(f, i, "block aspect-square w-full")}
               <span className="absolute top-1.5 left-1.5 flex">{caixa(f)}</span>
+              {ehPdf(f.id) && <SeloPdf />}
               {driveConectado && (
                 <span className="pointer-events-none absolute right-1.5 bottom-1.5 flex">
                   <SeloDrive estado={estadoDriveFoto(f)} t={t} emMiniatura />
@@ -399,7 +454,10 @@ export function Galeria({
               {caixa(f)}
               {visao === "detalhes" && miniatura(f, i, "h-16 w-16 rounded-lg")}
               <button type="button" onMouseDown={semTextoNoShift} onClick={(e) => clicar(f, i, e)} className="min-w-0 flex-1 cursor-pointer text-left">
-                <span className="block truncate text-sm font-medium">{nomes[f.id]}</span>
+                <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+                  {ehPdf(f.id) && <FileText className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" aria-label="PDF" />}
+                  <span className="truncate">{nomes[f.id]}</span>
+                </span>
                 {visao === "detalhes" && <span className="block text-xs text-[var(--color-muted-foreground)]">{detalhe(f)}</span>}
               </button>
               {driveConectado && <SeloDrive estado={estadoDriveFoto(f)} t={t} />}
@@ -431,8 +489,9 @@ export function Galeria({
           <div className="flex items-center justify-between gap-3 pb-3">
             <span className="min-w-0 truncate text-sm font-semibold">{nomes[atual.id]}</span>
             <div className="flex gap-1">
+              {ehPdf(atual.id) && onAbrirAnexo && <BotaoIcone rotulo={t("pdf.abrir")} icone={ExternalLink} onClick={() => abrirPdf(atual.id)} />}
               <BotaoIcone rotulo={t("comum.baixar")} icone={Download} onClick={() => void onExportarFotos([atual.id], false)} />
-              <BotaoIcone rotulo={t("comum.excluir")} icone={Trash2} onClick={() => apagar([atual.id])} />
+              {!ehPdf(atual.id) && <BotaoIcone rotulo={t("comum.excluir")} icone={Trash2} onClick={() => apagar([atual.id])} />}
               <BotaoIcone rotulo={t("comum.fechar")} icone={X} onClick={() => setAberta(null)} />
             </div>
           </div>
@@ -450,7 +509,17 @@ export function Galeria({
           >
             <BotaoIcone rotulo={t("fotos.anterior")} icone={ChevronLeft} disabled={aberta === 0} onClick={() => setAberta(aberta - 1)} />
             <div className="flex h-full min-w-0 flex-1 items-center justify-center">
-              {grande ? <img src={grande} alt={nomes[atual.id]} draggable={false} className="max-h-full max-w-full object-contain" /> : <span className="text-sm">{t("comum.carregando")}</span>}
+              {grande ? (
+                <img
+                  src={grande}
+                  alt={nomes[atual.id]}
+                  draggable={false}
+                  onDoubleClick={() => ehPdf(atual.id) && abrirPdf(atual.id)}
+                  className={`max-h-full max-w-full object-contain ${ehPdf(atual.id) ? "bg-white" : ""}`}
+                />
+              ) : (
+                <span className="text-sm">{t("comum.carregando")}</span>
+              )}
             </div>
             <BotaoIcone rotulo={t("fotos.proxima")} icone={ChevronRight} disabled={aberta === fotosFiltradas.length - 1} onClick={() => setAberta(aberta + 1)} />
           </div>
@@ -459,5 +528,15 @@ export function Galeria({
       <MenuContexto estado={menuCtx} onFechar={() => setMenuCtx(null)} />
       <DuplaConfirmacao pedido={pedido} t={t} onFechar={() => setPedido(null)} />
     </div>
+  );
+}
+
+/** Selo no canto da miniatura que diferencia o PDF das fotos. */
+function SeloPdf() {
+  return (
+    <span className="pointer-events-none absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded bg-[#B3261E] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white shadow">
+      <FileText className="h-3 w-3" aria-hidden="true" />
+      PDF
+    </span>
   );
 }

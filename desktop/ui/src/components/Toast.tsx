@@ -8,6 +8,8 @@ export interface ItemToast {
   mensagem: string;
   tipo: TipoToast;
   duracaoMs: number;
+  /** Botão opcional no aviso (ex.: "Ver atualização"); fecha o aviso ao clicar. */
+  acao?: { rotulo: string; aoClicar: () => void };
 }
 
 const DURACAO_PADRAO_MS = 4500;
@@ -20,11 +22,16 @@ function emitir() {
   for (const fn of ouvintes) fn();
 }
 
-export function notificar(mensagem: string, tipo: TipoToast = "info", duracaoMs = DURACAO_PADRAO_MS): string {
+export function notificar(
+  mensagem: string,
+  tipo: TipoToast = "info",
+  duracaoMs = DURACAO_PADRAO_MS,
+  acao?: ItemToast["acao"],
+): string {
   const texto = mensagem.trim();
   if (!texto) return "";
   const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  listaAtual = [...listaAtual.slice(-(LIMITE_TOASTS - 1)), { id, mensagem: texto, tipo, duracaoMs }];
+  listaAtual = [...listaAtual.slice(-(LIMITE_TOASTS - 1)), { id, mensagem: texto, tipo, duracaoMs, acao }];
   emitir();
   return id;
 }
@@ -123,7 +130,21 @@ function ToastCartao({ item, fecharLabel }: { item: ItemToast; fecharLabel: stri
     >
       <div className="flex items-start gap-2.5 px-3.5 py-2.5">
         <Icone className={`mt-0.5 h-4 w-4 shrink-0 ${corIcone}`} aria-hidden="true" />
-        <p className="min-w-0 flex-1 text-xs leading-relaxed font-medium break-words">{item.mensagem}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs leading-relaxed font-medium break-words">{item.mensagem}</p>
+          {item.acao && (
+            <button
+              type="button"
+              onClick={() => {
+                item.acao?.aoClicar();
+                fecharToast(item.id);
+              }}
+              className="mt-1.5 cursor-pointer rounded-md bg-[var(--color-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--color-on-primary)] hover:opacity-90"
+            >
+              {item.acao.rotulo}
+            </button>
+          )}
+        </div>
         <span className="mt-0.5 shrink-0 text-[11px] font-medium tabular-nums text-[var(--color-muted-foreground)]">
           {segundos}s
         </span>

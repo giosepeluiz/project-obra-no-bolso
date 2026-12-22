@@ -12,21 +12,23 @@ import kotlinx.coroutines.withContext
 
 /** Cópia local da base de encastres. Uma base inválida nunca substitui a que já existe. */
 object BaseEncastres {
-    /** Arquivo público antigo: reserva para builds sem a API configurada. */
-    private const val URL_BASE = "https://drive.google.com/uc?export=download&id=1ALsXUeyBGaufyqIJ_IBWGNzydAvpcHW-"
-
     /**
      * API de encastres (Apps Script, só leitura). URL e chave vêm do build
      * (config/google.local.toml), nunca do código; a chave vai codificada (pode ter "#").
      */
     fun enderecoBase(url: String = de.arqueirover.obranobolso.BuildConfig.ENCASTRES_URL, chave: String = de.arqueirover.obranobolso.BuildConfig.ENCASTRES_KEY): URL {
-        if (url.isBlank() || chave.isBlank()) return URL(URL_BASE)
+        check(url.isNotBlank() && chave.isNotBlank()) { "Esta versão foi compilada sem o endereço da base de encastres." }
         val u = URL(url.trim())
         check(u.protocol == "https" && u.host == "script.google.com" && u.path.endsWith("/exec")) { "Endereço da base de encastres fora do permitido." }
         val k = java.net.URLEncoder.encode(chave.trim(), "UTF-8")
         return URL("https://script.google.com${u.path}?key=$k")
     }
-    private const val ARQUIVO = "base_encastres.json"
+    /**
+     * Cópia da API. O nome é novo de propósito: as cópias do JSON antigo (arquivo público
+     * no Drive) nunca mais são lidas e são apagadas na primeira leitura.
+     */
+    private const val ARQUIVO = "encastres_api.json"
+    private val ARQUIVOS_ANTIGOS = listOf("base_encastres.json", "base_encastres.anterior.json")
     private const val LISTA_IMPORTADA = "catalogo_equipamentos.txt"
     private const val UM_DIA = 24 * 3_600_000L
     private const val MAX_SALTOS = 5
@@ -37,7 +39,11 @@ object BaseEncastres {
         return url.protocol == "https" && (h.endsWith(".google.com") || h.endsWith(".googleusercontent.com"))
     }
 
-    private fun ficheiro(context: Context) = File(context.filesDir, ARQUIVO)
+    /** Só a cópia da API; as do JSON antigo são cache baixado (não são dados da pessoa) e saem. */
+    private fun ficheiro(context: Context): File {
+        ARQUIVOS_ANTIGOS.forEach { File(context.filesDir, it).delete() }
+        return File(context.filesDir, ARQUIVO)
+    }
 
     /** Quando a cópia foi atualizada; nulo se ainda não existe. */
     fun atualizadaEm(context: Context): Long? = ficheiro(context).takeIf { it.isFile }?.lastModified()
@@ -80,7 +86,7 @@ object BaseEncastres {
             check(Catalogo.lerBase(texto).isNotEmpty()) { "A base de encastres veio vazia ou mal formada." }
             val destino = ficheiro(context)
             if (destino.isFile && destino.readText() != texto) {
-                destino.copyTo(File(context.filesDir, "base_encastres.anterior.json"), overwrite = true)
+                destino.copyTo(File(context.filesDir, "encastres_api.anterior.json"), overwrite = true)
             }
             val provisorio = File(context.filesDir, "$ARQUIVO.tmp")
             provisorio.writeText(texto)

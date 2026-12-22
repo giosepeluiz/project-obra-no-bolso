@@ -35,9 +35,6 @@ pub struct ItemCatalogo {
     pub info: String,
 }
 
-/// Base antiga (arquivo público no Drive): reserva para builds sem a API configurada.
-pub const URL_BASE: &str = "https://drive.google.com/uc?export=download&id=1ALsXUeyBGaufyqIJ_IBWGNzydAvpcHW-";
-
 /// Endereço da API de encastres (Apps Script, só leitura) com a chave na consulta.
 /// A URL e a chave vêm do build (`config/google.local.toml`), nunca do código.
 /// Só aceita HTTPS em `script.google.com`; a chave é codificada (pode ter `#`, `&`…).

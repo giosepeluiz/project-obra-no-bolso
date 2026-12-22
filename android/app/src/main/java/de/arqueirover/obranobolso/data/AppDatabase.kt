@@ -23,7 +23,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DocumentoEntity::class,
         ExclusaoDriveEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -150,6 +150,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Obra guarda o link da pasta no Drive que vem da planilha. */
+        val MIGRACAO_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE obras ADD COLUMN linkPastaPlanilha TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var instancia: AppDatabase? = null
 
@@ -161,7 +168,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "obra_no_bolso.db"
                 )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8, MIGRACAO_8_9, MIGRACAO_9_10, MIGRACAO_10_11, MIGRACAO_11_12, MIGRACAO_12_13)
+                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8, MIGRACAO_8_9, MIGRACAO_9_10, MIGRACAO_10_11, MIGRACAO_11_12, MIGRACAO_12_13, MIGRACAO_13_14)
                     .build()
                 instancia = nova
                 nova

@@ -560,6 +560,11 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
             local.conclusao.clone()
         },
         planilha: local.planilha.clone().or_else(|| remoto.planilha.clone()),
+        link_pasta_planilha: if remoto_mais_novo {
+            remoto.link_pasta_planilha.clone().or_else(|| local.link_pasta_planilha.clone())
+        } else {
+            local.link_pasta_planilha.clone().or_else(|| remoto.link_pasta_planilha.clone())
+        },
         excluido_em: local.excluido_em.clone().or_else(|| remoto.excluido_em.clone()),
         // Ciclo e arquivamento andam juntos e vêm do lado com o evento mais recente
         // (desarquivar/restaurar mexe no ciclo; arquivar, na data de arquivo).

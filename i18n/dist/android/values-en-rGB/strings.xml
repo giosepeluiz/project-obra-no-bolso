@@ -53,6 +53,8 @@
     <string name="arquivo_vazio" formatted="false">No archived jobs.</string>
     <string name="atualizacao_atualizada" formatted="false">You are on the latest version.</string>
     <string name="atualizacao_automatica" formatted="false">Automatic updates</string>
+    <string name="atualizacao_aviso_nova" formatted="false">New version {v} available.</string>
+    <string name="atualizacao_aviso_nova_android" formatted="false">New version {v} available. Install it in Settings › Updates.</string>
     <string name="atualizacao_baixando" formatted="false">Downloading and verifying…</string>
     <string name="atualizacao_baixar_instalar" formatted="false">Download and update</string>
     <string name="atualizacao_disponivel" formatted="false">New version available</string>
@@ -61,6 +63,7 @@
     <string name="atualizacao_notas" formatted="false">Release notes</string>
     <string name="atualizacao_sem_release" formatted="false">No published release found yet.</string>
     <string name="atualizacao_ultima_verificacao" formatted="false">Last checked</string>
+    <string name="atualizacao_ver" formatted="false">See update</string>
     <string name="atualizacao_verificando" formatted="false">Checking…</string>
     <string name="atualizacao_verificar" formatted="false">Check for updates</string>
     <string name="bandeja_acesso" formatted="false">Access</string>
@@ -186,19 +189,42 @@
     <string name="conferencia_cliente_acompanhou" formatted="false">Client attended the templating</string>
     <string name="conferencia_cliente_aprovou_medidas" formatted="false">Client approved all measurements</string>
     <string name="conferencia_cliente_forneceu_projeto" formatted="false">Client provided project drawings</string>
+    <string name="conferencia_conferido" formatted="false">Checked</string>
+    <string name="conferencia_depois" formatted="false">Later</string>
+    <string name="conferencia_desmarcar" formatted="false">Tap to uncheck</string>
+    <string name="conferencia_dica_acesso_obra" formatted="false">See how the stone gets in and whether it fits through the doors.</string>
+    <string name="conferencia_dica_acessorios_bancada" formatted="false">Ask about soap dispenser, waste disposer and water filter.</string>
+    <string name="conferencia_dica_centro_equipamentos" formatted="false">Mark the centre of each appliance on the worktop.</string>
+    <string name="conferencia_dica_elevadores_escadas" formatted="false">Measure the lift and stairs if the stone goes upstairs.</string>
+    <string name="conferencia_dica_equipamentos" formatted="false">Note make and model of each appliance for the cutout.</string>
+    <string name="conferencia_dica_estacionamento" formatted="false">Confirm where the lorry can stop to unload.</string>
+    <string name="conferencia_dica_fotos_obra" formatted="false">Take overall photos and one of each detail.</string>
+    <string name="conferencia_dica_medidas" formatted="false">Measure walls and corners with the ruler and check they are square.</string>
+    <string name="conferencia_dica_modulos_moveis" formatted="false">Check the units are fitted, level and in their final place.</string>
+    <string name="conferencia_dica_rasgos_rebaixo" formatted="false">Note grooves, drainer recess and any holes requested.</string>
+    <string name="conferencia_dica_rodatampos_forras" formatted="false">Confirm the upstand height and where the cladding goes.</string>
+    <string name="conferencia_dica_tomadas" formatted="false">Check sockets and switches where the stone goes.</string>
     <string name="conferencia_elevadores_escadas" formatted="false">Lifts and stairs</string>
     <string name="conferencia_equipamentos" formatted="false">Appliances</string>
     <string name="conferencia_estacionamento" formatted="false">Parking</string>
     <string name="conferencia_falta" formatted="false">Missing</string>
+    <string name="conferencia_falta_grupo" formatted="false">Still to do</string>
+    <string name="conferencia_feitos" formatted="false">Already checked ({n})</string>
     <string name="conferencia_fotos_obra" formatted="false">Site photos</string>
     <string name="conferencia_grupo_acabamentos" formatted="false">Finishes and appliances</string>
     <string name="conferencia_grupo_bancada" formatted="false">Worktop and measurements</string>
     <string name="conferencia_grupo_cliente" formatted="false">Client</string>
     <string name="conferencia_grupo_logistica" formatted="false">Logistics and access</string>
     <string name="conferencia_grupo_outros" formatted="false">Other</string>
+    <string name="conferencia_guia_falta" formatted="false">{n} of {t} still to check</string>
+    <string name="conferencia_guia_falta_um" formatted="false">1 of {t} still to check</string>
+    <string name="conferencia_guia_titulo" formatted="false">Before leaving the site</string>
+    <string name="conferencia_guia_tudo" formatted="false">Everything checked</string>
+    <string name="conferencia_guia_tudo_sub" formatted="false">You can leave: nothing was left behind.</string>
     <string name="conferencia_medidas" formatted="false">Measurements</string>
     <string name="conferencia_modulos_moveis" formatted="false">Cabinet modules</string>
     <string name="conferencia_na" formatted="false">N/A</string>
+    <string name="conferencia_proximo" formatted="false">Next step</string>
     <string name="conferencia_rasgos_rebaixo" formatted="false">Drainer grooves and recess</string>
     <string name="conferencia_regua" formatted="false">Ruler &amp; dimensions</string>
     <string name="conferencia_rodatampos_forras" formatted="false">Upstands and cladding</string>
@@ -565,6 +591,7 @@
     <string name="notas_ver_video" formatted="false">Watch video</string>
     <string name="obra_origem_android" formatted="false">Created on phone</string>
     <string name="obra_origem_pc" formatted="false">Created on PC</string>
+    <string name="pdf_abrir" formatted="false">Open PDF</string>
     <string name="personalizar_abas_desc" formatted="false">Where Photos, Notes, Appliances and the other sections go when a job is open. Applies to this computer only.</string>
     <string name="personalizar_abas_direita" formatted="false">Bar on the right</string>
     <string name="personalizar_abas_titulo" formatted="false">Job sections</string>
@@ -662,8 +689,13 @@
     <string name="priv_saida_texto" formatted="false">Downloading a photo saves a copy to Pictures/Obra no Bolso, visible to other apps with photo access. Sharing to WhatsApp hands a copy to WhatsApp; from then on its own rules apply.</string>
     <string name="priv_saida_titulo" formatted="false">What leaves the app only by your choice</string>
     <string name="privacidade_resumo" formatted="false">Obra no Bolso has no backend server and collects no personal data, telemetry or ads. Everything stays stored locally on this device. If you choose to connect your Google account, files are uploaded straight to your own Google Drive using the minimal drive.file scope. You can export or delete local data in Settings. The cut-out list is downloaded from Google Drive once a day, without sending any of your data.</string>
+    <string name="processando_download" formatted="false">Preparing the download…</string>
+    <string name="projeto_obra_abrir_drive" formatted="false">Open in Drive</string>
     <string name="projeto_obra_digitalizar" formatted="false">Scan plans</string>
     <string name="projeto_obra_explicacao_pc" formatted="false">Printed plans found at the job and scanned on the phone.</string>
+    <string name="projeto_obra_pasta_drive" formatted="false">Job folder in Drive</string>
+    <string name="projeto_obra_pasta_drive_sub" formatted="false">Link from the spreadsheet, with the orders and the job files.</string>
+    <string name="projeto_obra_sem_navegador" formatted="false">No app on this device can open the link.</string>
     <string name="projeto_obra_titulo" formatted="false">On-site plans</string>
     <string name="projeto_obra_vazio" formatted="false">No on-site plans yet. If there are printed plans at the job that were not sent by email, scan them here with the middle button.</string>
     <string name="projeto_obra_vazio_pc" formatted="false">No on-site plans. If there are printed plans at the job that were not sent by email, scan them on the phone in Attachments → On-site plans; they will show up here.</string>

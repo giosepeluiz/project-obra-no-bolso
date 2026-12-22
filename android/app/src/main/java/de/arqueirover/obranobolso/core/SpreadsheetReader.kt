@@ -30,6 +30,21 @@ data class CelulaPlanilha(
 
 data class AbaPlanilha(val titulo: String, val linhas: List<List<CelulaPlanilha>>)
 
+/** Regras puras da planilha, testáveis sem Android. */
+object RegrasPlanilha {
+    /** Aceita só um link https do Google Drive (pasta da obra na coluna LINK); devolve nulo para o resto. */
+    fun linkPastaDrive(url: String?): String? {
+        val bruto = url?.trim().orEmpty()
+        if (bruto.isEmpty()) return null
+        val uri = runCatching { java.net.URI(bruto) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        val ok = uri.scheme.equals("https", ignoreCase = true) &&
+            (host == "drive.google.com" || host == "docs.google.com") &&
+            uri.rawUserInfo == null
+        return if (ok) bruto else null
+    }
+}
+
 data class LinhaObraPlanilha(
     val aba: String,
     val linhaNumero: Int,
@@ -55,6 +70,8 @@ data class LinhaObraPlanilha(
     val apartamentoNegrito: String?,
     val linkMorada: String?,
     val notas: List<NotaPlanilha>,
+    /** Pasta da obra no Google Drive (coluna LINK). */
+    val linkPasta: String? = null,
 )
 
 data class ResumoLeituraPlanilha(
@@ -482,6 +499,7 @@ object LeitorPlanilha {
                     morada = moradaLimpa,
                     apartamentoNegrito = moradaCell?.negritoTrecho,
                     linkMorada = linkMoradaFinal,
+                    linkPasta = RegrasPlanilha.linkPastaDrive(linkCell?.hiperlink),
                     notas = notas,
                 ),
             )
@@ -720,12 +738,19 @@ object LeitorPlanilha {
             val foNorm = removerAcentosMaiusculo(linha.fo)
             val cliNorm = removerAcentosMaiusculo(linha.cliente)
             val dataNorm = removerAcentosMaiusculo(linha.diaBloco)
-            val jaExiste = existentes.any { o ->
+            val jaExiste = existentes.firstOrNull { o ->
                 o.id == idDet ||
                     (foNorm.isNotEmpty() && removerAcentosMaiusculo(o.fo) == foNorm && removerAcentosMaiusculo(o.cliente) == cliNorm) ||
                     (cliNorm.isNotEmpty() && dataNorm.isNotEmpty() && removerAcentosMaiusculo(o.cliente) == cliNorm && removerAcentosMaiusculo(o.dataVisita) == dataNorm)
             }
-            if (jaExiste) continue
+            if (jaExiste != null) {
+                // Obra já importada: só acompanha o link da pasta, que pode ter sido posto depois na planilha.
+                val link = linha.linkPasta.orEmpty()
+                if (link.isNotEmpty() && jaExiste.linkPastaPlanilha != link) {
+                    db.obraDao().salvar(jaExiste.copy(linkPastaPlanilha = link))
+                }
+                continue
+            }
 
             val clienteSeguro = if (linha.cliente.isBlank() && linha.fo.isBlank()) {
                 "Linha ${linha.linhaNumero}"
@@ -753,6 +778,7 @@ object LeitorPlanilha {
                 soPlanilha = true,
                 idFixo = idDet,
             )
+            linha.linkPasta?.let { db.obraDao().salvar(criada.copy(linkPastaPlanilha = it)) }
             val agora = RegrasLocal.agoraIsoUtc()
             for ((i, np) in linha.notas.withIndex()) {
                 db.obraDao().salvarNota(

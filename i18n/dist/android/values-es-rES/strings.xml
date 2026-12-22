@@ -53,6 +53,8 @@
     <string name="arquivo_vazio" formatted="false">No hay obras archivadas.</string>
     <string name="atualizacao_atualizada" formatted="false">Estás en la versión más reciente.</string>
     <string name="atualizacao_automatica" formatted="false">Actualización automática</string>
+    <string name="atualizacao_aviso_nova" formatted="false">Nueva versión {v} disponible.</string>
+    <string name="atualizacao_aviso_nova_android" formatted="false">Nueva versión {v} disponible. Instálela en Ajustes › Actualizaciones.</string>
     <string name="atualizacao_baixando" formatted="false">Descargando y verificando…</string>
     <string name="atualizacao_baixar_instalar" formatted="false">Descargar y actualizar</string>
     <string name="atualizacao_disponivel" formatted="false">Nueva versión disponible</string>
@@ -61,6 +63,7 @@
     <string name="atualizacao_notas" formatted="false">Novedades de esta versión</string>
     <string name="atualizacao_sem_release" formatted="false">Todavía no hay ninguna versión publicada.</string>
     <string name="atualizacao_ultima_verificacao" formatted="false">Última comprobación</string>
+    <string name="atualizacao_ver" formatted="false">Ver actualización</string>
     <string name="atualizacao_verificando" formatted="false">Comprobando…</string>
     <string name="atualizacao_verificar" formatted="false">Buscar actualizaciones</string>
     <string name="bandeja_acesso" formatted="false">Acceso</string>
@@ -186,19 +189,42 @@
     <string name="conferencia_cliente_acompanhou" formatted="false">El cliente acompañó la medición</string>
     <string name="conferencia_cliente_aprovou_medidas" formatted="false">El cliente aprobó todas las medidas</string>
     <string name="conferencia_cliente_forneceu_projeto" formatted="false">El cliente proporcionó el proyecto de obra</string>
+    <string name="conferencia_conferido" formatted="false">Revisado</string>
+    <string name="conferencia_depois" formatted="false">Después</string>
+    <string name="conferencia_desmarcar" formatted="false">Toca para desmarcar</string>
+    <string name="conferencia_dica_acesso_obra" formatted="false">Mira por dónde entra la piedra y si pasa por las puertas.</string>
+    <string name="conferencia_dica_acessorios_bancada" formatted="false">Pregunta por dosificador, triturador y filtro de agua.</string>
+    <string name="conferencia_dica_centro_equipamentos" formatted="false">Marca el centro de cada equipo en la encimera.</string>
+    <string name="conferencia_dica_elevadores_escadas" formatted="false">Mide el ascensor y las escaleras si la piedra sube de planta.</string>
+    <string name="conferencia_dica_equipamentos" formatted="false">Anota marca y modelo de cada equipo para el hueco.</string>
+    <string name="conferencia_dica_estacionamento" formatted="false">Confirma dónde puede parar el camión para descargar.</string>
+    <string name="conferencia_dica_fotos_obra" formatted="false">Haz fotos generales y de cada detalle de la obra.</string>
+    <string name="conferencia_dica_medidas" formatted="false">Mide paredes y esquinas con la regla y comprueba la escuadra.</string>
+    <string name="conferencia_dica_modulos_moveis" formatted="false">Comprueba que los módulos están montados, nivelados y en su sitio.</string>
+    <string name="conferencia_dica_rasgos_rebaixo" formatted="false">Anota ranuras, rebaje escurridor y taladros pedidos.</string>
+    <string name="conferencia_dica_rodatampos_forras" formatted="false">Confirma la altura de los copetes y dónde van los forros.</string>
+    <string name="conferencia_dica_tomadas" formatted="false">Revisa enchufes e interruptores en la zona de la piedra.</string>
     <string name="conferencia_elevadores_escadas" formatted="false">Ascensores y escaleras</string>
     <string name="conferencia_equipamentos" formatted="false">Equipos</string>
     <string name="conferencia_estacionamento" formatted="false">Aparcamiento</string>
     <string name="conferencia_falta" formatted="false">Falta</string>
+    <string name="conferencia_falta_grupo" formatted="false">Lo que falta</string>
+    <string name="conferencia_feitos" formatted="false">Ya revisados ({n})</string>
     <string name="conferencia_fotos_obra" formatted="false">Fotos de la obra</string>
     <string name="conferencia_grupo_acabamentos" formatted="false">Acabados y electrodomésticos</string>
     <string name="conferencia_grupo_bancada" formatted="false">Encimera y medidas</string>
     <string name="conferencia_grupo_cliente" formatted="false">Cliente</string>
     <string name="conferencia_grupo_logistica" formatted="false">Logística y acceso</string>
     <string name="conferencia_grupo_outros" formatted="false">Otros</string>
+    <string name="conferencia_guia_falta" formatted="false">Faltan {n} de {t} por revisar</string>
+    <string name="conferencia_guia_falta_um" formatted="false">Falta 1 de {t} por revisar</string>
+    <string name="conferencia_guia_titulo" formatted="false">Antes de salir de la obra</string>
+    <string name="conferencia_guia_tudo" formatted="false">Todo revisado</string>
+    <string name="conferencia_guia_tudo_sub" formatted="false">Puedes salir tranquilo: no quedó nada pendiente.</string>
     <string name="conferencia_medidas" formatted="false">Medidas</string>
     <string name="conferencia_modulos_moveis" formatted="false">Módulos de los muebles</string>
     <string name="conferencia_na" formatted="false">N/A</string>
+    <string name="conferencia_proximo" formatted="false">Siguiente paso</string>
     <string name="conferencia_rasgos_rebaixo" formatted="false">Ranuras y rebaje escurridor</string>
     <string name="conferencia_regua" formatted="false">Regla y medidas</string>
     <string name="conferencia_rodatampos_forras" formatted="false">Copetes y revestimientos</string>
@@ -565,6 +591,7 @@
     <string name="notas_ver_video" formatted="false">Ver vídeo</string>
     <string name="obra_origem_android" formatted="false">Creada en móvil</string>
     <string name="obra_origem_pc" formatted="false">Creada en PC</string>
+    <string name="pdf_abrir" formatted="false">Abrir PDF</string>
     <string name="personalizar_abas_desc" formatted="false">Dónde van Fotos, Notas, Equipos y las demás secciones cuando una obra está abierta. Solo para este ordenador.</string>
     <string name="personalizar_abas_direita" formatted="false">Barra a la derecha</string>
     <string name="personalizar_abas_titulo" formatted="false">Secciones de la obra</string>
@@ -662,8 +689,13 @@
     <string name="priv_saida_texto" formatted="false">Descargar una foto guarda una copia en Imágenes/Obra no Bolso, visible para otras apps con acceso a las fotos. Enviar a WhatsApp entrega una copia a WhatsApp; a partir de ahí valen sus reglas.</string>
     <string name="priv_saida_titulo" formatted="false">Lo que sale de la app solo por ti</string>
     <string name="privacidade_resumo" formatted="false">Obra no Bolso no tiene servidor propio ni recopila datos personales, telemetría ni anuncios. Todo se guarda localmente en este dispositivo. Si decides conectar tu cuenta Google, los archivos se suben directamente a tu propio Google Drive con el permiso mínimo drive.file. Puedes exportar o borrar los datos locales en Configuración. La lista de encastres se descarga de Google Drive una vez al día, sin enviar datos suyos.</string>
+    <string name="processando_download" formatted="false">Preparando la descarga…</string>
+    <string name="projeto_obra_abrir_drive" formatted="false">Abrir en Drive</string>
     <string name="projeto_obra_digitalizar" formatted="false">Digitalizar proyecto</string>
     <string name="projeto_obra_explicacao_pc" formatted="false">Proyectos impresos encontrados en la obra y digitalizados en el móvil.</string>
+    <string name="projeto_obra_pasta_drive" formatted="false">Carpeta de la obra en Drive</string>
+    <string name="projeto_obra_pasta_drive_sub" formatted="false">Enlace de la hoja de cálculo, con los pedidos y los archivos de la obra.</string>
+    <string name="projeto_obra_sem_navegador" formatted="false">No hay ninguna app para abrir el enlace en este dispositivo.</string>
     <string name="projeto_obra_titulo" formatted="false">Proyecto en obra</string>
     <string name="projeto_obra_vazio" formatted="false">Aún no hay proyecto en obra. Si en la obra hay un proyecto impreso que no se envió por correo, digitalízalo aquí con el botón central.</string>
     <string name="projeto_obra_vazio_pc" formatted="false">No hay proyecto en obra. Si en la obra hay un proyecto impreso que no se envió por correo, digitalízalo en el móvil en Adjuntos → Proyecto en obra; aparecerá aquí.</string>

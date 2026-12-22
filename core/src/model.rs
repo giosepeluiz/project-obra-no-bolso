@@ -625,6 +625,9 @@ pub struct Obra {
     pub conclusao: ConclusaoObra,
     #[serde(default, rename = "spreadsheet", alias = "planilha")]
     pub planilha: Option<OrigemPlanilhaObra>,
+    /// Link da pasta da obra no Google Drive, lido da coluna LINK da planilha (só leitura).
+    #[serde(default, rename = "sheetFolderLink", skip_serializing_if = "Option::is_none")]
+    pub link_pasta_planilha: Option<String>,
     #[serde(default, rename = "deletedAt", alias = "excluidoEm")]
     pub excluido_em: Option<String>,
     /// Início do ciclo Obras → Arquivo → Lixeira (criação ou última restauração).

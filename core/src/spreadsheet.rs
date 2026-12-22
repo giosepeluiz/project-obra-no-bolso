@@ -732,6 +732,14 @@ fn separar_telefone_e_contato(bruto: &str) -> (String, String) {
     (tel, contato)
 }
 
+/// Aceita só um link https do Google Drive (pasta da obra na coluna LINK); o resto é ignorado.
+pub fn link_pasta_drive(url: &str) -> Option<String> {
+    let u = Url::parse(url.trim()).ok()?;
+    let host = u.host_str()?;
+    (u.scheme() == "https" && (host == "drive.google.com" || host == "docs.google.com") && u.username().is_empty() && u.password().is_none())
+        .then(|| u.to_string())
+}
+
 pub fn extrair_link_seguro(cell: &CellDataApi) -> Option<String> {
     let candidatos = cell
         .hyperlink
@@ -1274,4 +1282,35 @@ pub fn id_deterministico_planilha(
     let hash = Sha256::digest(chave.as_bytes());
     let hex: String = hash.iter().take(12).map(|b| format!("{b:02x}")).collect();
     format!("sheet-{hex}")
+}
+
+#[cfg(test)]
+mod testes_link_pasta {
+    use super::link_pasta_drive;
+
+    #[test]
+    fn aceita_so_pasta_do_google_drive_em_https() {
+        let ok = "https://drive.google.com/drive/folders/1AbC_dEf-123?usp=sharing";
+        assert_eq!(link_pasta_drive(ok).as_deref(), Some(ok));
+        assert!(link_pasta_drive("  https://drive.google.com/drive/folders/x  ").is_some());
+        assert!(link_pasta_drive("https://docs.google.com/document/d/abc").is_some());
+    }
+
+    #[test]
+    fn recusa_link_estranho_de_proposito() {
+        for ruim in [
+            "",
+            "   ",
+            "http://drive.google.com/drive/folders/x",
+            "https://drive.google.com.exemplo.net/drive/folders/x",
+            "https://exemplo.net/drive.google.com",
+            "https://usuario:senha@drive.google.com/drive/folders/x",
+            "javascript:alert(1)",
+            "file:///C:/Windows",
+            "drive.google.com/drive/folders/x",
+            "https://maps.google.com/?q=38.7,-9.1",
+        ] {
+            assert_eq!(link_pasta_drive(ruim), None, "{ruim}");
+        }
+    }
 }

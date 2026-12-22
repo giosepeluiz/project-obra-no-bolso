@@ -834,4 +834,36 @@
     <string name="personalizar_equip_base_baixada" formatted="false">Database downloaded on this device</string>
     <string name="personalizar_equip_base_atualizando" formatted="false">Updating the database</string>
     <string name="personalizar_equip_base_vazia" formatted="false">Database not downloaded yet</string>
+    <string name="processando_download" formatted="false">Preparing the download…</string>
+    <string name="pdf_abrir" formatted="false">Open PDF</string>
+    <string name="conferencia_guia_titulo" formatted="false">Before leaving the site</string>
+    <string name="conferencia_guia_falta" formatted="false">{n} of {t} still to check</string>
+    <string name="conferencia_guia_falta_um" formatted="false">1 of {t} still to check</string>
+    <string name="conferencia_guia_tudo" formatted="false">Everything checked</string>
+    <string name="conferencia_guia_tudo_sub" formatted="false">You can leave: nothing was left behind.</string>
+    <string name="conferencia_proximo" formatted="false">Next step</string>
+    <string name="conferencia_conferido" formatted="false">Checked</string>
+    <string name="conferencia_depois" formatted="false">Later</string>
+    <string name="conferencia_falta_grupo" formatted="false">Still to do</string>
+    <string name="conferencia_feitos" formatted="false">Already checked ({n})</string>
+    <string name="conferencia_desmarcar" formatted="false">Tap to uncheck</string>
+    <string name="conferencia_dica_medidas" formatted="false">Measure walls and corners with the ruler and check they are square.</string>
+    <string name="conferencia_dica_modulos_moveis" formatted="false">Check the units are fitted, level and in their final place.</string>
+    <string name="conferencia_dica_centro_equipamentos" formatted="false">Mark the centre of each appliance on the worktop.</string>
+    <string name="conferencia_dica_rodatampos_forras" formatted="false">Confirm the upstand height and where the cladding goes.</string>
+    <string name="conferencia_dica_rasgos_rebaixo" formatted="false">Note grooves, drainer recess and any holes requested.</string>
+    <string name="conferencia_dica_acessorios_bancada" formatted="false">Ask about soap dispenser, waste disposer and water filter.</string>
+    <string name="conferencia_dica_tomadas" formatted="false">Check sockets and switches where the stone goes.</string>
+    <string name="conferencia_dica_equipamentos" formatted="false">Note make and model of each appliance for the cutout.</string>
+    <string name="conferencia_dica_fotos_obra" formatted="false">Take overall photos and one of each detail.</string>
+    <string name="conferencia_dica_acesso_obra" formatted="false">See how the stone gets in and whether it fits through the doors.</string>
+    <string name="conferencia_dica_elevadores_escadas" formatted="false">Measure the lift and stairs if the stone goes upstairs.</string>
+    <string name="conferencia_dica_estacionamento" formatted="false">Confirm where the lorry can stop to unload.</string>
+    <string name="projeto_obra_pasta_drive" formatted="false">Job folder in Drive</string>
+    <string name="projeto_obra_pasta_drive_sub" formatted="false">Link from the spreadsheet, with the orders and the job files.</string>
+    <string name="projeto_obra_abrir_drive" formatted="false">Open in Drive</string>
+    <string name="projeto_obra_sem_navegador" formatted="false">No app on this device can open the link.</string>
+    <string name="atualizacao_aviso_nova" formatted="false">New version {v} available.</string>
+    <string name="atualizacao_ver" formatted="false">See update</string>
+    <string name="atualizacao_aviso_nova_android" formatted="false">New version {v} available. Install it in Settings › Updates.</string>
 </resources>

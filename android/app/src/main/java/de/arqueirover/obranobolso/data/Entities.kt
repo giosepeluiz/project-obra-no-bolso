@@ -52,6 +52,8 @@ data class ObraEntity(
     @ColumnInfo(defaultValue = "0") val sincronizadaVersao: Long = 0L,
     @ColumnInfo(defaultValue = "") val origem: String = "",
     @ColumnInfo(defaultValue = "0") val soPlanilha: Boolean = false,
+    /** Link da pasta da obra no Google Drive, lido da coluna LINK da planilha (vazio = não há). */
+    @ColumnInfo(defaultValue = "") val linkPastaPlanilha: String = "",
 )
 
 @Entity(tableName = "fotos")

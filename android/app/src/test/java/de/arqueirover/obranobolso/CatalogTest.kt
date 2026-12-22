@@ -26,6 +26,8 @@ class CatalogoTest {
         val u = de.arqueirover.obranobolso.core.BaseEncastres.enderecoBase("https://script.google.com/macros/s/ABC/exec", "#a&b#")
         assertEquals("https://script.google.com/macros/s/ABC/exec?key=%23a%26b%23", u.toString())
         assertTrue(runCatching { de.arqueirover.obranobolso.core.BaseEncastres.enderecoBase("https://evil.com/macros/s/ABC/exec", "k") }.isFailure)
+        // Sem a API configurada não há reserva: o JSON antigo foi abandonado.
+        assertTrue(runCatching { de.arqueirover.obranobolso.core.BaseEncastres.enderecoBase("", "") }.isFailure)
     }
 
     @Test

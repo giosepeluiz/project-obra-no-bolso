@@ -13,7 +13,7 @@ import { CampoSugestoes } from "./SuggestionsField";
 import { CatalogoJanela } from "./CatalogDialog";
 import { filtrar, marcasDe, normalizar, unicos } from "./catalogSearch";
 import { CATEGORIA_APP, camposDoItem, nomeEquipamento } from "./applianceName";
-import { Anexos } from "./Attachments";
+import { Anexos, type AcoesAnexo } from "./Attachments";
 import { SECOES, secaoDe } from "./applianceGroups";
 import {
   BotaoIcone, DuplaConfirmacao, MenuAcao, Modal, SeloDrive, Vazio,
@@ -35,6 +35,8 @@ interface Props {
   onAdicionarNota?: (tipo: TipoNota, texto: string, comoAcesso: boolean) => Promise<Obra | void>;
   onEditarNota?: (notaId: string, texto: string) => Promise<void>;
   onLerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
+  /** Abrir, baixar e copiar os PDFs digitalizados nos equipamentos. */
+  acoesAnexo?: AcoesAnexo;
   catalogo: ApiCatalogo;
   onExcluirEquipamento: (eqId: string) => Promise<void>;
   onAbrirGerenciarCategorias: () => void;
@@ -338,7 +340,7 @@ export function EquipamentosPainel(props: Props) {
             return (
               <section key={`pdf-${e.id}`} className="space-y-1.5">
                 <h4 className="text-xs font-semibold text-[var(--color-muted-foreground)]">{nomeEquipamento(e.brand, e.model, e.cutoutSize, e.reference, e.category) || e.label}</h4>
-                <Anexos obraId={obra.id} anexos={pdfs} idioma={idioma} ler={props.onLerMiniaturaAnexo} />
+                <Anexos obraId={obra.id} anexos={pdfs} idioma={idioma} ler={props.onLerMiniaturaAnexo} {...props.acoesAnexo} />
               </section>
             );
           })}

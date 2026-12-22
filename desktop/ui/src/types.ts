@@ -264,6 +264,8 @@ export interface Obra {
   driveJobJsonId?: string | null;
   syncedVersion?: number;
   spreadsheetOnly?: boolean;
+  /** Link da pasta da obra no Google Drive, vindo da coluna LINK da planilha. */
+  sheetFolderLink?: string | null;
   schema: number;
   id: string;
   type: TipoObra;

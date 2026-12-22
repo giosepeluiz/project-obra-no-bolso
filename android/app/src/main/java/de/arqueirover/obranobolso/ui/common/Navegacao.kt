@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.common
 
+import androidx.compose.ui.draw.blur
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -116,6 +117,9 @@ private fun <T> molaFirme() = spring<T>(dampingRatio = Spring.DampingRatioLowBou
 fun BandejaInferior(itens: List<ItemBandeja>, umaLinha: Boolean, chaveEstado: String = "bandeja") {
     var aberta by rememberSaveable(chaveEstado) { mutableStateOf(false) }
     val temSegunda = !umaLinha && itens.size > ITENS_POR_LINHA
+    // A bandeja começa sempre recolhida; se a seção ativa estiver escondida na segunda linha,
+    // a seta da pega fica na cor de destaque para mostrar que há algo ativo ali.
+    val ativoEscondido = temSegunda && !aberta && itens.drop(ITENS_POR_LINHA).any { it.selecionado }
     val arrasto = rememberDraggableState { }
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -145,7 +149,7 @@ fun BandejaInferior(itens: List<ItemBandeja>, umaLinha: Boolean, chaveEstado: St
                     Icon(
                         Icons.Rounded.KeyboardArrowUp,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (ativoEscondido) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp).rotate(giro),
                     )
                 }
@@ -171,9 +175,6 @@ fun BandejaInferior(itens: List<ItemBandeja>, umaLinha: Boolean, chaveEstado: St
             Spacer(Modifier.height(4.dp))
         }
     }
-    // Se o item ativo estiver na segunda linha, ela abre sozinha para mostrar onde a pessoa está.
-    val ativoNaSegunda = itens.drop(ITENS_POR_LINHA).any { it.selecionado }
-    LaunchedEffect(ativoNaSegunda) { if (ativoNaSegunda && temSegunda) aberta = true }
 }
 
 @Composable
@@ -311,6 +312,21 @@ class CamadaRadial {
     var centroBotao by mutableStateOf(Offset.Zero)
     fun abrir(quem: String, lista: List<OpcaoBalao>) { dono = quem; opcoes = lista }
     fun fechar() { opcoes = null }
+    val aberta: Boolean get() = opcoes != null
+}
+
+/** O desfoque só existe a partir do Android 12; antes, o menu escurece o fundo como antes. */
+private val TEM_DESFOQUE = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+
+/**
+ * Desfoca a tela por trás do menu em leque (vai no Scaffold). A partir do Android 12 o
+ * fundo fica desfocado em vez de escuro; o raio anima para não dar um salto.
+ */
+@Composable
+fun Modifier.desfocadoPor(camada: CamadaRadial): Modifier {
+    if (!TEM_DESFOQUE) return this
+    val raio by animateDpAsState(if (camada.aberta) 6.dp else 0.dp, tween(200), label = "desfoqueRadial")
+    return if (raio > 0.dp) this.blur(raio) else this
 }
 
 @Composable
@@ -378,7 +394,8 @@ private fun MenuRadial(opcoes: List<OpcaoBalao>, centro: Offset, onFechar: () ->
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.42f * fundo.value))
+                // Com desfoque, só um véu leve para o contraste; sem ele (Android 11 ou antes), o escuro de sempre.
+                .background(Color.Black.copy(alpha = (if (TEM_DESFOQUE) 0.12f else 0.42f) * fundo.value))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onFechar),
         ) {
             // O próprio botão, por cima do escuro, agora como X para fechar.

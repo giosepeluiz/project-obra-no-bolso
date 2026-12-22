@@ -129,6 +129,7 @@ pub fn criar_obra(
         drive_obra_json_id: None,
         sincronizada_versao: 0,
         planilha: None,
+        link_pasta_planilha: None,
         excluido_em: None,
         so_planilha: false,
         spreadsheet_key: None,

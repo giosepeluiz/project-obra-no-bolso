@@ -1,7 +1,7 @@
 // Tela de uma obra: cabeçalho com as ações, abas e conteúdo.
 import { useEffect, useState } from "react";
 import {
-  Building2, Camera, CheckCircle2, ClipboardCheck, DoorOpen, FolderOutput, ImagePlus, ListChecks, Monitor, Plus, Ruler, Smartphone, StickyNote, Trash2, Upload, Wrench, Pencil, FileText, ScrollText,
+  Building2, Camera, CheckCircle2, ClipboardCheck, DoorOpen, FolderOutput, ImagePlus, ListChecks, Monitor, Plus, Ruler, Smartphone, StickyNote, Trash2, Upload, Wrench, Pencil, FileText, ScrollText, FolderOpen, ExternalLink,
 } from "lucide-react";
 import type {
   CategoriaEquipamento, Conferencia, ContextoFoto, IdiomaApp, ItemChecklist, ItemConferenciaConfig, Nota, Resposta,
@@ -19,7 +19,7 @@ import { GravadorNota } from "./NoteMedia";
 import type { ApiCatalogo } from "./ApplianceField";
 import { ItensObraPainel } from "./JobItemsPanel";
 import { Galeria } from "./Gallery";
-import { Anexos } from "./Attachments";
+import { Anexos, type AcoesAnexo } from "./Attachments";
 import { NotasPainel } from "./NotesPanel";
 import { AcessoPainel } from "./AccessPanel";
 import { EquipamentosPainel } from "./AppliancesPanel";
@@ -28,6 +28,17 @@ import { ConferenciaPainel } from "./ReviewPanel";
 import { Relatorio } from "./ReportPanel";
 import type { ListaTecnicos } from "./jobFields";
 import { Abas, AbasLaterais, BotaoIcone, DuplaConfirmacao, Interruptor, Modal, SeloDrive, estadoDriveObra, Vazio, botaoPrimario, campo, cartao, type Pedido } from "./ui";
+
+/** Só mostra o botão para um link https do Google Drive (a coluna LINK da planilha). */
+export function linkPastaDrive(url?: string | null): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && (u.hostname === "drive.google.com" || u.hostname === "docs.google.com");
+  } catch {
+    return false;
+  }
+}
 
 type Aba = "fotos" | "desenho_tecnico" | "projeto" | "acesso" | "notas" | "equipamentos" | "itens" | "conferencia" | "relatorio" | "predio";
 
@@ -42,13 +53,15 @@ interface Props {
   onEscolherArquivos: (contexto: ContextoFoto, mutarAudio: boolean) => Promise<void>;
   onLerFotoUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
   onLerVideoUrl?: (obraId: string, videoId: string) => Promise<string>;
-  onCopiarArquivo?: (tipo: "photo" | "video", id: string) => Promise<void>;
+  onCopiarArquivo?: (tipo: "photo" | "video" | "attachment", id: string) => Promise<void>;
   onCompartilharArquivo?: (tipo: "photo" | "video", id: string) => Promise<void>;
   onImprimirFoto?: (fotoId: string) => Promise<void>;
   onCopiarEnderecoDrive?: (fileId?: string | null) => void;
   onBaixarVideo?: (videoId: string) => Promise<void>;
   onNotificar?: (texto: string) => void;
   onLerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
+  onLerPaginaAnexo?: (obraId: string, anexoId: string, largura: number) => Promise<string>;
+  onAbrirAnexo?: (anexoId: string) => Promise<void>;
   onExportarFotos: (fotoIds: string[], emZip: boolean) => Promise<void>;
   onExportarPastaObra: () => Promise<void>;
   onMoverFotoLixeira: (fotoId: string) => Promise<void>;
@@ -105,6 +118,8 @@ export function ObraDetalhe({
   onBaixarVideo,
   onNotificar,
   onLerMiniaturaAnexo,
+  onLerPaginaAnexo,
+  onAbrirAnexo,
   onExportarFotos,
   onExportarPastaObra,
   onMoverFotoLixeira,
@@ -175,6 +190,9 @@ export function ObraDetalhe({
   const idsEquip = new Set(obra.appliances.filter((e) => !e.deletedAt).map((e) => e.id));
   const anexos = obra.attachments.filter((a) => !a.deletedAt && a.kind !== "project" && (!a.applianceId || !idsEquip.has(a.applianceId)));
   const projetos = obra.attachments.filter((a) => !a.deletedAt && a.kind === "project");
+  // Na aba Fotos, os PDFs da obra e os dos equipamentos fazem parte da galeria.
+  const ehArquivoPdf = (a: { originalName: string; file: string }) => /\.pdf$/i.test(a.originalName || a.file);
+  const pdfsGaleria = obra.attachments.filter((a) => !a.deletedAt && a.kind !== "project" && ehArquivoPdf(a));
   const acoesFoto = {
     onLerFotoUrl,
     onExportarFotos,
@@ -186,6 +204,16 @@ export function ObraDetalhe({
     onImprimirFoto,
     onCopiarEnderecoDrive,
     onBaixarVideo,
+    onLerMiniaturaAnexo,
+    onLerPaginaAnexo,
+    onAbrirAnexo,
+  };
+  // PDFs fora da galeria (Projeto em obra e equipamentos): abrir no clique e menu no botão direito.
+  const acoesAnexo: AcoesAnexo = {
+    onAbrir: onAbrirAnexo ? (id) => void onAbrirAnexo(id) : undefined,
+    onBaixar: (id) => void onExportarFotos([`pdf:${id}`], false),
+    onCopiar: onCopiarArquivo ? (id) => void onCopiarArquivo("attachment", id) : undefined,
+    onCopiarEndereco: onCopiarEnderecoDrive,
   };
 
   const criadaNoPc = obra.origin === "pc" || (!obra.origin && obra.status === "prepared");
@@ -309,12 +337,13 @@ export function ObraDetalhe({
 
         {aba === "fotos" && (
           <>
-            {fotos.length === 0 && videos.length === 0 ? (
+            {fotos.length === 0 && videos.length === 0 && pdfsGaleria.length === 0 ? (
               <Vazio icone={Camera} texto={t("fotos.vazio")} />
             ) : (
               <Galeria
                 obra={obra}
                 fotos={fotos}
+                pdfs={pdfsGaleria}
                 videos={videos}
                 categorias={categorias}
                 mostrarFiltros
@@ -329,7 +358,7 @@ export function ObraDetalhe({
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               {t("fotos.enviar_ou_arrastar")}
             </p>
-            <Anexos obraId={obra.id} anexos={anexos} idioma={idioma} ler={onLerMiniaturaAnexo} />
+            <Anexos obraId={obra.id} anexos={anexos.filter((a) => !ehArquivoPdf(a))} idioma={idioma} ler={onLerMiniaturaAnexo} {...acoesAnexo} />
           </>
         )}
 
@@ -410,6 +439,7 @@ export function ObraDetalhe({
             }}
             onEditarNota={onEditarNota}
             onLerMiniaturaAnexo={onLerMiniaturaAnexo}
+            acoesAnexo={acoesAnexo}
             catalogo={catalogo}
             onExcluirEquipamento={onExcluirEquipamento}
             onAbrirGerenciarCategorias={onAbrirGerenciarCategorias}
@@ -425,12 +455,31 @@ export function ObraDetalhe({
 
         {aba === "projeto" && (
           <div className="space-y-3">
+            {linkPastaDrive(obra.sheetFolderLink) && (
+              <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-surface-muted)] text-[var(--color-primary)]">
+                  <FolderOpen className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">{t("projeto_obra.pasta_drive")}</p>
+                  <p className="text-xs text-[var(--color-muted-foreground)]">{t("projeto_obra.pasta_drive_sub")}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onAbrirLink(obra.sheetFolderLink!)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                >
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  {t("projeto_obra.abrir_drive")}
+                </button>
+              </div>
+            )}
             {projetos.length === 0 ? (
               <Vazio icone={ScrollText} texto={t("projeto_obra.vazio_pc")} />
             ) : (
               <>
                 <p className="text-sm text-[var(--color-muted-foreground)]">{t("projeto_obra.explicacao_pc")}</p>
-                <Anexos obraId={obra.id} anexos={projetos} idioma={idioma} ler={onLerMiniaturaAnexo} />
+                <Anexos obraId={obra.id} anexos={projetos} idioma={idioma} ler={onLerMiniaturaAnexo} {...acoesAnexo} />
               </>
             )}
           </div>

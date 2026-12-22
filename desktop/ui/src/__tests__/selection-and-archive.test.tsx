@@ -54,8 +54,9 @@ describe("seleção como no Windows", () => {
     r = selecionarComTeclas(ids, ["a", "b"], "a", "b", { ctrl: true, shift: false });
     expect(r.selecionadas).toEqual(["a"]);
   });
-  it("âncora que sumiu da tela ou id desconhecido não quebra: vira clique simples", () => {
-    expect(selecionarComTeclas(ids, [], "zzz", "c", { ctrl: false, shift: true })).toEqual({ selecionadas: ["c"], ancora: "c" });
+  it("sem âncora (ou com ela fora da tela) o Shift parte do primeiro; id desconhecido não quebra", () => {
+    expect(selecionarComTeclas(ids, [], "zzz", "c", { ctrl: false, shift: true })).toEqual({ selecionadas: ["a", "b", "c"], ancora: "a" });
+    expect(selecionarComTeclas(ids, [], null, "b", { ctrl: false, shift: true }).selecionadas).toEqual(["a", "b"]);
     expect(selecionarComTeclas([], [], null, "x", { ctrl: false, shift: true }).selecionadas).toEqual(["x"]);
   });
 });
@@ -124,5 +125,23 @@ describe("Galeria do PC com Ctrl e Shift", () => {
     expect(screen.getByText("3 selecionada(s)")).toBeInTheDocument();
     fireEvent.click(fotos[2], { ctrlKey: true });
     expect(screen.getByText("2 selecionada(s)")).toBeInTheDocument();
+  });
+
+  it("Shift parte de qualquer foto, não só da primeira: caixinha, visor e clique com Shift", () => {
+    limparCacheMidia();
+    const o = obra("g2", "FO 8 – MEIO", "2026-12-12", 7);
+    render(<Galeria obra={o} fotos={o.photos} idioma="pt-BR" onLerFotoUrl={async () => ""} onExportarFotos={async () => {}} onMoverFotoLixeira={async () => {}} />);
+    const fotos = () => screen.getAllByRole("button", { name: /FO 8 – MEIO/ });
+    const caixas = () => screen.getAllByRole("checkbox");
+    // Caixinha da 3ª e Shift na caixinha da 6ª: 3ª a 6ª.
+    fireEvent.click(caixas()[2]);
+    fireEvent.click(caixas()[5], { shiftKey: true });
+    expect(screen.getByText("4 selecionada(s)")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    // Caixinha da 5ª e Shift + clique na foto 2: 2ª a 5ª.
+    fireEvent.click(caixas()[4]);
+    fireEvent.click(fotos()[1], { shiftKey: true });
+    expect(screen.getByText("4 selecionada(s)")).toBeInTheDocument();
+    expect(caixas().map((c) => (c as HTMLInputElement).checked)).toEqual([false, true, true, true, true, false, false]);
   });
 });

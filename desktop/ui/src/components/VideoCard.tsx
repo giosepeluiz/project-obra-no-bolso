@@ -8,7 +8,7 @@ import { Modal, SeloDrive, estadoDriveVideo } from "./ui";
 
 export interface AcoesVideo {
   onLerVideoUrl?: (obraId: string, videoId: string) => Promise<string>;
-  onCopiarArquivo?: (tipo: "photo" | "video", id: string) => Promise<void>;
+  onCopiarArquivo?: (tipo: "photo" | "video" | "attachment", id: string) => Promise<void>;
   onCompartilharArquivo?: (tipo: "photo" | "video", id: string) => Promise<void>;
   onCopiarEnderecoDrive?: (fileId?: string | null) => void;
   onBaixarVideo?: (videoId: string) => Promise<void>;

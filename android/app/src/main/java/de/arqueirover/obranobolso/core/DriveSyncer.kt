@@ -52,6 +52,31 @@ internal class ErroTransitorioDrive(msg: String, cause: Throwable? = null) : Run
  * Motor real de envio e sincronização ao Google Drive.
  * Regra absoluta: grava local -> envia ao Drive -> valida MD5 + tamanho -> marca CONFIRMADO.
  */
+/** Subpastas que o app cria dentro da pasta de cada obra no Drive (iguais no PC). */
+object PastasObraDrive {
+    const val FOTOS = "FOTOS DA OBRA"
+    const val PROJETO = "PROJETO DE OBRA"
+    const val RASCUNHO = "RASCUNHO"
+    const val EQUIPAMENTOS = "EQUIPAMENTOS"
+    const val ACESSO = "ACESSO À OBRA"
+    const val NOTAS = "NOTAS"
+
+    /** As pastas renomeadas mantêm a chave antiga: a pasta que já existe só ganha o nome novo. */
+    fun chave(nome: String): String = when (nome) {
+        PROJETO -> "PROJETO EM OBRA"
+        RASCUNHO -> "DESENHO TECNICO"
+        ACESSO -> "ACESSO A OBRA"
+        else -> nome
+    }
+
+    /** Subpasta de um PDF: projeto, equipamento ou o resto da obra. */
+    fun deDocumento(tipo: String, equipamentoId: String?): String = when {
+        tipo == "project" -> PROJETO
+        !equipamentoId.isNullOrBlank() -> EQUIPAMENTOS
+        else -> FOTOS
+    }
+}
+
 object SincronizadorDrive {
     private const val NOME_TRABALHO = "obra_sync_drive"
     private const val LIMITE_MULTIPART_BYTES = 4L * 1024L * 1024L
@@ -254,6 +279,7 @@ object SincronizadorDrive {
             val remotoCiclo: Pair<String?, String?> =
                 jsonStr(root, "cycleAt", "cicloEm").ifBlank { null } to jsonStr(root, "archivedAt", "arquivadaEm").ifBlank { null }
 
+            val linkPastaRemoto = RegrasPlanilha.linkPastaDrive(jsonStr(root, "sheetFolderLink", "sheetFolderLink")).orEmpty()
             val locObj = jsonObj(root, "location", "localizacao")
             val capObj = locObj?.let { jsonObj(it, "captured", "capturada") ?: jsonObj(it, "expected", "prevista") }
             val locLink = capObj?.optString("link")?.takeIf { it.isNotBlank() }
@@ -340,6 +366,7 @@ object SincronizadorDrive {
                         frentes = lerCampoDados("edges", "frentes"),
                         cicloEm = jsonStr(root, "cycleAt", "cicloEm").ifBlank { criadoEm },
                         arquivadaEm = jsonStr(root, "archivedAt", "arquivadaEm").takeIf { it.isNotBlank() },
+                        linkPastaPlanilha = linkPastaRemoto,
                         conferenciaJson = confJson,
                         drivePastaId = pastaId,
                         driveObraJsonId = obraJsonId,
@@ -378,6 +405,7 @@ object SincronizadorDrive {
                         driveObraJsonId = obraJsonId,
                         sincronizadaVersao = versaoRemota,
                         origem = jsonStr(root, "origin", "origem").ifBlank { local.origem },
+                        linkPastaPlanilha = linkPastaRemoto.ifBlank { local.linkPastaPlanilha },
                     ).let { atualizada ->
                         val (ciclo, arquivada) = RegrasLocal.cicloVencedor(local.cicloEm to local.arquivadaEm, remotoCiclo)
                         atualizada.copy(cicloEm = ciclo ?: local.cicloEm, arquivadaEm = arquivada)
@@ -745,7 +773,7 @@ object SincronizadorDrive {
                 paiId = pastaObraId,
                 idConhecido = null,
                 propChave = "subpastaObra",
-                propValor = "${obraInicial.id}:$nome",
+                propValor = "${obraInicial.id}:${PastasObraDrive.chave(nome)}",
             )
         }
 
@@ -758,11 +786,11 @@ object SincronizadorDrive {
 
             dao.salvarFoto(foto.copy(estadoEnvio = "ENVIANDO", atualizadoEm = RegrasLocal.agoraIsoUtc()))
             val pastaDestino = when (foto.contexto) {
-                "desenho_tecnico" -> pastaContexto("DESENHO TECNICO")
-                "acesso_obra" -> pastaContexto("ACESSO A OBRA")
-                "equipamento" -> pastaContexto("EQUIPAMENTOS")
-                "nota" -> pastaContexto("NOTAS")
-                else -> pastaContexto("FOTOS DA OBRA")
+                "desenho_tecnico", "rascunho" -> pastaContexto(PastasObraDrive.RASCUNHO)
+                "acesso_obra" -> pastaContexto(PastasObraDrive.ACESSO)
+                "equipamento" -> pastaContexto(PastasObraDrive.EQUIPAMENTOS)
+                "nota" -> pastaContexto(PastasObraDrive.NOTAS)
+                else -> pastaContexto(PastasObraDrive.FOTOS)
             }
             val mime = when (foto.formato.lowercase()) {
                 "jxl" -> "image/jxl"
@@ -802,7 +830,7 @@ object SincronizadorDrive {
             if (!arq.isFile || arq.length() <= 0L) continue
 
             dao.salvarVideo(video.copy(estadoEnvio = "ENVIANDO", atualizadoEm = RegrasLocal.agoraIsoUtc()))
-            val pastaAcesso = pastaContexto("ACESSO A OBRA")
+            val pastaAcesso = pastaContexto(PastasObraDrive.ACESSO)
             val md5Local = calcularHashHex(arq, "MD5")
             val shaLocal = video.sha256.ifBlank { calcularHashHex(arq, "SHA-256") }
 
@@ -837,7 +865,7 @@ object SincronizadorDrive {
             val arq = File(caminhoMidia)
             if (!arq.isFile || arq.length() <= 0L) continue
 
-            val pastaNotas = pastaContexto("NOTAS")
+            val pastaNotas = pastaContexto(PastasObraDrive.NOTAS)
             val mime = when (arq.extension.lowercase()) {
                 "png" -> "image/png"
                 "mp4" -> "video/mp4"
@@ -867,12 +895,12 @@ object SincronizadorDrive {
             val arq = File(doc.caminhoLocal)
             if (!arq.isFile || arq.length() <= 0L) continue
 
-            val pastaEncomenda = pastaContexto(if (doc.tipo == "project") "PROJETO EM OBRA" else "ENCOMENDA")
+            val pastaDocumento = pastaContexto(PastasObraDrive.deDocumento(doc.tipo, doc.equipamentoId))
             val md5Local = calcularHashHex(arq, "MD5")
             val shaLocal = doc.sha256.ifBlank { calcularHashHex(arq, "SHA-256") }
             val fileId = enviarEConfirmarArquivo(
                 token = token,
-                pastaPaiId = pastaEncomenda,
+                pastaPaiId = pastaDocumento,
                 nomeArquivo = arq.name,
                 mimeType = "application/pdf",
                 arquivo = arq,
@@ -1087,6 +1115,7 @@ object SincronizadorDrive {
             .put("completion", JSONObject().put("completedAt", obra.concluidaEm ?: JSONObject.NULL))
             .put("cycleAt", obra.cicloEm ?: obra.criadoEm)
             .apply { obra.arquivadaEm?.let { put("archivedAt", it) } }
+            .apply { if (obra.linkPastaPlanilha.isNotBlank()) put("sheetFolderLink", obra.linkPastaPlanilha) }
             .put("driveFolderId", pastaObraId)
 
         val arrFotos = JSONArray()

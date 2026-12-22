@@ -1464,6 +1464,11 @@ fn comprimir_video_se_possivel(
 
 /// Miniatura de um anexo PDF. O caminho vem sempre do banco, nunca da tela.
 pub fn ler_miniatura_anexo_impl(estado: &EstadoApp, obra_id: &str, anexo_id: &str) -> Result<String, ErroDesktop> {
+    ler_pagina_anexo_impl(estado, obra_id, anexo_id, 320)
+}
+
+/// Primeira página do PDF na largura pedida (miniatura ou visor), limitada a 160–1600 px.
+pub fn ler_pagina_anexo_impl(estado: &EstadoApp, obra_id: &str, anexo_id: &str, largura: u32) -> Result<String, ErroDesktop> {
     let arquivo = {
         let banco = estado.banco.lock().map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
         let obra = banco
@@ -1482,8 +1487,17 @@ pub fn ler_miniatura_anexo_impl(estado: &EstadoApp, obra_id: &str, anexo_id: &st
         return Err(ErroDesktop::Validacao("Este anexo não é um PDF.".into()));
     }
     let origem = estado.dir_midia.join(obra_id).join("anexos").join(&arquivo);
-    let png = crate::pdf::primeira_pagina_png(&origem, 320).map_err(ErroDesktop::Validacao)?;
+    let png = crate::pdf::primeira_pagina_png(&origem, largura.clamp(160, 1600)).map_err(ErroDesktop::Validacao)?;
     Ok(format!("data:image/png;base64,{}", BASE64.encode(png)))
+}
+
+#[tauri::command]
+pub async fn ler_pagina_anexo_cmd(app: tauri::AppHandle, obra_id: String, anexo_id: String, largura: u32) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        ler_pagina_anexo_impl(&tauri::Manager::state::<EstadoApp>(&app), &obra_id, &anexo_id, largura).map_err(err_str)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // Assíncrono: desenhar a página não pode ocupar a linha da janela.
@@ -1579,12 +1593,36 @@ pub fn exportar_fotos_selecionadas_impl(
         .iter()
         .filter(|f| f.excluido_em.is_none() && (foto_ids.is_empty() || foto_ids.contains(&f.id)))
         .collect();
-    if selecionadas.is_empty() {
+    // PDFs entram na seleção da galeria como "pdf:<id do anexo>" e saem com o nome original.
+    let pdfs: Vec<(String, PathBuf)> = obra
+        .anexos
+        .iter()
+        .filter(|a| a.excluido_em.is_none() && foto_ids.contains(&format!("pdf:{}", a.id)))
+        .map(|a| {
+            let (caminho, _) = resolver_arquivo_original_temp(estado, obra_id, "attachment", &a.id)?;
+            let nome = nome_amigavel_anexo(estado, obra_id, &a.id).unwrap_or_else(|| a.arquivo.clone());
+            Ok((nome, caminho))
+        })
+        .collect::<Result<_, ErroDesktop>>()?;
+    if selecionadas.is_empty() && pdfs.is_empty() {
         return Err(ErroDesktop::Validacao("Nenhuma foto selecionada para exportar.".into()));
     }
 
     let dir_obra = estado.dir_midia.join(obra_id);
     let nomes = nomes_das_fotos(&obra);
+    // Dois PDFs com o mesmo nome não se sobrescrevem: o segundo ganha " (2)".
+    let mut usados = std::collections::HashSet::new();
+    let mut nome_livre = |nome: &str, existe: &dyn Fn(&str) -> bool| {
+        let (base, ext) = nome.rsplit_once('.').map_or((nome.to_string(), String::new()), |(b, e)| (b.to_string(), format!(".{e}")));
+        let mut candidato = nome.to_string();
+        let mut n = 2;
+        while usados.contains(&candidato.to_lowercase()) || existe(&candidato) {
+            candidato = format!("{base} ({n}){ext}");
+            n += 1;
+        }
+        usados.insert(candidato.to_lowercase());
+        candidato
+    };
     let mut exportadas = 0usize;
 
     if em_zip {
@@ -1605,6 +1643,13 @@ pub fn exportar_fotos_selecionadas_impl(
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
             exportadas += 1;
         }
+        for (nome, caminho) in &pdfs {
+            let dados = std::fs::read(caminho).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            zip.start_file(nome_livre(nome, &|_| false), opcoes)
+                .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            zip.write_all(&dados).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            exportadas += 1;
+        }
         zip.finish().map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     } else {
         std::fs::create_dir_all(destino).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
@@ -1614,6 +1659,11 @@ pub fn exportar_fotos_selecionadas_impl(
             let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados, &nomes)?;
             std::fs::write(destino.join(&nome_saida), &bytes_saida)
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+            exportadas += 1;
+        }
+        for (nome, caminho) in &pdfs {
+            let livre = nome_livre(nome, &|c| destino.join(c).exists());
+            std::fs::copy(caminho, destino.join(livre)).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
             exportadas += 1;
         }
     }
@@ -3445,6 +3495,7 @@ pub fn importar_linha_planilha_impl(
         });
     }
     preencher_equipamentos_planilha(&mut res.obra, &linha, &estado.aparelho_id, &agora);
+    res.obra.link_pasta_planilha = linha.link_pasta_planilha.as_deref().and_then(obra_core::spreadsheet::link_pasta_drive);
     res.obra.planilha = Some(OrigemPlanilhaObra {
         spreadsheet_id: spreadsheet_id.to_string(),
         aba: linha.aba,
@@ -4038,6 +4089,22 @@ fn resolver_arquivo_original_temp(
             }
             Ok((orig, false))
         }
+        "attachment" => {
+            let anexo = obra
+                .anexos
+                .iter()
+                .find(|a| a.id == item_id && a.excluido_em.is_none())
+                .ok_or_else(|| ErroDesktop::NaoEncontrado("Anexo não encontrado.".into()))?;
+            // O nome vem do banco, mas só vale se for um nome simples (sem pasta).
+            if Path::new(&anexo.arquivo).file_name().and_then(|n| n.to_str()) != Some(anexo.arquivo.as_str()) {
+                return Err(ErroDesktop::Validacao("Nome de anexo inválido.".into()));
+            }
+            let orig = dir_obra.join("anexos").join(&anexo.arquivo);
+            if !orig.is_file() {
+                return Err(ErroDesktop::Arquivo("O PDF ainda não está neste PC. Aguarde a sincronização.".into()));
+            }
+            Ok((orig, false))
+        }
         _ => Err(ErroDesktop::Validacao("Tipo de arquivo inválido.".into())),
     }
 }
@@ -4114,15 +4181,45 @@ pub async fn copiar_arquivo_clipboard_cmd(
 
 /// Copia o vídeo original para a pasta escolhida, sem sobrescrever (acrescenta " (2)", " (3)"...).
 pub fn exportar_video_impl(estado: &EstadoApp, obra_id: &str, video_id: &str, destino: &Path) -> Result<PathBuf, ErroDesktop> {
+    exportar_original_impl(estado, obra_id, "video", video_id, destino)
+}
+
+/// Copia o PDF original para a pasta escolhida, com o nome com que foi anexado.
+pub fn exportar_anexo_impl(estado: &EstadoApp, obra_id: &str, anexo_id: &str, destino: &Path) -> Result<PathBuf, ErroDesktop> {
+    exportar_original_impl(estado, obra_id, "attachment", anexo_id, destino)
+}
+
+/// Nome do anexo como a pessoa o conhece, sem caracteres proibidos no Windows; se não servir, o do arquivo.
+fn nome_amigavel_anexo(estado: &EstadoApp, obra_id: &str, anexo_id: &str) -> Option<String> {
+    let banco = estado.banco.lock().ok()?;
+    let obra = banco.ler_obra(obra_id).ok()??;
+    let a = obra.anexos.iter().find(|a| a.id == anexo_id)?;
+    let limpo: String = a
+        .nome_original
+        .chars()
+        .map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '-' } else { c })
+        .collect::<String>()
+        .trim()
+        .trim_matches('.')
+        .chars()
+        .take(120)
+        .collect();
+    let limpo = limpo.trim().to_string();
+    if limpo.is_empty() { return None; }
+    Some(if limpo.to_ascii_lowercase().ends_with(".pdf") { limpo } else { format!("{limpo}.pdf") })
+}
+
+fn exportar_original_impl(estado: &EstadoApp, obra_id: &str, tipo: &str, item_id: &str, destino: &Path) -> Result<PathBuf, ErroDesktop> {
     if !destino.is_dir() {
         return Err(ErroDesktop::Validacao("Pasta de destino inválida.".into()));
     }
-    let (orig, _) = resolver_arquivo_original_temp(estado, obra_id, "video", video_id)?;
-    let nome = orig
+    let (orig, _) = resolver_arquivo_original_temp(estado, obra_id, tipo, item_id)?;
+    let nome_arquivo = orig
         .file_name()
         .and_then(|n| n.to_str())
-        .ok_or_else(|| ErroDesktop::Validacao("Nome de vídeo inválido.".into()))?
+        .ok_or_else(|| ErroDesktop::Validacao("Nome de arquivo inválido.".into()))?
         .to_string();
+    let nome = if tipo == "attachment" { nome_amigavel_anexo(estado, obra_id, item_id).unwrap_or(nome_arquivo) } else { nome_arquivo };
     let (base, ext) = match nome.rsplit_once('.') {
         Some((b, e)) => (b.to_string(), format!(".{e}")),
         None => (nome.clone(), String::new()),
@@ -4135,6 +4232,20 @@ pub fn exportar_video_impl(estado: &EstadoApp, obra_id: &str, video_id: &str, de
     }
     std::fs::copy(&orig, &alvo).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     Ok(alvo)
+}
+
+#[tauri::command]
+pub fn exportar_anexo_cmd(estado: State<'_, EstadoApp>, obra_id: String, anexo_id: String, destino: String) -> Result<String, String> {
+    exportar_anexo_impl(&estado, &obra_id, &anexo_id, Path::new(&destino))
+        .map(|p| p.to_string_lossy().to_string())
+        .map_err(err_str)
+}
+
+/// Abre o PDF no leitor padrão do sistema. O caminho vem do banco, nunca da tela.
+#[tauri::command]
+pub fn abrir_anexo_cmd(estado: State<'_, EstadoApp>, obra_id: String, anexo_id: String) -> Result<(), String> {
+    let (caminho, _) = resolver_arquivo_original_temp(&estado, &obra_id, "attachment", &anexo_id).map_err(err_str)?;
+    open::that_detached(&caminho).map_err(|e| format!("Não foi possível abrir o PDF: {e}"))
 }
 
 #[tauri::command]

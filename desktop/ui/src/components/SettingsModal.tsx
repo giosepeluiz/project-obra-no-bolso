@@ -93,6 +93,10 @@ export function ConfiguracoesModal({
   onAplicarAtualizacao,
 }: Props) {
   const [aba, setAba] = useState<AbaConfig>(abaInicial);
+  // Aberto por um aviso (ex.: nova versão): vai direto à aba pedida.
+  useEffect(() => {
+    if (aberto) setAba(abaInicial);
+  }, [aberto, abaInicial]);
   const [pedidoLogo, setPedidoLogo] = useState<Pedido | null>(null);
   const [pedidoGoogle, setPedidoGoogle] = useState<Pedido | null>(null);
   const [novaPlanilhaUrl, setNovaPlanilhaUrl] = useState("");

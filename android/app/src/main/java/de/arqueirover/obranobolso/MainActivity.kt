@@ -12,8 +12,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
 import de.arqueirover.obranobolso.core.BaseEncastres
-import de.arqueirover.obranobolso.core.IntervaloBase
 import de.arqueirover.obranobolso.core.IntervaloSincronia
+import de.arqueirover.obranobolso.core.AtualizadorApp
 import de.arqueirover.obranobolso.core.PlanilhasSync
 import de.arqueirover.obranobolso.core.SincronizadorDrive
 import kotlinx.coroutines.delay
@@ -31,6 +31,7 @@ import de.arqueirover.obranobolso.ui.common.BandejaInferior
 import de.arqueirover.obranobolso.ui.common.BotaoFlutuante
 import de.arqueirover.obranobolso.ui.common.CamadaMenuRadial
 import de.arqueirover.obranobolso.ui.common.rememberCamadaRadial
+import de.arqueirover.obranobolso.ui.common.desfocadoPor
 import de.arqueirover.obranobolso.ui.common.ItemBandeja
 import de.arqueirover.obranobolso.ui.screens.GerenciarCategoriasSheet
 import de.arqueirover.obranobolso.ui.screens.LinhaGerenciador
@@ -177,9 +178,8 @@ class MainActivity : ComponentActivity() {
             // Prazos do Arquivo e da Lixeira: ao abrir e de hora a hora.
             var relogio by remember { mutableIntStateOf(0) }
             LaunchedEffect(Unit) {
-                // Base de encastres conforme Personalizar: padrão é baixar sempre que o app abre.
-                val escolha = prefs.configFlow.first().intervaloBaseMin
-                if (escolha == IntervaloBase.AO_ABRIR) runCatching { BaseEncastres.atualizar(applicationContext, true) }
+                // Base de encastres: sempre que o app abre (os prazos de Personalizar valem depois).
+                runCatching { BaseEncastres.atualizar(applicationContext, true) }
                 while (true) {
                     runCatching { repository.aplicarCiclo(RegrasLocal.diasNaLista(prefs.configFlow.first().diasArquivo)) }
                     val min = prefs.configFlow.first().intervaloBaseMin
@@ -200,6 +200,28 @@ class MainActivity : ComponentActivity() {
             var obraAbertaId by remember { mutableStateOf<String?>(null) }
             // Leitura da planilha pelo botão de atualizar da tela inicial.
             var lendoPlanilhaInicio by remember { mutableStateOf(false) }
+
+            // Sempre que o app abre: procura atualização do app, o Google Drive e a planilha
+            // (a base de encastres fica no bloco dos prazos, acima). Cada um falha em silêncio.
+            LaunchedEffect(Unit) {
+                launch {
+                    runCatching { AtualizadorApp.verificarAgora(BuildConfig.VERSION_NAME) }
+                        .onSuccess { res ->
+                            val nova = res.versaoNova
+                            if (res.disponivel && nova != null) {
+                                ToastBus.info(
+                                    ctxApp.getString(R.string.atualizacao_aviso_nova_android).replace("{v}", nova),
+                                    12_000L,
+                                )
+                            }
+                        }
+                }
+                if (prefs.configFlow.first().contaGoogleEmail.isNullOrBlank()) return@LaunchedEffect
+                runCatching { SincronizadorDrive.sincronizarAgora(applicationContext) }
+                lendoPlanilhaInicio = true
+                runCatching { PlanilhasSync.relerTodas(applicationContext) }
+                lendoPlanilhaInicio = false
+            }
             var cameraContexto by remember { mutableStateOf<String?>(null) }
             var cameraEquipamentoId by remember { mutableStateOf<String?>(null) }
             var mostrarNovaObra by remember { mutableStateOf(false) }
@@ -255,6 +277,7 @@ class MainActivity : ComponentActivity() {
                         val camadaRadial = rememberCamadaRadial()
                         Box(Modifier.fillMaxSize()) {
                             Scaffold(
+                                modifier = Modifier.desfocadoPor(camadaRadial),
                                 // Nova obra no botão flutuante (só na lista); a bandeja leva às 4 áreas do app.
                                 floatingActionButton = {
                                     if (abaPrincipal == 0) {

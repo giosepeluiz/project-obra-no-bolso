@@ -115,6 +115,7 @@ import de.arqueirover.obranobolso.ui.common.BandejaInferior
 import de.arqueirover.obranobolso.ui.common.BotaoFlutuante
 import de.arqueirover.obranobolso.ui.common.CamadaMenuRadial
 import de.arqueirover.obranobolso.ui.common.rememberCamadaRadial
+import de.arqueirover.obranobolso.ui.common.desfocadoPor
 import de.arqueirover.obranobolso.core.Bandeja
 import de.arqueirover.obranobolso.ui.common.BotaoWhatsApp
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
@@ -420,6 +421,7 @@ fun DetalheObraScreen(
     val camadaRadial = rememberCamadaRadial()
     Box(Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier.desfocadoPor(camadaRadial),
             topBar = {
                 TopAppBar(
                     // Título limpo: o nome da obra com a largura toda. Origem (PC ou celular) e estado do
@@ -566,6 +568,7 @@ fun DetalheObraScreen(
 
                     "projeto" -> ProjetoEmObra(
                         obraId = obra.id,
+                        linkPastaDrive = obra.linkPastaPlanilha,
                         repository = repository,
                         acaoExterna = acaoProjeto,
                         onAcaoConsumida = { acaoProjeto = null },

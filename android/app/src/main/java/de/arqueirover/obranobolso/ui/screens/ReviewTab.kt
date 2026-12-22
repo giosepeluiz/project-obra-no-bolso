@@ -240,52 +240,12 @@ fun ConferenciaAba(
         onSalvar(atualizada)
     }
 
-    // Aviso explicando que o checklist indica o que foi conferido na visita, e não obrigatoriedade.
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(
-                Icons.Rounded.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                stringResource(R.string.conferencia_aviso_checklist),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-        }
-    }
-
-    grupos.forEach { (tituloGrupo, itens) ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    tituloGrupo,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                itens.forEachIndexed { idx, (id, rotulo) ->
-                    LinhaCheckVerde(
-                        rotulo = rotulo,
-                        marcado = conf.marcado(obra, id),
-                        onAlternar = { salvarItem(id, it) },
-                    )
-                    if (idx < itens.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                }
-            }
-        }
-    }
+    // Guia de saída da obra: anel do que falta, próximo passo, o resto por grupo e o já conferido.
+    ConferenciaGuiada(
+        passos = grupos.flatMap { (tituloGrupo, itens) -> itens.map { (id, rotulo) -> PassoConferencia(id, rotulo, tituloGrupo) } },
+        marcado = { conf.marcado(obra, it) },
+        onAlternar = { id, valor -> salvarItem(id, valor) },
+    )
 
     // Bloco à parte para confirmação e assinatura do cliente.
     val acompanhou = conf.marcado(obra, "cliente_acompanhou")

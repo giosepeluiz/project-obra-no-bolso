@@ -1,5 +1,6 @@
 // Aba "Personalizar": a pessoa ou a empresa adapta o app ao próprio trabalho.
 // Tudo parte do padrão atual e volta a ele com um clique.
+import { processando } from "./Processing";
 import { useEffect, useState } from "react";
 import { Archive, ClipboardCheck, CloudCheck, CloudOff, Download, LayoutPanelTop, FileSpreadsheet, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
 import type { ChaveConfig, ConfigSincronizada, IdiomaApp } from "../types";
@@ -134,7 +135,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
     const destino = await apiTauri.salvarArquivoDialogo(`equipamentos-exemplo.${formato}`, [formato]);
     if (!destino) return;
     try {
-      await apiTauri.exportarExemploCatalogo(formato, idioma, destino);
+      await processando(t("processando.download"), () => apiTauri.exportarExemploCatalogo(formato, idioma, destino));
       notificarSucesso(t("personalizar.exemplo_salvo"));
     } catch (e) {
       notificarErro(String(e));
@@ -145,7 +146,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
     const destino = await apiTauri.salvarArquivoDialogo("retificacoes-modelo.xlsx", ["xlsx"]);
     if (!destino) return;
     try {
-      await apiTauri.exportarExemploPlanilha(destino);
+      await processando(t("processando.download"), () => apiTauri.exportarExemploPlanilha(destino));
       notificarSucesso(t("personalizar.exemplo_salvo"));
     } catch (e) {
       notificarErro(String(e));

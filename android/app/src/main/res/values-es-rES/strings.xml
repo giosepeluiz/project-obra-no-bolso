@@ -834,4 +834,36 @@
     <string name="personalizar_equip_base_baixada" formatted="false">Base descargada en este dispositivo</string>
     <string name="personalizar_equip_base_atualizando" formatted="false">Actualizando la base</string>
     <string name="personalizar_equip_base_vazia" formatted="false">Base aún no descargada</string>
+    <string name="processando_download" formatted="false">Preparando la descarga…</string>
+    <string name="pdf_abrir" formatted="false">Abrir PDF</string>
+    <string name="conferencia_guia_titulo" formatted="false">Antes de salir de la obra</string>
+    <string name="conferencia_guia_falta" formatted="false">Faltan {n} de {t} por revisar</string>
+    <string name="conferencia_guia_falta_um" formatted="false">Falta 1 de {t} por revisar</string>
+    <string name="conferencia_guia_tudo" formatted="false">Todo revisado</string>
+    <string name="conferencia_guia_tudo_sub" formatted="false">Puedes salir tranquilo: no quedó nada pendiente.</string>
+    <string name="conferencia_proximo" formatted="false">Siguiente paso</string>
+    <string name="conferencia_conferido" formatted="false">Revisado</string>
+    <string name="conferencia_depois" formatted="false">Después</string>
+    <string name="conferencia_falta_grupo" formatted="false">Lo que falta</string>
+    <string name="conferencia_feitos" formatted="false">Ya revisados ({n})</string>
+    <string name="conferencia_desmarcar" formatted="false">Toca para desmarcar</string>
+    <string name="conferencia_dica_medidas" formatted="false">Mide paredes y esquinas con la regla y comprueba la escuadra.</string>
+    <string name="conferencia_dica_modulos_moveis" formatted="false">Comprueba que los módulos están montados, nivelados y en su sitio.</string>
+    <string name="conferencia_dica_centro_equipamentos" formatted="false">Marca el centro de cada equipo en la encimera.</string>
+    <string name="conferencia_dica_rodatampos_forras" formatted="false">Confirma la altura de los copetes y dónde van los forros.</string>
+    <string name="conferencia_dica_rasgos_rebaixo" formatted="false">Anota ranuras, rebaje escurridor y taladros pedidos.</string>
+    <string name="conferencia_dica_acessorios_bancada" formatted="false">Pregunta por dosificador, triturador y filtro de agua.</string>
+    <string name="conferencia_dica_tomadas" formatted="false">Revisa enchufes e interruptores en la zona de la piedra.</string>
+    <string name="conferencia_dica_equipamentos" formatted="false">Anota marca y modelo de cada equipo para el hueco.</string>
+    <string name="conferencia_dica_fotos_obra" formatted="false">Haz fotos generales y de cada detalle de la obra.</string>
+    <string name="conferencia_dica_acesso_obra" formatted="false">Mira por dónde entra la piedra y si pasa por las puertas.</string>
+    <string name="conferencia_dica_elevadores_escadas" formatted="false">Mide el ascensor y las escaleras si la piedra sube de planta.</string>
+    <string name="conferencia_dica_estacionamento" formatted="false">Confirma dónde puede parar el camión para descargar.</string>
+    <string name="projeto_obra_pasta_drive" formatted="false">Carpeta de la obra en Drive</string>
+    <string name="projeto_obra_pasta_drive_sub" formatted="false">Enlace de la hoja de cálculo, con los pedidos y los archivos de la obra.</string>
+    <string name="projeto_obra_abrir_drive" formatted="false">Abrir en Drive</string>
+    <string name="projeto_obra_sem_navegador" formatted="false">No hay ninguna app para abrir el enlace en este dispositivo.</string>
+    <string name="atualizacao_aviso_nova" formatted="false">Nueva versión {v} disponible.</string>
+    <string name="atualizacao_ver" formatted="false">Ver actualización</string>
+    <string name="atualizacao_aviso_nova_android" formatted="false">Nueva versión {v} disponible. Instálela en Ajustes › Actualizaciones.</string>
 </resources>

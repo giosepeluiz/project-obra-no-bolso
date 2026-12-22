@@ -416,16 +416,52 @@ describe("Obra no Bolso Desktop UI", () => {
       return { config: b.config, jobs: b.jobs, title: "Agenda", sheetsRead: 1, jobsFound: 0, jobsImported: 0, warning: aviso };
     });
     render(<App api={{ ...base, obterBootstrap: comDrive, sincronizarGoogleDrive: drive, sincronizarPlanilhas: planilha }} />);
-    const botao = await screen.findByRole("button", { name: "Sincronizar agora" });
-    await user.click(botao);
+    // Ao abrir, o app já lê o Drive e a planilha sozinho.
     await waitFor(() => expect(planilha).toHaveBeenCalledTimes(1));
     expect(drive).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Sincronizar agora" })).not.toBeDisabled());
+    await user.click(screen.getByRole("button", { name: "Sincronizar agora" }));
+    await waitFor(() => expect(planilha).toHaveBeenCalledTimes(2));
     // Erro de propósito na planilha: aparece o aviso, e o botão volta a funcionar.
     aviso = "Planilha sem acesso";
     await waitFor(() => expect(screen.getByRole("button", { name: "Sincronizar agora" })).not.toBeDisabled());
     await user.click(screen.getByRole("button", { name: "Sincronizar agora" }));
     expect(await screen.findByText("Planilha sem acesso")).toBeInTheDocument();
-    expect(planilha).toHaveBeenCalledTimes(2);
+    expect(planilha).toHaveBeenCalledTimes(3);
+  });
+
+  it("ao abrir procura atualização, base, Drive e planilha; avisa da versão nova e abre a aba Atualizações", async () => {
+    const user = userEvent.setup();
+    const base = criarMockApi();
+    const bootOriginal = base.obterBootstrap;
+    const comDrive = async () => ({ ...(await bootOriginal()), googleConnectedEmail: "pessoa@exemplo.com", googleConfigured: true });
+    const drive = vi.fn(async () => ({ syncedJobs: 0, uploadedFiles: 0, error: null }));
+    const baseEnc = vi.fn(async () => ({ total: 215, updatedAt: null }));
+    const verificar = vi.fn(async () => ({
+      currentVersion: "0.20.0", available: true, noRelease: false, newVersion: "0.21.0", notes: "", checkedAt: "2026-12-22T10:00:00Z",
+    }));
+    render(<App api={{ ...base, obterBootstrap: comDrive, sincronizarGoogleDrive: drive, atualizarBase: baseEnc, verificarAtualizacaoRemota: verificar }} />);
+    expect(await screen.findByText("Nova versão 0.21.0 disponível.")).toBeInTheDocument();
+    expect(baseEnc).toHaveBeenCalledWith(true);
+    await waitFor(() => expect(drive).toHaveBeenCalled());
+    expect(verificar).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Ver atualização" }));
+    expect(await screen.findByRole("button", { name: "Verificar atualizações" })).toBeInTheDocument();
+  });
+
+  it("sem internet ao abrir: nada de aviso nem erro na tela (de propósito)", async () => {
+    const base = criarMockApi();
+    const verificar = vi.fn(async () => {
+      throw new Error("sem rede");
+    });
+    const baseEnc = vi.fn(async () => {
+      throw new Error("sem rede");
+    });
+    render(<App api={{ ...base, atualizarBase: baseEnc, verificarAtualizacaoRemota: verificar }} />);
+    await waitFor(() => expect(verificar).toHaveBeenCalled());
+    expect(baseEnc).toHaveBeenCalled();
+    expect(screen.queryByText(/sem rede/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nova versão/)).not.toBeInTheDocument();
   });
 
   it("permite alternar tema, tamanho de fonte, idioma e exibe Sobre no layout padrão único", async () => {

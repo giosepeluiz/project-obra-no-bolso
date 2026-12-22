@@ -99,11 +99,15 @@ export interface ApiDesktop {
   ) => Promise<{ job: Obra; warnings: string[]; filesAdded: number }>;
   lerFotoDataUrl: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
   lerVideoAcesso?: (obraId: string, videoId: string) => Promise<string>;
-  copiarArquivoClipboard?: (obraId: string, tipo: "photo" | "video", itemId: string) => Promise<void>;
+  copiarArquivoClipboard?: (obraId: string, tipo: "photo" | "video" | "attachment", itemId: string) => Promise<void>;
   compartilharArquivoWindows?: (obraId: string, tipo: "photo" | "video", itemId: string) => Promise<void>;
   imprimirArquivoWindows?: (obraId: string, tipo: "photo", itemId: string) => Promise<void>;
   exportarVideo?: (obraId: string, videoId: string, destino: string) => Promise<string>;
   lerMiniaturaAnexo: (obraId: string, anexoId: string) => Promise<string>;
+  /** Primeira página do PDF numa largura maior (visor da galeria). */
+  lerPaginaAnexo?: (obraId: string, anexoId: string, largura: number) => Promise<string>;
+  /** Abre o PDF no leitor padrão do sistema. */
+  abrirAnexo?: (obraId: string, anexoId: string) => Promise<void>;
   exportarFotosSelecionadas: (
     obraId: string,
     fotoIds: string[],
@@ -201,6 +205,8 @@ export const apiTauri: ApiDesktop = {
   enviarArquivosObra: (obraId, contexto, caminhos, mutarAudioVideo) =>
     invoke("enviar_arquivos_obra_cmd", { obraId, contexto, caminhos, mutarAudioVideo }),
   lerMiniaturaAnexo: (obraId, anexoId) => invoke("ler_miniatura_anexo_cmd", { obraId, anexoId }),
+  lerPaginaAnexo: (obraId, anexoId, largura) => invoke("ler_pagina_anexo_cmd", { obraId, anexoId, largura }),
+  abrirAnexo: (obraId, anexoId) => invoke("abrir_anexo_cmd", { obraId, anexoId }),
   lerFotoDataUrl: (obraId, fotoId, miniatura) =>
     invoke("ler_foto_data_url_cmd", { obraId, fotoId, miniatura }),
   lerVideoAcesso: (obraId, videoId) => invoke("ler_video_acesso_cmd", { obraId, videoId }),

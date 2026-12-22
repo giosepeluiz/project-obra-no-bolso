@@ -4,7 +4,8 @@ import { Archive, CheckCheck, CheckSquare, ChevronsLeft, ClipboardList, HardDriv
 import { MenuContexto, type EstadoMenuContexto } from "./components/ContextMenu";
 import { RotuloCodigoContext, codigoComRotulo, rotuloDaConfig } from "./jobLabel";
 import { DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio } from "./components/ui";
-import { notificarAviso, notificarErro, notificarSucesso, ToastContainer } from "./components/Toast";
+import { CamadaProcessando, processando } from "./components/Processing";
+import { notificar, notificarAviso, notificarErro, notificarSucesso, ToastContainer } from "./components/Toast";
 import { Divisor } from "./components/Divider";
 import { LAYOUT_PADRAO, LIMITES, larguraEmPx, limitar, mudarLayout, useLarguraJanela, useLayout } from "./layout";
 import type { ApiDesktop, EquipamentoPayload, NotaDesenhoPayload, NovaObraPayload } from "./api/tauri";
@@ -76,6 +77,7 @@ export function App({ api }: AppProps) {
 
   const [modalNovaObra, setModalNovaObra] = useState(false);
   const [modalConfig, setModalConfig] = useState(false);
+  const [abaConfig, setAbaConfig] = useState<"aparencia" | "atualizacoes">("aparencia");
   const [modalCategorias, setModalCategorias] = useState(false);
   const [modalItens, setModalItens] = useState(false);
   const [sincronizandoDrive, setSincronizandoDrive] = useState(false);
@@ -258,13 +260,26 @@ export function App({ api }: AppProps) {
   // Prazo até a obra ir sozinha para o Arquivo (Personalizar); null = nunca.
   const diasArquivo = diasNaLista(bootstrap?.config.archiveAfterDays?.value);
   const configCarregada = bootstrap !== null;
-  const baseAoAbrir = useRef(false);
+  // Sempre que o app abre: procura atualização do app, a base de encastres, a planilha e o Google Drive.
+  // Cada um falha em silêncio (sem internet, sem conta); os prazos de Personalizar valem depois disso.
+  const verificacaoAoAbrir = useRef(false);
   useEffect(() => {
-    if (!configCarregada || baseAoAbrir.current) return;
-    baseAoAbrir.current = true;
-    if (intervaloBase === 0) return;
-    const tentar = intervaloBase === undefined ? api.atualizarBase(true) : api.atualizarBase(false, intervaloBase);
-    void tentar.catch(() => {});
+    if (!configCarregada || verificacaoAoAbrir.current) return;
+    verificacaoAoAbrir.current = true;
+    void api.atualizarBase(true).catch(() => {});
+    if (bootstrap?.googleConnectedEmail) void sincronizarTudo();
+    void api.verificarAtualizacaoRemota?.()
+      .then((res) => {
+        if (!res.available || !res.newVersion) return;
+        notificar(t("atualizacao.aviso_nova", { v: res.newVersion }), "info", 15_000, {
+          rotulo: t("atualizacao.ver"),
+          aoClicar: () => {
+            setAbaConfig("atualizacoes");
+            setModalConfig(true);
+          },
+        });
+      })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configCarregada]);
   useEffect(() => {
@@ -442,7 +457,10 @@ export function App({ api }: AppProps) {
               title={rotulo}
               aria-current={ativo ? "page" : undefined}
               onClick={() => {
-                if (id === "config") return setModalConfig(true);
+                if (id === "config") {
+                  setAbaConfig("aparencia");
+                  return setModalConfig(true);
+                }
                 setVisao(id);
                 // Com a lista recolhida, tocar em Obras/Arquivo/Lixeira volta a mostrá-la.
                 if (!layout.listaAberta) mudarLayout({ listaAberta: true });
@@ -814,24 +832,36 @@ export function App({ api }: AppProps) {
             }}
             onNotificar={(msg) => notificarSucesso(msg)}
             onLerMiniaturaAnexo={(oId, aId) => api.lerMiniaturaAnexo(oId, aId)}
+            onLerPaginaAnexo={api.lerPaginaAnexo ? (oId, aId, largura) => api.lerPaginaAnexo!(oId, aId, largura) : undefined}
+            onAbrirAnexo={
+              api.abrirAnexo
+                ? async (anexoId) => {
+                    try {
+                      await api.abrirAnexo!(obraAtual.id, anexoId);
+                    } catch (e) {
+                      notificarErro(String(e));
+                    }
+                  }
+                : undefined
+            }
             logoEmpresaUrl={logotipoEmpresaUrl}
             onLerDesenho={(oId, png) => api.lerDesenhoDataUrl(oId, png)}
             onExportarPdf={async (nome) => {
               const destino = await api.salvarArquivoDialogo(`${nome.replace(/[\\/:*?"<>|]/g, "-")}.pdf`, ["pdf"]);
               if (!destino) return;
-              await api.exportarPdf(destino);
+              await processando(t("processando.download"), () => api.exportarPdf(destino));
               notificarSucesso(t("toast.pdf_salvo", { destino }));
             }}
             onExportarFotos={async (fotoIds, emZip) => {
               if (emZip) {
                 const dest = await api.salvarArquivoDialogo(`${obraAtual.details.name.value}.zip`, ["zip"]);
                 if (!dest) return;
-                const n = await api.exportarFotosSelecionadas(obraAtual.id, fotoIds, dest, true);
+                const n = await processando(t("processando.download"), () => api.exportarFotosSelecionadas(obraAtual.id, fotoIds, dest, true));
                 notificarSucesso(t("toast.zip_baixado", { n, destino: dest }));
               } else {
                 const pasta = await api.selecionarPastaDialogo();
                 if (!pasta) return;
-                const n = await api.exportarFotosSelecionadas(obraAtual.id, fotoIds, pasta, false);
+                const n = await processando(t("processando.download"), () => api.exportarFotosSelecionadas(obraAtual.id, fotoIds, pasta, false));
                 notificarSucesso(t("toast.fotos_baixadas", { n, destino: pasta }));
               }
             }}
@@ -839,13 +869,14 @@ export function App({ api }: AppProps) {
               if (!api.exportarVideo) return;
               const pasta = await api.selecionarPastaDialogo();
               if (!pasta) return;
-              const final = await api.exportarVideo(obraAtual.id, videoId, pasta);
+              const exportarVideo = api.exportarVideo;
+              const final = await processando(t("processando.download"), () => exportarVideo(obraAtual.id, videoId, pasta));
               notificarSucesso(t("toast.video_baixado", { destino: final }));
             }}
             onExportarPastaObra={async () => {
               const pasta = await api.selecionarPastaDialogo();
               if (!pasta) return;
-              const res = await api.exportarPastaObraPc(obraAtual.id, pasta);
+              const res = await processando(t("processando.download"), () => api.exportarPastaObraPc(obraAtual.id, pasta));
               notificarSucesso(t("toast.pasta_obra_exportada", { n: res.totalFiles, destino: res.finalFolder }));
             }}
             onGirarFotos={
@@ -1025,6 +1056,7 @@ export function App({ api }: AppProps) {
 
       <ConfiguracoesModal
         aberto={modalConfig}
+        abaInicial={abaConfig}
         tecnicos={tecnicos}
         usoDisco={() => api.usoDisco()}
         lerBase={() => api.infoBase()}
@@ -1071,7 +1103,7 @@ export function App({ api }: AppProps) {
         onExportarDados={async () => {
           const dest = await api.salvarArquivoDialogo("obra-no-bolso-backup.json", ["json"]);
           if (!dest) return;
-          const n = await api.exportarDadosLocais(dest);
+          const n = await processando(t("processando.download"), () => api.exportarDadosLocais(dest));
           notificarSucesso(t("toast.backup_exportado", { n, destino: dest }));
         }}
         onImportarDados={async () => {
@@ -1217,6 +1249,7 @@ export function App({ api }: AppProps) {
       />
       <DuplaConfirmacao pedido={pedidoExcluirLote} t={t} onFechar={() => setPedidoExcluirLote(null)} />
       <MenuContexto estado={menuObra} onFechar={() => setMenuObra(null)} />
+      <CamadaProcessando />
       <ToastContainer fecharLabel={t("comum.fechar")} />
     </div>
     </RotuloCodigoContext.Provider>

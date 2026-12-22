@@ -3,6 +3,23 @@ package de.arqueirover.obranobolso.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import de.arqueirover.obranobolso.core.RegrasPlanilha
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,12 +59,14 @@ const val TIPO_PROJETO_OBRA = "project"
 
 /**
  * Projeto em obra: o projeto impresso que está na obra e não chegou por e-mail.
- * Digitaliza em PDF (várias páginas) e guarda como documento da obra, na pasta PROJETO EM OBRA do Drive.
+ * Digitaliza em PDF (várias páginas) e guarda como documento da obra, na pasta PROJETO DE OBRA do Drive.
+ * Se a planilha tiver o link da pasta da obra no Drive (coluna LINK), mostra um atalho para ela.
  */
 @Composable
 fun ProjetoEmObra(
     obraId: String,
     repository: ObraRepository,
+    linkPastaDrive: String = "",
     acaoExterna: String? = null,
     onAcaoConsumida: () -> Unit = {},
 ) {
@@ -97,12 +116,59 @@ fun ProjetoEmObra(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
+        if (RegrasPlanilha.linkPastaDrive(linkPastaDrive) != null) CartaoPastaDrive(linkPastaDrive)
         if (ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         if (aviso.isNotEmpty()) Text(aviso, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (projetos.isEmpty()) {
             Vazio(Icons.Rounded.Description, stringResource(R.string.projeto_obra_vazio))
         } else {
             ListaDocumentos(obraId) { it.tipo == TIPO_PROJETO_OBRA }
+        }
+    }
+}
+
+/** Atalho para a pasta da obra no Google Drive (coluna LINK da planilha). Abre no app do Drive ou no navegador. */
+@Composable
+private fun CartaoPastaDrive(link: String) {
+    val context = LocalContext.current
+    val semApp = stringResource(R.string.projeto_obra_sem_navegador)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        Icons.Rounded.FolderOpen,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.projeto_obra_pasta_drive), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(R.string.projeto_obra_pasta_drive_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            FilledTonalButton(
+                onClick = {
+                    val url = RegrasPlanilha.linkPastaDrive(link) ?: return@FilledTonalButton
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                        .onFailure { Toast.makeText(context, semApp, Toast.LENGTH_SHORT).show() }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.projeto_obra_abrir_drive))
+            }
         }
     }
 }

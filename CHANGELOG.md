@@ -2,6 +2,25 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.20.0] - 2026-12-22
+
+### Adicionado
+- **Conferência guiada (Android):** a tela diz o que fazer antes de sair da obra. Um anel mostra quanto falta, o **próximo passo** aparece em destaque com uma dica do que conferir e os botões **Conferido** e **Depois**, o resto vem por grupo com ícones e os já conferidos ficam recolhidos.
+- **PDF na galeria (PC):** os PDFs da obra e dos equipamentos entram na galeria junto das fotos, com um selo **PDF** no canto. Abrem no visor (setas do teclado incluídas), têm menu no botão direito (Abrir PDF, Baixar, Copiar, Copiar endereço) e entram na seleção com Ctrl/Shift, no download e no ZIP. Duplo clique ou "Abrir PDF" abre no leitor do Windows.
+- **Pasta da obra no Drive em Projeto (PC e Android):** quando a planilha tem o link da pasta da obra (coluna LINK), aparece em Projeto um botão **Abrir no Drive**. Sem planilha ou sem link, nada muda. Só links do Google Drive em https são aceitos.
+- **Tela de processando nos downloads (PC):** enquanto prepara um download ou exportação, a tela fica desfocada com um carregando; volta ao normal quando aparece o aviso.
+
+### Mudado
+- **Tudo em dia ao abrir (PC e Android):** sempre que o app abre, ele procura atualização do app, a base de encastres, a planilha e o Google Drive. Se houver versão nova, aparece um aviso (no PC, com o botão **Ver atualização**). Sem internet ou sem conta, cada verificação falha em silêncio.
+- **Menu em leque com desfoque (Android 12 ou mais novo):** o fundo fica desfocado em vez de escuro.
+- **Pastas da obra no Drive:** FOTOS DA OBRA, PROJETO DE OBRA, RASCUNHO (desenhos técnicos), EQUIPAMENTOS, ACESSO À OBRA e NOTAS. A pasta ENCOMENDA deixou de ser criada: os PDFs vão para a pasta do projeto, do equipamento ou das fotos da obra. As pastas que já existem só trocam de nome, sem mover arquivos.
+- **Bandeja sempre recolhida ao abrir uma obra (Android):** se a seção ativa estiver na linha escondida, a seta fica na cor de destaque.
+
+### Corrigido
+- **Base de encastres não atualizava:** o app continuava lendo a cópia do JSON antigo, que por ter menos de um dia nem deixava buscar a API. Agora só a API vale: a cópia antiga é descartada e, sem a API configurada, o app avisa em vez de voltar ao arquivo antigo.
+- **Shift na galeria do PC:** marcava o intervalo só em alguns casos. Agora funciona a partir de qualquer foto, também pela caixinha e depois de abrir uma foto, como no Explorador do Windows.
+- **PDF que não abria e sem menu no botão direito (PC):** os cartões de PDF (Projeto em obra e equipamentos) agora abrem no clique e têm menu.
+
 ## [0.19.0] - 2026-12-21
 
 ### Adicionado

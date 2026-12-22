@@ -9,6 +9,7 @@ export interface ResultadoSelecao {
  * Calcula a nova seleção depois de um clique.
  * - `ordemIds`: os itens na ordem em que aparecem na tela (para o intervalo do Shift).
  * - Shift: marca de `ancora` até `id`; com Ctrl junto, soma ao que já estava marcado.
+ *   Sem âncora (ou com ela fora da tela), o intervalo começa no primeiro item, como no Windows.
  * - Ctrl, ou clique simples com a seleção ligada: inverte só o clicado e ele vira a nova âncora.
  */
 export function selecionarComTeclas(
@@ -18,13 +19,14 @@ export function selecionarComTeclas(
   id: string,
   teclas: { ctrl: boolean; shift: boolean },
 ): ResultadoSelecao {
-  const posAncora = ancora ? ordemIds.indexOf(ancora) : -1;
+  const achada = ancora ? ordemIds.indexOf(ancora) : -1;
   const posId = ordemIds.indexOf(id);
-  if (teclas.shift && posAncora >= 0 && posId >= 0) {
+  const posAncora = achada >= 0 ? achada : 0;
+  if (teclas.shift && posId >= 0) {
     const [ini, fim] = posAncora <= posId ? [posAncora, posId] : [posId, posAncora];
     const intervalo = ordemIds.slice(ini, fim + 1);
     const base = teclas.ctrl ? atuais : [];
-    return { selecionadas: [...new Set([...base, ...intervalo])], ancora };
+    return { selecionadas: [...new Set([...base, ...intervalo])], ancora: ordemIds[posAncora] };
   }
   const selecionadas = atuais.includes(id) ? atuais.filter((x) => x !== id) : [...atuais, id];
   return { selecionadas, ancora: id };

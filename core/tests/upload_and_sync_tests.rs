@@ -587,3 +587,23 @@ fn foto_girada_num_aparelho_vence_e_ainda_sobe_ao_drive() {
     assert_eq!(no_android.fotos[0].file_id.as_deref(), Some("drv-novo"));
     assert_eq!(no_android.fotos[0].estado_envio, "confirmado");
 }
+
+#[test]
+fn link_da_pasta_da_planilha_nao_some_na_juncao() {
+    use obra_core::rules::job::criar_obra;
+    use obra_core::sync::merge_obra;
+    let link = Some("https://drive.google.com/drive/folders/abc".to_string());
+    let mut local = criar_obra("Obra", obra_core::model::TipoObra::Obra, "pc", "pc-1", "2026-12-22T10:00:00Z");
+    let mut remoto = local.clone();
+    remoto.versao = local.versao + 1;
+    remoto.atualizado_em = "2026-12-22T11:00:00Z".into();
+
+    // O outro aparelho (mais novo) não conhece o link: o daqui fica.
+    local.link_pasta_planilha = link.clone();
+    assert_eq!(merge_obra(&local, &remoto).link_pasta_planilha, link);
+
+    // O link chega pelo outro aparelho: passa a valer aqui também.
+    local.link_pasta_planilha = None;
+    remoto.link_pasta_planilha = link.clone();
+    assert_eq!(merge_obra(&local, &remoto).link_pasta_planilha, link);
+}

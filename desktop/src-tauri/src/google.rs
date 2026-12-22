@@ -24,7 +24,7 @@ use obra_core::model::{
 };
 use obra_core::spreadsheet::{
     chave_canonica_planilha, extrair_obras_da_aba, filtrar_linhas_agenda,
-    id_deterministico_planilha, inferir_ano_planilha, selecionar_abas_atuais_e_futuras,
+    id_deterministico_planilha, inferir_ano_planilha, link_pasta_drive, selecionar_abas_atuais_e_futuras,
     validar_formato_planilha, ClientePlanilhaSomenteLeitura, TipoNotaPlanilha,
 };
 use obra_core::sync::{merge_obra, reconstruir_indice};
@@ -492,13 +492,43 @@ fn sanitizar_nome_drive(bruto: &str) -> String {
         .collect()
 }
 
+// Subpastas que o app cria dentro da pasta de cada obra no Drive (iguais no Android).
+pub(crate) const PASTA_FOTOS: &str = "FOTOS DA OBRA";
+pub(crate) const PASTA_PROJETO: &str = "PROJETO DE OBRA";
+pub(crate) const PASTA_RASCUNHO: &str = "RASCUNHO";
+pub(crate) const PASTA_EQUIPAMENTOS: &str = "EQUIPAMENTOS";
+pub(crate) const PASTA_ACESSO: &str = "ACESSO À OBRA";
+pub(crate) const PASTA_NOTAS: &str = "NOTAS";
+
+/// Chave guardada na pasta (appProperties). As pastas renomeadas mantêm a chave antiga,
+/// assim a pasta que já existe no Drive é encontrada e só ganha o nome novo, sem mover arquivos.
+pub(crate) fn chave_subpasta(nome: &str) -> &str {
+    match nome {
+        PASTA_PROJETO => "PROJETO EM OBRA",
+        PASTA_RASCUNHO => "DESENHO TECNICO",
+        PASTA_ACESSO => "ACESSO A OBRA",
+        outro => outro,
+    }
+}
+
 fn nome_subpasta_foto(ctx: ContextoFoto) -> &'static str {
     match ctx {
-        ContextoFoto::DesenhoTecnico => "DESENHO TECNICO",
-        ContextoFoto::AcessoObra => "ACESSO A OBRA",
-        ContextoFoto::Equipamento => "EQUIPAMENTOS",
-        ContextoFoto::Nota => "NOTAS",
-        ContextoFoto::Obra | ContextoFoto::Fachada | ContextoFoto::Rascunho => "FOTOS DA OBRA",
+        ContextoFoto::DesenhoTecnico | ContextoFoto::Rascunho => PASTA_RASCUNHO,
+        ContextoFoto::AcessoObra => PASTA_ACESSO,
+        ContextoFoto::Equipamento => PASTA_EQUIPAMENTOS,
+        ContextoFoto::Nota => PASTA_NOTAS,
+        ContextoFoto::Obra | ContextoFoto::Fachada => PASTA_FOTOS,
+    }
+}
+
+/// Subpasta de um anexo (PDF): projeto, equipamento ou o resto da obra.
+pub(crate) fn nome_subpasta_anexo(tipo: Option<&str>, equipamento_id: Option<&str>) -> &'static str {
+    if tipo == Some("project") {
+        PASTA_PROJETO
+    } else if equipamento_id.is_some_and(|e| !e.is_empty()) {
+        PASTA_EQUIPAMENTOS
+    } else {
+        PASTA_FOTOS
     }
 }
 
@@ -863,6 +893,7 @@ pub fn parse_obra_remota(
         anexos,
         conclusao: Default::default(),
         planilha: None,
+        link_pasta_planilha: link_pasta_drive(&s("sheetFolderLink")),
         excluido_em: None,
         ciclo_em: Some(criado_em),
         arquivada_em: None,
@@ -1283,7 +1314,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             if let Some(id) = cache.get(nome) {
                 return Ok(id.clone());
             }
-            let prop_val = format!("{obra_id}:{nome}");
+            let prop_val = format!("{obra_id}:{}", chave_subpasta(nome));
             let id = cliente
                 .garantir_pasta_com_propriedade(
                     nome,
@@ -1362,7 +1393,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             if bytes.is_empty() {
                 continue;
             }
-            let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, "ACESSO A OBRA", &pasta_obra_id, &obra.id, &cofre).await?;
+            let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, PASTA_ACESSO, &pasta_obra_id, &obra.id, &cofre).await?;
             let md5_local = if video.md5.is_empty() { md5_hex(&bytes) } else { video.md5.clone() };
             let sha_local = if video.sha256.is_empty() { sha256_hex(&bytes) } else { video.sha256.clone() };
             let file_id = cliente
@@ -1409,7 +1440,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             if let Some((caminho, nome_arq, mime)) = alvo_midia {
                 if let Ok(bytes) = std::fs::read(&caminho) {
                     if !bytes.is_empty() {
-                        let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, "NOTAS", &pasta_obra_id, &obra.id, &cofre).await?;
+                        let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, PASTA_NOTAS, &pasta_obra_id, &obra.id, &cofre).await?;
                         let md5_local = md5_hex(&bytes);
                         let sha_local = sha256_hex(&bytes);
                         let item_chave = format!("{}_midia_v{}", nota.id, nota.versao);
@@ -1446,7 +1477,8 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             if bytes.is_empty() {
                 continue;
             }
-            let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, "ENCOMENDA", &pasta_obra_id, &obra.id, &cofre).await?;
+            let sub = nome_subpasta_anexo(anexo.tipo.as_deref(), anexo.equipamento_id.as_deref());
+            let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, sub, &pasta_obra_id, &obra.id, &cofre).await?;
             let md5_local = md5_hex(&bytes);
             let sha_local = if anexo.sha256.is_empty() { sha256_hex(&bytes) } else { anexo.sha256.clone() };
             let file_id = cliente
@@ -2165,7 +2197,7 @@ async fn validar_e_ler_planilha_com_token(
     for linha in filtradas {
         let chave_canon = chave_canonica_planilha(spreadsheet_id, &linha.fo, &linha.cliente, &linha.dia_bloco);
         let id_det = id_deterministico_planilha(spreadsheet_id, &linha.fo, &linha.cliente, &linha.dia_bloco);
-        let ja_existe = existentes.iter().any(|o| {
+        let ja_existe = existentes.iter().find(|o| {
             o.excluido_em.is_none()
                 && (o.id == id_det
                     || o.spreadsheet_key.as_deref() == Some(chave_canon.as_str())
@@ -2181,7 +2213,20 @@ async fn validar_e_ler_planilha_com_token(
                         && !linha.dia_bloco.trim().is_empty()
                         && norm_dedup(&o.dados.data_visita.valor) == norm_dedup(&linha.dia_bloco)))
         });
-        if ja_existe {
+        if let Some(existente) = ja_existe {
+            // Obra já importada: só acompanha o link da pasta, que pode ter sido posto depois na planilha.
+            let link = linha.link_pasta_planilha.as_deref().and_then(link_pasta_drive);
+            if link.is_some() && existente.link_pasta_planilha != link {
+                let mut obra = existente.clone();
+                obra.link_pasta_planilha = link;
+                let banco = estado
+                    .banco
+                    .lock()
+                    .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+                banco
+                    .salvar_obra(&obra, None)
+                    .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+            }
             continue;
         }
 
@@ -2242,6 +2287,7 @@ async fn validar_e_ler_planilha_com_token(
         crate::commands::preencher_equipamentos_planilha(&mut res.obra, &linha, &estado.aparelho_id, &agora);
         res.obra.origem = "planilha".into();
         res.obra.so_planilha = true;
+        res.obra.link_pasta_planilha = linha.link_pasta_planilha.as_deref().and_then(link_pasta_drive);
         res.obra.planilha = Some(OrigemPlanilhaObra {
             spreadsheet_id: spreadsheet_id.to_string(),
             aba: linha.aba,
@@ -2715,5 +2761,53 @@ client_secret = "segredo-publico-desktop"
             }
         }
         println!("DRIVE_LIMPO_TOTAL={removidos}");
+    }
+}
+
+#[cfg(test)]
+mod testes_subpastas_drive {
+    use super::*;
+
+    #[test]
+    fn pastas_renomeadas_guardam_a_chave_antiga() {
+        // A chave antiga faz a pasta que já existe no Drive ser achada e só renomeada.
+        assert_eq!(chave_subpasta(PASTA_PROJETO), "PROJETO EM OBRA");
+        assert_eq!(chave_subpasta(PASTA_RASCUNHO), "DESENHO TECNICO");
+        assert_eq!(chave_subpasta(PASTA_ACESSO), "ACESSO A OBRA");
+        assert_eq!(chave_subpasta(PASTA_FOTOS), PASTA_FOTOS);
+        assert_eq!(chave_subpasta(PASTA_EQUIPAMENTOS), PASTA_EQUIPAMENTOS);
+    }
+
+    #[test]
+    fn cada_contexto_vai_para_a_sua_pasta_e_nenhum_para_encomenda() {
+        assert_eq!(nome_subpasta_foto(ContextoFoto::DesenhoTecnico), "RASCUNHO");
+        assert_eq!(nome_subpasta_foto(ContextoFoto::Rascunho), "RASCUNHO");
+        assert_eq!(nome_subpasta_foto(ContextoFoto::AcessoObra), "ACESSO À OBRA");
+        assert_eq!(nome_subpasta_foto(ContextoFoto::Equipamento), "EQUIPAMENTOS");
+        assert_eq!(nome_subpasta_foto(ContextoFoto::Obra), "FOTOS DA OBRA");
+        assert_eq!(nome_subpasta_anexo(Some("project"), None), "PROJETO DE OBRA");
+        assert_eq!(nome_subpasta_anexo(None, Some("eq1")), "EQUIPAMENTOS");
+        assert_eq!(nome_subpasta_anexo(None, Some("")), "FOTOS DA OBRA");
+        assert_eq!(nome_subpasta_anexo(Some("outro"), None), "FOTOS DA OBRA");
+        assert_eq!(nome_subpasta_anexo(None, None), "FOTOS DA OBRA");
+    }
+
+    #[test]
+    fn link_da_planilha_vai_e_volta_no_job_json() {
+        let mut obra = obra_core::rules::job::criar_obra(
+            "Teste",
+            obra_core::model::TipoObra::Obra,
+            "pc",
+            "pc-1",
+            "2026-12-22T10:00:00Z",
+        );
+        obra.link_pasta_planilha = Some("https://drive.google.com/drive/folders/abc".into());
+        let json = serde_json::to_string(&obra).unwrap();
+        assert!(json.contains("\"sheetFolderLink\":\"https://drive.google.com/drive/folders/abc\""));
+        let volta: Obra = serde_json::from_str(&json).unwrap();
+        assert_eq!(volta.link_pasta_planilha, obra.link_pasta_planilha);
+        // Sem link, o campo nem aparece (job.json antigo continua igual).
+        obra.link_pasta_planilha = None;
+        assert!(!serde_json::to_string(&obra).unwrap().contains("sheetFolderLink"));
     }
 }
