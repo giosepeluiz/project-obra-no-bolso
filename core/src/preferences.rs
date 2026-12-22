@@ -16,7 +16,7 @@ pub const ARQUIVO_PREFERENCIAS: &str = "preferences.json";
 
 /// Opções que andam entre os aparelhos. O que só faz sentido num aparelho (layout do PC,
 /// dados móveis, conta Google, pasta raiz) fica de fora.
-pub const CHAVES_SINCRONIZADAS: [&str; 10] = [
+pub const CHAVES_SINCRONIZADAS: [&str; 11] = [
     "theme",
     "font",
     "language",
@@ -27,6 +27,7 @@ pub const CHAVES_SINCRONIZADAS: [&str; 10] = [
     "syncIntervalMinutes",
     "baseRefreshMinutes",
     "archiveAfterDays",
+    "apartmentOrder",
 ];
 
 /// Data usada quando a opção nunca foi mudada neste aparelho: perde para qualquer mudança real.

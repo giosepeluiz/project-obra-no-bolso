@@ -1,6 +1,6 @@
 // Espaço ocupado pelo app neste computador.
 import { useEffect, useState } from "react";
-import { HardDrive } from "lucide-react";
+import { IcoDisco } from "../icons";
 import type { IdiomaApp } from "../types";
 import type { UsoDisco as Uso } from "../api/tauri";
 import { traduzir } from "../i18n";
@@ -17,7 +17,7 @@ export function UsoDisco({ idioma, medir }: { idioma: IdiomaApp; medir: () => Pr
   return (
     <div className="space-y-2 rounded-xl border border-[var(--color-border)] p-4">
       <h3 className="flex items-center gap-2 text-sm font-bold">
-        <HardDrive className="h-4 w-4" aria-hidden="true" />
+        <IcoDisco className="h-4 w-4" aria-hidden="true" />
         {t("espaco.titulo")}
       </h3>
       <p className="text-sm">{t("espaco.neste_pc", { espaco: tamanhoLegivel(uso.total) })}</p>

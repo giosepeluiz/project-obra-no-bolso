@@ -3,23 +3,23 @@ use std::io::Cursor;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use obra_core::model::{
-    Conferencia, ContextoFoto, EstadoConferencia, ModoEquipamentosPredio, OrigemNota, TipoNota,
+    Conferencia, ContextoFoto, EstadoConferencia, OrigemNota, TipoNota,
 };
 use obra_core::rules::job::notas_acesso_por_ponteiro;
 use obra_no_bolso_desktop_lib::update::validar_atualizacao_segura;
 use obra_no_bolso_desktop_lib::commands::{
-    adicionar_apartamento_impl, adicionar_categoria_impl, adicionar_nota_impl,
+    adicionar_categoria_impl, adicionar_nota_impl,
     adicionar_planilha_config_impl, apagar_dados_locais_seguro_impl,
     atualizar_conferencia_impl, atualizar_dados_obra_impl,
-    atualizar_modo_equipamentos_predio_impl, concluir_obra_impl, criar_obra_impl,
-    desvincular_equipamento_apartamento_impl, editar_categoria_impl, editar_nota_impl,
+    concluir_obra_impl, criar_obra_impl,
+    editar_categoria_impl, editar_nota_impl,
     enviar_arquivos_obra_impl, excluir_categoria_impl, exportar_dados_locais_impl,
     exportar_fotos_selecionadas_impl, exportar_pasta_obra_pc_impl, girar_fotos_impl, importar_dados_locais_impl,
     interpretar_coordenadas_com_banco, ler_desenho_data_url_impl, ler_foto_data_url_impl,
     ler_logotipo_empresa_data_url_impl, limpar_lixeira_definitivo_impl, listar_lixeira_impl,
     mover_foto_lixeira_impl, mover_obra_lixeira_impl, obter_bootstrap_impl, reordenar_notas_impl,
     restaurar_categorias_padrao_impl, restaurar_itens_lixeira_impl, salvar_equipamento_impl,
-    salvar_logotipo_empresa_impl, salvar_nota_desenho_impl, vincular_equipamento_apartamento_impl,
+    salvar_logotipo_empresa_impl, salvar_nota_desenho_impl,
     AtualizacaoObraInput, EquipamentoInput, NotaDesenhoInput, NovaObraInput,
 };
 use obra_no_bolso_desktop_lib::state::EstadoApp;
@@ -122,6 +122,7 @@ fn fluxo_completo_fases_1_2_3_e_regras_de_ouro() {
             medida_corte: "56,0 x 49,5".into(),
             observacao: "".into(),
             nota_id: None,
+            versao_aberta: None,
         },
     )
     .unwrap();
@@ -251,7 +252,8 @@ fn fluxo_completo_fases_1_2_3_e_regras_de_ouro() {
 
     // Foto é excluída diretamente sem ir para a Lixeira; somente obra inteira vai para a Lixeira.
     let (obra_sem_foto, lix_foto) = mover_foto_lixeira_impl(&estado, &obra_id, &foto_id).unwrap();
-    assert!(obra_sem_foto.fotos.is_empty());
+    // Fica só a marca de excluída, para a foto não voltar dos outros aparelhos.
+    assert!(obra_sem_foto.fotos.iter().all(|f| f.excluido_em.is_some()));
     assert!(lix_foto.itens.is_empty());
 
     // Lixeira (obra inteira): mover -> restaurar -> mover novamente -> recusar texto errado -> limpar com "LIMPAR"
@@ -359,18 +361,8 @@ fn fluxo_completo_fases_1_2_3_e_regras_de_ouro() {
     )
     .unwrap()
     .obra;
-    let p1 = adicionar_apartamento_impl(&estado, &predio.id, "2º DTO").unwrap();
-    let p2 = adicionar_apartamento_impl(&estado, &predio.id, "1º ESQ").unwrap();
-    assert_eq!(p2.predio.as_ref().unwrap().apartamentos[0].nome, "1º ESQ");
-    assert_eq!(p1.predio.as_ref().unwrap().apartamentos.len(), 1);
-    let _ = atualizar_modo_equipamentos_predio_impl(
-        &estado,
-        &predio.id,
-        ModoEquipamentosPredio::Apartamento,
-    )
-    .unwrap();
-    let _ = vincular_equipamento_apartamento_impl;
-    let _ = desvincular_equipamento_apartamento_impl;
+    let v = obra_no_bolso_desktop_lib::building::adicionar_apartamentos_impl(&estado, &predio.id, &["2º DTO".into(), "1º ESQ".into()]).unwrap();
+    assert!(v[1..].iter().all(|a| a.predio_id.as_deref() == Some(predio.id.as_str())));
     let _ = Cursor::new(&png_bytes);
 }
 

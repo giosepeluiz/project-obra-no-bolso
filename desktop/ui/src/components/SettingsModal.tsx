@@ -1,14 +1,20 @@
 import { BaseDados } from "./DatabasePanel";
 import { UsoDisco } from "./DiskUsage";
+import { EscolherPlanilha } from "./SheetPicker";
 import { DuplaConfirmacao, type Pedido, Interruptor, botaoPrimario, botaoSecundario, campo } from "./ui";
 import { useEffect, useState } from "react";
-import { Cloud, Download, Info, Palette, Plus, RefreshCw, Search, Shield, Sliders, SlidersHorizontal, Trash2, Upload, X, Monitor, Sun, Moon } from "lucide-react";
+import {
+  IcoBaixar, IcoBusca, IcoControles, IcoEscudo, IcoFechar, IcoInfo,
+  IcoLixo, IcoLua, IcoMais, IcoMonitor, IcoNuvem, IcoPaleta,
+  IcoSincronizar, IcoSol, IcoSubir,
+} from "../icons";
 import type {
   BootstrapApp,
   ConfigSincronizada,
   EstadoVerificacaoAtualizacao,
   FonteApp,
   IdiomaApp,
+  ListaPlanilhas,
   PlanilhaDrive,
   ResultadoAplicacaoAtualizacao,
   ResumoPlanilhaSync,
@@ -44,6 +50,8 @@ interface Props {
   onAbrirLink: (url: string) => void;
   onConectarGoogle?: () => Promise<void>;
   onDesconectarGoogle?: () => Promise<void>;
+  buscarPlanilhas?: () => Promise<ListaPlanilhas>;
+  permitirPlanilhas?: () => Promise<ListaPlanilhas>;
   onEscolherPlanilhaDrive?: () => Promise<PlanilhaDrive | null>;
   onValidarEVincularPlanilha?: (idOuUrl: string, nome: string) => Promise<ResumoPlanilhaSync>;
   onSincronizarPlanilhas?: () => Promise<ResumoPlanilhaSync>;
@@ -79,6 +87,8 @@ export function ConfiguracoesModal({
   onAbrirLink,
   onConectarGoogle,
   onDesconectarGoogle,
+  buscarPlanilhas,
+  permitirPlanilhas,
   onEscolherPlanilhaDrive,
   onValidarEVincularPlanilha,
   onSincronizarPlanilhas,
@@ -121,6 +131,7 @@ export function ConfiguracoesModal({
     }
   }
   const [buscandoPlanilhas, setBuscandoPlanilhas] = useState(false);
+  const [listaPlanilhas, setListaPlanilhas] = useState(false);
   const [resumoPlanilha, setResumoPlanilha] = useState<string | null>(null);
   const [erroPlanilha, setErroPlanilha] = useState<string | null>(null);
   const [autoAtualizar, setAutoAtualizar] = useState<boolean>(() => {
@@ -200,6 +211,31 @@ export function ConfiguracoesModal({
   }, [aberto, aba, autoAtualizar]);
 
   if (!aberto) return null;
+
+  /** Lê e vincula a planilha escolhida; `escolher` devolve null quando a pessoa desiste. */
+  const ligarPlanilha = async (escolher: () => Promise<PlanilhaDrive | null>) => {
+    setErroPlanilha(null);
+    setResumoPlanilha(null);
+    setBuscandoPlanilhas(true);
+    try {
+      const escolhida = await escolher();
+      if (!escolhida) {
+        setErroPlanilha(t("drive.picker_cancelado"));
+      } else if (onValidarEVincularPlanilha) {
+        const res = await onValidarEVincularPlanilha(escolhida.id, escolhida.name);
+        setResumoPlanilha(
+          res.warning ??
+            `${res.title}: ${res.sheetsRead} aba(s), ${res.jobsFound} futura(s), ${res.jobsImported} importada(s).`,
+        );
+      } else {
+        await onAdicionarPlanilha(escolhida.id, escolhida.name);
+      }
+    } catch (e) {
+      setErroPlanilha(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBuscandoPlanilhas(false);
+    }
+  };
   const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
   const cfg = bootstrap.config;
 
@@ -234,18 +270,18 @@ export function ConfiguracoesModal({
   }
 
   const menuItens: { id: AbaConfig; label: string; icone: React.ReactNode }[] = [
-    { id: "aparencia", label: t("config.aparencia"), icone: <Palette className="h-4 w-4" /> },
-    { id: "personalizar", label: t("config.aba_personalizar"), icone: <SlidersHorizontal className="h-4 w-4" /> },
-    { id: "opcoes", label: t("config.opcoes_app"), icone: <Sliders className="h-4 w-4" /> },
-    { id: "privacidade", label: t("config.privacidade"), icone: <Shield className="h-4 w-4" /> },
-    { id: "atualizacoes", label: t("config.atualizacoes"), icone: <RefreshCw className="h-4 w-4" /> },
-    { id: "sobre", label: t("config.sobre"), icone: <Info className="h-4 w-4" /> },
+    { id: "aparencia", label: t("config.aparencia"), icone: <IcoPaleta className="h-4 w-4" /> },
+    { id: "personalizar", label: t("config.aba_personalizar"), icone: <IcoControles className="h-4 w-4" /> },
+    { id: "opcoes", label: t("config.opcoes_app"), icone: <IcoControles className="h-4 w-4" /> },
+    { id: "privacidade", label: t("config.privacidade"), icone: <IcoEscudo className="h-4 w-4" /> },
+    { id: "atualizacoes", label: t("config.atualizacoes"), icone: <IcoSincronizar className="h-4 w-4" /> },
+    { id: "sobre", label: t("config.sobre"), icone: <IcoInfo className="h-4 w-4" /> },
   ];
 
   const temas = [
-    { id: "sistema" as TemaApp, label: t("config.tema_sistema"), icone: Monitor },
-    { id: "claro" as TemaApp, label: t("config.tema_claro"), icone: Sun },
-    { id: "escuro" as TemaApp, label: t("config.tema_escuro"), icone: Moon },
+    { id: "sistema" as TemaApp, label: t("config.tema_sistema"), icone: IcoMonitor },
+    { id: "claro" as TemaApp, label: t("config.tema_claro"), icone: IcoSol },
+    { id: "escuro" as TemaApp, label: t("config.tema_escuro"), icone: IcoLua },
   ];
 
   const fontes: { id: FonteApp; label: string }[] = [
@@ -280,7 +316,7 @@ export function ConfiguracoesModal({
             aria-label={t("comum.fechar")}
             className="rounded-md p-2 text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)]"
           >
-            <X className="h-4 w-4" />
+            <IcoFechar className="h-4 w-4" />
           </button>
         </div>
 
@@ -411,7 +447,7 @@ export function ConfiguracoesModal({
                       onClick={() => (logotipoEmpresaUrl ? setPedidoLogo({ pergunta: t("logo.confirmar_trocar"), agir: onSelecionarLogotipoEmpresa }) : onSelecionarLogotipoEmpresa())}
                       className="inline-flex items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-xs font-semibold hover:border-[var(--color-primary)]"
                     >
-                      <Upload className="h-3.5 w-3.5" />
+                      <IcoSubir className="h-3.5 w-3.5" />
                       <span>{t("comum.adicionar")} PNG / JPG / SVG</span>
                     </button>
                   </div>
@@ -434,7 +470,7 @@ export function ConfiguracoesModal({
                 <BaseDados idioma={idioma} ler={lerBase} atualizar={atualizarBase} />
                 <div className="space-y-3 rounded-lg border border-[var(--color-border)] p-4">
                   <h3 className="flex items-center gap-2 text-sm font-bold">
-                    <Cloud className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+                    <IcoNuvem className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
                     <span>{t("config.conta_google_opcional")}</span>
                   </h3>
                   <p className="text-xs text-[var(--color-muted-foreground)]">
@@ -474,7 +510,7 @@ export function ConfiguracoesModal({
                         onClick={() => void onSincronizarDrive()}
                         className={`${botaoPrimario} !h-9 !px-3 !text-xs`}
                       >
-                        <RefreshCw className={`h-3.5 w-3.5 ${sincronizandoDrive ? "animate-spin" : ""}`} aria-hidden="true" />
+                        <IcoSincronizar className={`h-3.5 w-3.5 ${sincronizandoDrive ? "animate-spin" : ""}`} aria-hidden="true" />
                         <span>{sincronizandoDrive ? t("drive.sincronizando") : t("drive.sincronizar_agora")}</span>
                       </button>
                     )}
@@ -599,7 +635,7 @@ export function ConfiguracoesModal({
                           }}
                           className={`${botaoPrimario} !h-9 !px-3`}
                         >
-                          <Plus className="h-4 w-4" aria-hidden="true" />
+                          <IcoMais className="h-4 w-4" aria-hidden="true" />
                         </button>
                         {bootstrap.googleConnectedEmail && onEscolherPlanilhaDrive && (
                           <button
@@ -607,33 +643,14 @@ export function ConfiguracoesModal({
                             disabled={buscandoPlanilhas}
                             title={t("config.google_buscar_planilhas")}
                             aria-label={t("config.google_buscar_planilhas")}
-                            onClick={async () => {
+                            onClick={() => {
                               setAvisoLocal(null);
-                              setErroPlanilha(null);
-                              setResumoPlanilha(null);
-                              setBuscandoPlanilhas(true);
-                              try {
-                                const escolhida = await onEscolherPlanilhaDrive();
-                                if (!escolhida) {
-                                  setErroPlanilha(t("drive.picker_cancelado"));
-                                } else if (onValidarEVincularPlanilha) {
-                                  const res = await onValidarEVincularPlanilha(escolhida.id, escolhida.name);
-                                  setResumoPlanilha(
-                                    res.warning ??
-                                      `${res.title}: ${res.sheetsRead} aba(s), ${res.jobsFound} futura(s), ${res.jobsImported} importada(s).`,
-                                  );
-                                } else {
-                                  await onAdicionarPlanilha(escolhida.id, escolhida.name);
-                                }
-                              } catch (e) {
-                                setErroPlanilha(e instanceof Error ? e.message : String(e));
-                              } finally {
-                                setBuscandoPlanilhas(false);
-                              }
+                              if (buscarPlanilhas && permitirPlanilhas) setListaPlanilhas(true);
+                              else void ligarPlanilha(onEscolherPlanilhaDrive);
                             }}
                             className={`${botaoSecundario} !h-9 !px-3`}
                           >
-                            <Search className="h-4 w-4" aria-hidden="true" />
+                            <IcoBusca className="h-4 w-4" aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -673,7 +690,7 @@ export function ConfiguracoesModal({
                                 }}
                                 className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--color-foreground)] hover:border-[var(--color-primary)] disabled:opacity-50"
                               >
-                                <RefreshCw className={`h-4 w-4 ${buscandoPlanilhas ? "animate-spin" : ""}`} aria-hidden="true" />
+                                <IcoSincronizar className={`h-4 w-4 ${buscandoPlanilhas ? "animate-spin" : ""}`} aria-hidden="true" />
                               </button>
                             )}
                             <button
@@ -688,12 +705,28 @@ export function ConfiguracoesModal({
                               }}
                               className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[var(--color-border)] text-[var(--status-err-fg)] hover:border-[var(--status-err-fg)] disabled:opacity-50"
                             >
-                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              <IcoLixo className="h-4 w-4" aria-hidden="true" />
                             </button>
                           </div>
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {listaPlanilhas && buscarPlanilhas && permitirPlanilhas && (
+                    <EscolherPlanilha
+                      t={t}
+                      buscar={buscarPlanilhas}
+                      permitir={permitirPlanilhas}
+                      onJanelaGoogle={onEscolherPlanilhaDrive && (() => {
+                        setListaPlanilhas(false);
+                        void ligarPlanilha(onEscolherPlanilhaDrive);
+                      })}
+                      onEscolher={(p) => {
+                        setListaPlanilhas(false);
+                        void ligarPlanilha(async () => p);
+                      }}
+                      onFechar={() => setListaPlanilhas(false)}
+                    />
                   )}
                   {buscandoPlanilhas && (
                     <p className="text-xs text-[var(--color-muted-foreground)]">{t("planilha.validando")}</p>
@@ -743,7 +776,7 @@ export function ConfiguracoesModal({
                       onClick={onExportarDados}
                       className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-3.5 py-2 text-xs font-semibold hover:border-[var(--color-primary)]"
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <IcoBaixar className="h-3.5 w-3.5" />
                       <span>{t("config.exportar_dados")}</span>
                     </button>
                     <button
@@ -751,7 +784,7 @@ export function ConfiguracoesModal({
                       onClick={onImportarDados}
                       className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-3.5 py-2 text-xs font-semibold hover:border-[var(--color-primary)]"
                     >
-                      <Upload className="h-3.5 w-3.5" />
+                      <IcoSubir className="h-3.5 w-3.5" />
                       <span>{t("config.importar_dados")}</span>
                     </button>
                   </div>
@@ -786,7 +819,7 @@ export function ConfiguracoesModal({
                         onClick={() => setConfirmarApagar(true)}
                         className="inline-flex items-center gap-1.5 rounded-md border border-[var(--status-err-fg)] px-3.5 py-2 text-xs font-semibold text-[var(--status-err-fg)]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <IcoLixo className="h-3.5 w-3.5" />
                         <span>{t("config.apagar_dados_locais")}</span>
                       </button>
                     )}
@@ -808,7 +841,7 @@ export function ConfiguracoesModal({
                       onClick={() => void verificarAtualizacoesAgora()}
                       className={botaoSecundario}
                     >
-                      <RefreshCw className={`h-4 w-4 ${verificandoAtualizacao ? "animate-spin" : ""}`} />
+                      <IcoSincronizar className={`h-4 w-4 ${verificandoAtualizacao ? "animate-spin" : ""}`} />
                       <span>{verificandoAtualizacao ? t("atualizacao.verificando") : t("atualizacao.verificar")}</span>
                     </button>
                   </div>
@@ -868,7 +901,7 @@ export function ConfiguracoesModal({
                           onClick={() => void aplicarAtualizacaoAgora()}
                           className={botaoPrimario}
                         >
-                          <Download className="h-4 w-4" />
+                          <IcoBaixar className="h-4 w-4" />
                           <span>{aplicandoAtualizacao ? t("atualizacao.baixando") : t("atualizacao.baixar_instalar")}</span>
                         </button>
                       )}

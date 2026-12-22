@@ -23,7 +23,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DocumentoEntity::class,
         ExclusaoDriveEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -157,6 +157,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Apartamentos passam a ser obras completas, ligadas ao prédio. */
+        val MIGRACAO_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE obras ADD COLUMN predioId TEXT")
+                db.execSQL("ALTER TABLE obras ADD COLUMN equipamentosOcultosJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE equipamentos ADD COLUMN substituiId TEXT")
+                db.execSQL("ALTER TABLE obras ADD COLUMN medidaEm TEXT")
+                db.execSQL("ALTER TABLE obras ADD COLUMN instalacao TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE obras ADD COLUMN baseDriveJson TEXT NOT NULL DEFAULT '{}'")
+                db.execSQL("ALTER TABLE documentos ADD COLUMN nomeOriginal TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE notas ADD COLUMN baseJson TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE equipamentos ADD COLUMN baseJson TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var instancia: AppDatabase? = null
 
@@ -168,7 +183,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "obra_no_bolso.db"
                 )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8, MIGRACAO_8_9, MIGRACAO_9_10, MIGRACAO_10_11, MIGRACAO_11_12, MIGRACAO_12_13, MIGRACAO_13_14)
+                    .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8, MIGRACAO_8_9, MIGRACAO_9_10, MIGRACAO_10_11, MIGRACAO_11_12, MIGRACAO_12_13, MIGRACAO_13_14, MIGRACAO_14_15)
                     .build()
                 instancia = nova
                 nova

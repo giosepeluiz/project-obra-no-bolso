@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class PrimeiraMedicao(val obraId: String, val em: String)
+
 @Dao
 interface DocumentoDao {
     @Query("SELECT * FROM documentos WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadoEm DESC")
@@ -16,6 +18,9 @@ interface DocumentoDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvar(documento: DocumentoEntity)
+
+    @Query("UPDATE documentos SET driveFileId = :fileId WHERE id = :id")
+    suspend fun marcarEnviado(id: String, fileId: String)
 }
 
 @Dao
@@ -27,13 +32,21 @@ interface TecnicoDao {
     suspend fun salvar(tecnico: TecnicoEntity)
 }
 
+/** Com o prédio na Lixeira, os apartamentos dele não aparecem nem são enviados. */
+private const val FORA_DE_PREDIO_NA_LIXEIRA =
+    " AND (predioId IS NULL OR predioId NOT IN (SELECT id FROM obras WHERE excluidoEm IS NOT NULL))"
+
 @Dao
 interface ObraDao {
-    @Query("SELECT * FROM obras WHERE excluidoEm IS NULL ORDER BY atualizadoEm DESC")
+    @Query("SELECT * FROM obras WHERE excluidoEm IS NULL" + FORA_DE_PREDIO_NA_LIXEIRA + " ORDER BY atualizadoEm DESC")
     fun observarAtivas(): Flow<List<ObraEntity>>
 
-    @Query("SELECT * FROM obras WHERE excluidoEm IS NULL")
+    @Query("SELECT * FROM obras WHERE excluidoEm IS NULL" + FORA_DE_PREDIO_NA_LIXEIRA)
     suspend fun listarAtivas(): List<ObraEntity>
+
+    /** Todos os apartamentos do prédio, também os que estão na Lixeira. */
+    @Query("SELECT * FROM obras WHERE predioId = :predioId")
+    suspend fun listarApartamentosDoPredio(predioId: String): List<ObraEntity>
 
     @Query("DELETE FROM notas WHERE obraId = :obraId")
     suspend fun removerNotasDaObra(obraId: String)
@@ -59,6 +72,10 @@ interface ObraDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvar(obra: ObraEntity)
 
+    /** Anota a data da medição só se for a primeira; data estranha é ignorada. */
+    @Query("UPDATE obras SET medidaEm = :em WHERE id = :id AND (medidaEm IS NULL OR medidaEm > :em) AND :em GLOB '[12][0-9][0-9][0-9]-[01][0-9]-*'")
+    suspend fun anotarMedicao(id: String, em: String)
+
     @Query("DELETE FROM obras WHERE id = :id")
     suspend fun removerDefinitivo(id: String)
 
@@ -80,6 +97,10 @@ interface ObraDao {
     @Query("SELECT * FROM equipamentos WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadoEm DESC")
     suspend fun listarEquipamentosDaObra(obraId: String): List<EquipamentoEntity>
 
+    /** Também os excluídos: a marca de exclusão vai no job.json, para o outro aparelho excluir também. */
+    @Query("SELECT * FROM equipamentos WHERE obraId = :obraId ORDER BY criadoEm DESC")
+    suspend fun listarEquipamentosComExcluidos(obraId: String): List<EquipamentoEntity>
+
     /** Obras que ainda possuem mídia ou item local pendente de confirmação no Google Drive. */
     @Query(
         "SELECT DISTINCT obraId FROM fotos WHERE excluidoEm IS NULL AND estadoEnvio NOT IN ('CONFIRMADO', 'LOCAL_LIMPO') " +
@@ -96,6 +117,37 @@ interface ObraDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarFoto(foto: FotoEntity)
 
+    // O envio demora: ao terminar, só se grava o que é do envio. Regravar a linha inteira, lida antes
+    // de enviar, desfazia a edição feita nesses segundos.
+    @Query("UPDATE fotos SET estadoEnvio = 'ENVIANDO', atualizadoEm = :em WHERE id = :id AND excluidoEm IS NULL")
+    suspend fun marcarFotoEnviando(id: String, em: String)
+
+    @Query("UPDATE fotos SET estadoEnvio = 'CONFIRMADO', driveFileId = :fileId, md5 = :md5, sha256 = :sha, atualizadoEm = CASE WHEN excluidoEm IS NULL THEN :em ELSE atualizadoEm END WHERE id = :id AND caminhoLocal = :caminho")
+    suspend fun marcarFotoEnviada(id: String, caminho: String, fileId: String, md5: String, sha: String, em: String)
+
+    @Query("UPDATE videos_acesso SET estadoEnvio = 'ENVIANDO', atualizadoEm = :em WHERE id = :id AND excluidoEm IS NULL")
+    suspend fun marcarVideoEnviando(id: String, em: String)
+
+    @Query("UPDATE videos_acesso SET estadoEnvio = 'CONFIRMADO', driveFileId = :fileId, sha256 = :sha, atualizadoEm = CASE WHEN excluidoEm IS NULL THEN :em ELSE atualizadoEm END WHERE id = :id")
+    suspend fun marcarVideoEnviado(id: String, fileId: String, sha: String, em: String)
+
+    /** Só se a nota ainda for a que foi enviada: um desenho mudado entretanto tem de subir de novo. */
+    @Query("UPDATE notas SET driveMidiaFileId = :fileId WHERE id = :id AND versao = :versao")
+    suspend fun marcarMidiaNotaEnviada(id: String, versao: Long, fileId: String)
+
+    @Query("UPDATE notas SET sincronizadaVersao = :versao, baseJson = :base WHERE id = :id AND sincronizadaVersao <= :versao")
+    suspend fun marcarNotaSincronizada(id: String, versao: Long, base: String)
+
+    @Query("UPDATE equipamentos SET sincronizadaVersao = :versao, baseJson = :base WHERE id = :id AND sincronizadaVersao <= :versao")
+    suspend fun marcarEquipamentoSincronizado(id: String, versao: Long, base: String)
+
+    /** Só para o envio: as excluídas vão marcadas, para saírem também dos outros aparelhos. */
+    @Query("SELECT * FROM fotos WHERE obraId = :obraId ORDER BY capturadaEm DESC")
+    suspend fun listarFotosComExcluidas(obraId: String): List<FotoEntity>
+
+    @Query("SELECT * FROM notas WHERE obraId = :obraId ORDER BY ordem ASC, criadaEm DESC")
+    suspend fun listarNotasComExcluidas(obraId: String): List<NotaEntity>
+
     @Query("SELECT * FROM fotos WHERE id = :fotoId")
     suspend fun buscarFoto(fotoId: String): FotoEntity?
 
@@ -107,6 +159,24 @@ interface ObraDao {
 
     @Query("SELECT * FROM videos_acesso WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadoEm DESC")
     fun observarVideos(obraId: String): Flow<List<VideoAcessoEntity>>
+
+    /** Data da medição (a guardada ou a primeira foto, vídeo ou desenho) de cada apartamento de um prédio: a ordem em que foram medidos. */
+    @Query(
+        "SELECT obraId, MIN(em) AS em FROM (" +
+            "SELECT obraId, capturadaEm AS em FROM fotos WHERE excluidoEm IS NULL " +
+            "UNION ALL SELECT obraId, criadoEm AS em FROM videos_acesso WHERE excluidoEm IS NULL " +
+            "UNION ALL SELECT obraId, criadaEm AS em FROM notas WHERE excluidoEm IS NULL AND tipo = 'desenho' " +
+            "UNION ALL SELECT id AS obraId, medidaEm AS em FROM obras) " +
+            "WHERE em GLOB '[12][0-9][0-9][0-9]-[01][0-9]-*' AND obraId IN (SELECT id FROM obras WHERE predioId = :predioId AND excluidoEm IS NULL) GROUP BY obraId"
+    )
+    fun observarPrimeiraMedicao(predioId: String): Flow<List<PrimeiraMedicao>>
+
+    /** Fotos e vídeos de todos os apartamentos de um prédio, para a galeria dele. */
+    @Query("SELECT * FROM fotos WHERE excluidoEm IS NULL AND obraId IN (SELECT id FROM obras WHERE predioId = :predioId AND excluidoEm IS NULL) ORDER BY capturadaEm DESC")
+    fun observarFotosDosApartamentos(predioId: String): Flow<List<FotoEntity>>
+
+    @Query("SELECT * FROM videos_acesso WHERE excluidoEm IS NULL AND obraId IN (SELECT id FROM obras WHERE predioId = :predioId AND excluidoEm IS NULL) ORDER BY criadoEm DESC")
+    fun observarVideosDosApartamentos(predioId: String): Flow<List<VideoAcessoEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarVideo(video: VideoAcessoEntity)
@@ -133,14 +203,18 @@ interface ObraDao {
     @Query("SELECT * FROM equipamentos WHERE obraId = :obraId AND excluidoEm IS NULL ORDER BY criadoEm DESC")
     fun observarEquipamentos(obraId: String): Flow<List<EquipamentoEntity>>
 
+    /** Equipamentos próprios de todos os apartamentos de um prédio. */
+    @Query("SELECT * FROM equipamentos WHERE excluidoEm IS NULL AND obraId IN (SELECT id FROM obras WHERE predioId = :predioId) ORDER BY criadoEm DESC")
+    fun observarEquipamentosDosApartamentos(predioId: String): Flow<List<EquipamentoEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarEquipamento(eq: EquipamentoEntity)
 
     @Query("SELECT * FROM equipamentos WHERE id = :id")
     suspend fun buscarEquipamento(id: String): EquipamentoEntity?
 
-    @Query("SELECT * FROM apartamentos WHERE obraId = :obraId AND excluidoEm IS NULL")
-    fun observarApartamentos(obraId: String): Flow<List<ApartamentoEntity>>
+    @Query("SELECT * FROM apartamentos WHERE excluidoEm IS NULL")
+    suspend fun listarApartamentosAntigos(): List<ApartamentoEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun salvarApartamento(apt: ApartamentoEntity)

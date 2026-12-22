@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +40,7 @@ import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.core.GoogleDriveAuth
 import de.arqueirover.obranobolso.core.GoogleDrivePicker
 import de.arqueirover.obranobolso.core.RetornoLoopbackPicker
+import de.arqueirover.obranobolso.ui.common.Icones
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -124,7 +122,7 @@ fun DialogoPickerPlanilha(
                     title = { Text(stringResource(R.string.planilha_picker_titulo)) },
                     navigationIcon = {
                         IconButton(onClick = ::entregarCancelamento) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.comum_fechar))
+                            Icon(Icones.Fechar, contentDescription = stringResource(R.string.comum_fechar))
                         }
                     },
                     actions = {
@@ -137,7 +135,7 @@ fun DialogoPickerPlanilha(
                             },
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Rounded.OpenInNew,
+                                Icones.Fora,
                                 contentDescription = stringResource(R.string.planilha_abrir_navegador),
                             )
                         }

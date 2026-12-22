@@ -2,17 +2,19 @@
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import {
-  Check, CheckSquare, Copy, Image, Mic, PenLine, Pencil, Plus, Printer,
-  Square, StickyNote, Trash2, Type, Video, X,
-} from "lucide-react";
+  IcoCaixa, IcoCaixaCerta, IcoCaneta, IcoCerto, IcoCopiar, IcoFechar,
+  IcoImagem, IcoImprimir, IcoLapis, IcoLixo, IcoMais, IcoMic,
+  IcoNota, IcoSemFormato, IcoTexto, IcoVideo,
+} from "../icons";
 import type { IdiomaApp, Nota, Obra, TipoNota } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { carregarComCache, obterMidiaCache } from "../photoCache";
 import { MenuContexto, type EstadoMenuContexto } from "./ContextMenu";
 import { Galeria, type AcoesFoto } from "./Gallery";
 import { TocadorNota } from "./NoteMedia";
-import { Descartar } from "./DiscardDialog";
-import { BotaoIcone, DuplaConfirmacao, SeloDrive, estadoDriveNota, MenuAcao, Modal, Vazio, botaoPrimario, campo, campoArea, type Pedido } from "./ui";
+import { EditorNota, TextoFormatado, copiarFormatado } from "./RichText";
+import { paraHtml, semFormato } from "../data/richText";
+import { BotaoIcone, DuplaConfirmacao, SeloDrive, estadoDriveNota, MenuAcao, Vazio, type Pedido } from "./ui";
 
 interface Props extends AcoesFoto {
   topo: HTMLElement | null;
@@ -37,7 +39,7 @@ function imprimirTextoNota(titulo: string, corpo: string, rodape: string) {
   if (!w) return;
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   w.document.open();
-  w.document.write(`<!doctype html><html><head><title>${esc(titulo)}</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}h1{font-size:18px;margin-bottom:12px}pre{white-space:pre-wrap;font:inherit;line-height:1.5}.meta{margin-top:16px;font-size:12px;color:#555}</style></head><body><h1>${esc(titulo)}</h1><pre>${esc(corpo)}</pre><div class="meta">${esc(rodape)}</div></body></html>`);
+  w.document.write(`<!doctype html><html><head><title>${esc(titulo)}</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#111}.obra{font-size:18px;margin-bottom:12px}.nota{white-space:pre-wrap;line-height:1.5}.nota h1{font-size:22px;margin:0 0 6px}.nota h2{font-size:18px;margin:0 0 4px}.meta{margin-top:16px;font-size:12px;color:#555}</style></head><body><h1 class="obra">${esc(titulo)}</h1><div class="nota">${paraHtml(corpo)}</div><div class="meta">${esc(rodape)}</div></body></html>`);
   w.document.close();
   w.focus();
   w.print();
@@ -47,10 +49,7 @@ export function NotasPainel(props: Props) {
   const { obra, idioma, driveConectado = false } = props;
   const t = (k: string) => traduzir(idioma, k);
   const [escrevendo, setEscrevendo] = useState(false);
-  const [tipo, setTipo] = useState<TipoNota>("note");
-  const [texto, setTexto] = useState("");
-  const [editando, setEditando] = useState<{ id: string; texto: string; original: string } | null>(null);
-  const [descartar, setDescartar] = useState<"nova" | "edicao" | null>(null);
+  const [editando, setEditando] = useState<Nota | null>(null);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [selecionando, setSelecionando] = useState(false);
@@ -74,7 +73,7 @@ export function NotasPainel(props: Props) {
   const copiar = async () => {
     const tudo = notas
       .filter((n) => n.text)
-      .map((n) => (n.origin === "access" ? `[${t("notas.ponteiro_acesso")}] ${n.text}` : n.text))
+      .map((n) => (n.origin === "access" ? `[${t("notas.ponteiro_acesso")}] ${semFormato(n.text)}` : semFormato(n.text)))
       .join("\n");
     await navigator.clipboard?.writeText(tudo).catch(() => undefined);
     setCopiado(true);
@@ -132,16 +131,24 @@ export function NotasPainel(props: Props) {
             y: e.clientY,
             itens: [
               {
-                rotulo: t("menu_ctx.copiar"),
-                icone: Copy,
+                rotulo: t("texto.copiar"),
+                icone: IcoCopiar,
                 agir: async () => {
-                  await navigator.clipboard?.writeText(corpoNota).catch(() => undefined);
+                  await copiarFormatado(corpoNota);
+                  props.onNotificar?.(t("menu_ctx.copiado"));
+                },
+              },
+              {
+                rotulo: t("texto.copiar_simples"),
+                icone: IcoSemFormato,
+                agir: async () => {
+                  await navigator.clipboard?.writeText(semFormato(corpoNota)).catch(() => undefined);
                   props.onNotificar?.(t("menu_ctx.copiado"));
                 },
               },
               {
                 rotulo: t("menu_ctx.imprimir"),
-                icone: Printer,
+                icone: IcoImprimir,
                 agir: () => imprimirTextoNota(obra.details.name.value, corpoNota, formatarDataHora(n.createdAt, idioma)),
               },
             ],
@@ -165,11 +172,12 @@ export function NotasPainel(props: Props) {
             {n.type === "request_client" && <span className={`${selo} bg-[var(--status-warn-bg)] text-[var(--status-warn-fg)]`}>{t("notas.tipo_solicitar")}</span>}
           </div>
         )}
-        <p className="text-sm break-words whitespace-pre-wrap">{corpoNota}</p>
+        <TextoFormatado texto={corpoNota} className="text-sm" />
         {n.type === "drawing" && n.drawing && (
           <PreviaDesenho
             obraId={obra.id}
             nomePng={n.drawing.png}
+            versao={n.updatedAt}
             fotoId={n.drawing.backgroundPhotoId ?? undefined}
             titulo={n.text || t("notas.tipo_desenho")}
             lerDesenho={props.onLerDesenho}
@@ -186,20 +194,20 @@ export function NotasPainel(props: Props) {
           </span>
           {selecionando ? (
             <span className="text-[var(--color-primary)]">
-              {marcada ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4 text-[var(--color-muted-foreground)]" />}
+              {marcada ? <IcoCaixaCerta className="h-4 w-4" /> : <IcoCaixa className="h-4 w-4 text-[var(--color-muted-foreground)]" />}
             </span>
           ) : (
             <div className="flex">
               {editavel && (
                 <BotaoIcone
                   rotulo={t("comum.editar")}
-                  icone={Pencil}
-                  onClick={() => (n.type === "drawing" ? props.onEditarDesenho?.(n) : setEditando({ id: n.id, texto: n.text, original: n.text }))}
+                  icone={IcoLapis}
+                  onClick={() => (n.type === "drawing" ? props.onEditarDesenho?.(n) : setEditando(n))}
                 />
               )}
               <BotaoIcone
                 rotulo={t("comum.excluir")}
-                icone={Trash2}
+                icone={IcoLixo}
                 perigo
                 onClick={() => setPedido({ pergunta: t("notas.confirmar_excluir"), agir: () => props.onExcluirNota(n.id) })}
               />
@@ -220,7 +228,7 @@ export function NotasPainel(props: Props) {
               {marcadas.length > 0 && (
                 <BotaoIcone
                   rotulo={t("comum.excluir")}
-                  icone={Trash2}
+                  icone={IcoLixo}
                   perigo
                   onClick={() =>
                     setPedido({
@@ -234,36 +242,36 @@ export function NotasPainel(props: Props) {
                   }
                 />
               )}
-              <BotaoIcone rotulo={t("comum.cancelar")} icone={X} onClick={() => { setSelecionando(false); setMarcadas([]); }} />
+              <BotaoIcone rotulo={t("comum.cancelar")} icone={IcoFechar} onClick={() => { setSelecionando(false); setMarcadas([]); }} />
             </>
           ) : (
             <>
               <BotaoIcone
                 rotulo={t("galeria.selecionar")}
-                icone={CheckSquare}
+                icone={IcoCaixaCerta}
                 onClick={() => { setSelecionando(true); setMarcadas([]); }}
               />
-              <BotaoIcone rotulo={t("notas.copiar_todas")} icone={copiado ? Check : Copy} onClick={() => void copiar()} />
+              <BotaoIcone rotulo={t("notas.copiar_todas")} icone={copiado ? IcoCerto : IcoCopiar} onClick={() => void copiar()} />
             </>
           )
         )}
         {props.topo && createPortal(
           <MenuAcao
             rotulo={t("notas.adicionar_botao")}
-            icone={Plus}
+            icone={IcoMais}
             itens={[
-              { rotulo: t("notas.menu_texto"), icone: Type, agir: () => setEscrevendo(true) },
-              { rotulo: t("notas.tipo_desenho"), icone: PenLine, agir: props.onDesenhar },
-              { rotulo: t("notas.gravar_audio"), icone: Mic, agir: () => props.onGravar("audio") },
-              { rotulo: t("notas.gravar_video"), icone: Video, agir: () => props.onGravar("video") },
-              { rotulo: t("notas.menu_foto"), icone: Image, agir: props.onFoto },
+              { rotulo: t("notas.menu_texto"), icone: IcoTexto, agir: () => setEscrevendo(true) },
+              { rotulo: t("notas.tipo_desenho"), icone: IcoCaneta, agir: props.onDesenhar },
+              { rotulo: t("notas.gravar_audio"), icone: IcoMic, agir: () => props.onGravar("audio") },
+              { rotulo: t("notas.gravar_video"), icone: IcoVideo, agir: () => props.onGravar("video") },
+              { rotulo: t("notas.menu_foto"), icone: IcoImagem, agir: props.onFoto },
             ]}
           />,
           props.topo,
         )}
       </div>
       {notas.length === 0 && fotos.length === 0 ? (
-        <Vazio icone={StickyNote} texto={t("notas.vazio")} />
+        <Vazio icone={IcoNota} texto={t("notas.vazio")} />
       ) : (
         <>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">{notas.map(bloco)}</ul>
@@ -284,71 +292,38 @@ export function NotasPainel(props: Props) {
       )}
 
       {escrevendo && (
-        <Modal titulo={t("notas.menu_texto")} fechar={t("comum.fechar")} onFechar={() => (texto.trim() ? setDescartar("nova") : setEscrevendo(false))}>
-          <select aria-label={t("notas.titulo")} value={tipo} onChange={(e) => setTipo(e.target.value as TipoNota)} className={campo}>
-            <option value="note">{t("notas.tipo_nota")}</option>
-            <option value="request_client">{t("notas.tipo_solicitar")}</option>
-            <option value="alert">{t("notas.tipo_alerta")}</option>
-          </select>
-          <textarea autoFocus rows={5} maxLength={5000} aria-label={t("notas.placeholder")} placeholder={t("notas.placeholder")} value={texto} onChange={(e) => setTexto(e.target.value)} className={campoArea} />
-          <button
-            type="button"
-            disabled={!texto.trim()}
-            onClick={async () => {
-              await props.onAdicionarNota(tipo, texto, false);
-              setTexto("");
-              setEscrevendo(false);
-            }}
-            className={`w-full ${botaoPrimario}`}
-          >
-            {t("comum.adicionar")}
-          </button>
-        </Modal>
+        <EditorNota chave={`${obra.id}:nova`} comTipo rotulo={t("notas.menu_texto")} rotuloSalvar={t("comum.adicionar")} t={t} onSalvar={(novo, tipo) => props.onAdicionarNota(tipo, novo, false)} onFechar={() => setEscrevendo(false)} />
       )}
-
       {editando && (
-        <Modal titulo={t("comum.editar")} fechar={t("comum.fechar")} onFechar={() => (editando.texto !== editando.original ? setDescartar("edicao") : setEditando(null))}>
-          <textarea autoFocus rows={5} maxLength={5000} aria-label={t("comum.editar")} value={editando.texto} onChange={(e) => setEditando({ ...editando, texto: e.target.value })} className={campoArea} />
-          <button
-            type="button"
-            onClick={() => {
-              const { id, texto: novo } = editando;
-              setEditando(null);
-              setPedido({ pergunta: t("notas.confirmar_editar"), agir: () => props.onEditarNota(id, novo) });
-            }}
-            className={`w-full ${botaoPrimario}`}
-          >
-            {t("comum.confirmar")}
-          </button>
-        </Modal>
+        <EditorNota
+          key={editando.id}
+          chave={`${obra.id}:${editando.id}`}
+          inicial={editando.text}
+          rotulo={t("comum.editar")}
+          rotuloSalvar={t("comum.salvar")}
+          confirmar={t("notas.confirmar_editar")}
+          t={t}
+          onSalvar={(novo) => props.onEditarNota(editando.id, novo)}
+          onFechar={() => setEditando(null)}
+        />
       )}
       <MenuContexto estado={menuCtx} onFechar={() => setMenuCtx(null)} />
-      <Descartar
-        aberto={descartar !== null}
-        t={t}
-        onContinuar={() => setDescartar(null)}
-        onDescartar={() => {
-          if (descartar === "nova") {
-            setTexto("");
-            setEscrevendo(false);
-          } else setEditando(null);
-          setDescartar(null);
-        }}
-      />
       <DuplaConfirmacao pedido={pedido} t={t} onFechar={() => setPedido(null)} />
     </div>
   );
 }
 
-function PreviaDesenho({ obraId, nomePng, fotoId, titulo, lerDesenho, lerFoto }: {
+function PreviaDesenho({ obraId, nomePng, versao, fotoId, titulo, lerDesenho, lerFoto }: {
   obraId: string;
   nomePng?: string;
+  /** O arquivo mantém o nome quando o desenho é editado: a data evita mostrar o antigo. */
+  versao: string;
   fotoId?: string;
   titulo: string;
   lerDesenho?: (obraId: string, nomePng: string) => Promise<string>;
   lerFoto: (obraId: string, fotoId: string, miniatura: boolean) => Promise<string>;
 }) {
-  const cacheKey = nomePng ? `drawing:${obraId}:${nomePng}` : fotoId ? `thumb:${obraId}:${fotoId}` : "";
+  const cacheKey = nomePng ? `drawing:${obraId}:${nomePng}:${versao}` : fotoId ? `thumb:${obraId}:${fotoId}` : "";
   const [url, setUrl] = useState(() => (cacheKey ? obterMidiaCache(cacheKey) ?? "" : ""));
   useEffect(() => {
     if (!cacheKey) return;
@@ -380,7 +355,7 @@ function PreviaDesenho({ obraId, nomePng, fotoId, titulo, lerDesenho, lerFoto }:
       className="flex h-24 items-center justify-center rounded-lg border border-[var(--color-border)] bg-white text-xs font-semibold text-[#525A66]"
       style={{ backgroundImage: "linear-gradient(to right, #e7eaee 1px, transparent 1px), linear-gradient(to bottom, #e7eaee 1px, transparent 1px)", backgroundSize: "16px 16px" }}
     >
-      <PenLine className="mr-1.5 h-4 w-4 text-[#1F3A5F]" aria-hidden="true" />
+      <IcoCaneta className="mr-1.5 h-4 w-4 text-[#1F3A5F]" aria-hidden="true" />
       {titulo}
     </div>
   );

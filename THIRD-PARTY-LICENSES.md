@@ -8,7 +8,7 @@ O código próprio do **Obra no Bolso** é licenciado sob **MIT**. Abaixo estão
 | **libjxl (v0.11.1)** + brotli, highway, skcms | Transcodificação JPEG XL sem perda e reconstrução JPEG | BSD-3-Clause / MIT / Apache-2.0 |
 | **SQLite** (via `rusqlite` bundled / AndroidX Room) | Banco de dados local no aparelho | Domínio Público / Apache-2.0 |
 | **Tauri 2** (`tauri`, `tauri-plugin-dialog`) | Casca desktop multiplataforma (Windows/Linux/macOS) | MIT OR Apache-2.0 |
-| **React / Vite / Tailwind CSS / Lucide** | Interface do aplicativo desktop | MIT / ISC |
+| **React / Vite / Tailwind CSS** | Interface do aplicativo desktop | MIT |
 | **reqwest + rustls** | Cliente HTTPS seguro sem OpenSSL | MIT OR Apache-2.0 |
 | **serde / sha2 / md-5 / uuid / regex / url / chrono / thiserror / tokio / zip** | Serialização, hashes, validação, compressão ZIP e assincronia | MIT OR Apache-2.0 |
 | **uniffi + JNA** | Bindings FFI Kotlin ↔ Rust no Android | MPL-2.0 / Apache-2.0 (dual LGPL-2.1 OR Apache-2.0) |

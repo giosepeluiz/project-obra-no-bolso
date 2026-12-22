@@ -81,6 +81,8 @@ object OrganizacaoObras {
         hoje: LocalDate = LocalDate.now(),
         locale: Locale = Locale.getDefault(),
         rotulos: RotulosOrganizacaoObras,
+        /** Texto a mais para a busca (o prédio é achado pelos seus apartamentos). */
+        textoExtra: (ObraEntity) -> String = { "" },
     ): List<GrupoObrasAndroid> {
         val q = busca.trim().lowercase(locale)
         val filtradas = obras.filter { o ->
@@ -97,7 +99,7 @@ object OrganizacaoObras {
             }
             if (!passaFiltro) return@filter false
             if (q.isEmpty()) return@filter true
-            listOf(o.nome, o.fo, o.cliente, o.morada, o.tecnico).any {
+            listOf(o.nome, o.fo, o.cliente, o.morada, o.tecnico, textoExtra(o)).any {
                 it.lowercase(locale).contains(q)
             }
         }

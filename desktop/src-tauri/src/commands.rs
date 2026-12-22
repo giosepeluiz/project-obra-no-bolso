@@ -20,11 +20,11 @@ use obra_core::image::{
     sha256_hex, ResultadoPreparoImagem,
 };
 use obra_core::model::{
-    agora_utc_iso, novo_id_v7, Anexo, Apartamento, CategoriaEquipamento, Conferencia,
+    agora_utc_iso, novo_id_v7, Anexo, CategoriaEquipamento, Conferencia,
     ConfigSincronizada, ContextoFoto, CoordenadaPrevista, DesenhoMeta, Equipamento,
     EquipamentoSnapshot, Foto, IndiceLixeira, ItemLixeira, LogotipoConfig,
-    ModoEquipamentosPredio, MotivoHistorico, Nota, Obra, OrigemEquipamento, OrigemNota,
-    OrigemPlanilhaObra, PlanilhaVinculada, TipoNota, MidiaNota, TipoObra, VideoAcesso, VinculoEquipamento,
+    MotivoHistorico, Nota, Obra, OrigemEquipamento, OrigemNota,
+    OrigemPlanilhaObra, PlanilhaVinculada, TipoNota, MidiaNota, TipoObra, VideoAcesso,
 };
 use obra_core::spreadsheet::{
     chave_canonica_planilha, id_deterministico_planilha, interpretar_equipamento_planilha,
@@ -37,12 +37,13 @@ use obra_core::rules::coordinates::{
 use obra_core::rules::name::{limpar_codigo_obra, nome_automatico_com_rotulo};
 use obra_core::rules::job::{
     adicionar_categoria, adicionar_nota_acesso_como_ponteiro, atualizar_equipamento_com_historico,
-    categorias_iniciais, concluir_retificacao, criar_obra, desvincular_equipamento,
+    categorias_iniciais, concluir_retificacao, criar_obra,
     editar_categoria, editar_nota_com_historico, excluir_categoria,
-    normalizar_medida_cm, ordenar_apartamentos, registrar_edicao_obra,
+    normalizar_medida_cm, registrar_edicao_obra,
     validar_adicao_foto,
 };
 use obra_core::rules::photo::nomes_das_fotos;
+use obra_core::rules::building::{comparar_apartamentos, excluir_equipamento, valor_proprio};
 use obra_core::rules::folder::normalizar_nome_pasta;
 use obra_core::rules::security::{
     validar_e_higienizar_logotipo, validar_url_externa_segura, TipoLogotipo,
@@ -207,6 +208,9 @@ pub struct EquipamentoInput {
     pub observacao: String,
     #[serde(default, rename = "noteId")]
     pub nota_id: Option<String>,
+    /// Versão do equipamento quando o formulário abriu: o que chegou do outro aparelho nesse meio-tempo não se perde.
+    #[serde(default, rename = "openedVersion")]
+    pub versao_aberta: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -241,6 +245,7 @@ fn err_str(e: ErroDesktop) -> String {
 
 pub fn obter_bootstrap_impl(estado: &EstadoApp) -> Result<BootstrapApp, ErroDesktop> {
     let config = estado.garantir_config()?;
+    crate::building::converter_apartamentos_antigos(estado)?;
     crate::lifecycle::aplicar_ciclo(estado)?;
     let indice = estado.reconstruir_indice_local()?;
     let banco = estado
@@ -250,9 +255,12 @@ pub fn obter_bootstrap_impl(estado: &EstadoApp) -> Result<BootstrapApp, ErroDesk
     let obras = banco
         .listar_obras()
         .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    // Com o prédio na Lixeira, os apartamentos dele não aparecem (voltam quando ele voltar).
+    let na_lixeira: std::collections::HashSet<String> =
+        obras.iter().filter(|o| o.excluido_em.is_some()).map(|o| o.id.clone()).collect();
     let ativas: Vec<Obra> = obras
         .into_iter()
-        .filter(|o| o.excluido_em.is_none())
+        .filter(|o| o.excluido_em.is_none() && !o.predio_id.as_ref().is_some_and(|p| na_lixeira.contains(p)))
         .collect();
     let mut lixeira = banco
         .ler_lixeira()
@@ -527,7 +535,7 @@ pub(crate) fn gravar_nova_obra(
 
 pub fn atualizar_dados_obra_impl(
     estado: &EstadoApp,
-    input: AtualizacaoObraInput,
+    mut input: AtualizacaoObraInput,
 ) -> Result<RespostaObra, ErroDesktop> {
     let textos: Vec<&String> = [&input.telefone_dono, &input.fo, &input.orc, &input.cliente, &input.dono_da_obra,
         &input.telefone, &input.contato, &input.material, &input.espessura, &input.frentes,
@@ -549,6 +557,27 @@ pub fn atualizar_dados_obra_impl(
             .ler_obra(&input.obra_id)
             .map_err(|e| ErroDesktop::Banco(e.to_string()))?
             .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+
+        // Apartamento: o que é igual ao prédio grava-se vazio, para continuar a acompanhá-lo.
+        if let Some(predio) = crate::building::predio_de(&banco, &obra)? {
+            let p = &predio.dados;
+            for (campo, do_predio) in [
+                (&mut input.fo, &p.fo), (&mut input.orc, &p.orc), (&mut input.cliente, &p.cliente),
+                (&mut input.dono_da_obra, &p.dono_da_obra), (&mut input.telefone, &p.telefone),
+                (&mut input.telefone_dono, &p.telefone_dono), (&mut input.contato, &p.contato),
+                (&mut input.material, &p.material), (&mut input.espessura, &p.espessura),
+                (&mut input.frentes, &p.frentes), (&mut input.instalacao, &p.instalacao),
+                (&mut input.pormenores, &p.pormenores), (&mut input.data_visita, &p.data_visita),
+                (&mut input.tecnico, &p.tecnico), (&mut input.morada, &p.morada),
+            ] {
+                if let Some(v) = campo {
+                    *v = valor_proprio(v, &do_predio.valor);
+                }
+            }
+        }
+        if let Some(nome) = input.nome.as_mut().filter(|_| obra.predio_id.is_some()) {
+            *nome = crate::building::validar_novo_nome(&banco, &obra, nome)?;
+        }
 
         macro_rules! atualizar_se_mudou {
             ($campo:expr, $novo:expr) => {
@@ -573,9 +602,10 @@ pub fn atualizar_dados_obra_impl(
             mudou(&input.espessura, &obra.dados.espessura.valor).as_deref(),
             mudou(&input.frentes, &obra.dados.frentes.valor).as_deref(),
         )?;
-        let muda_nome = mudou(&input.fo, &obra.dados.fo.valor).is_some()
+        // O nome do apartamento é escolhido pela pessoa; só o das obras vem do FO, cliente e dono.
+        let muda_nome = obra.predio_id.is_none() && (mudou(&input.fo, &obra.dados.fo.valor).is_some()
             || mudou(&input.cliente, &obra.dados.cliente.valor).is_some()
-            || mudou(&input.dono_da_obra, &obra.dados.dono_da_obra.valor).is_some();
+            || mudou(&input.dono_da_obra, &obra.dados.dono_da_obra.valor).is_some());
         atualizar_se_mudou!(obra.dados.nome, input.nome);
         atualizar_se_mudou!(obra.dados.fo, input.fo);
         atualizar_se_mudou!(obra.dados.orc, input.orc);
@@ -764,7 +794,13 @@ pub fn excluir_nota_impl(
             .iter()
             .position(|n| n.id == nota_id && n.excluido_em.is_none())
             .ok_or_else(|| ErroDesktop::NaoEncontrado("Nota não encontrada.".into()))?;
-        let removida = obra.notas.remove(pos);
+        // Marcada, não retirada: assim a exclusão chega aos outros aparelhos em vez de voltar deles.
+        let nota = &mut obra.notas[pos];
+        nota.excluido_em = Some(agora.clone());
+        nota.atualizado_em = agora.clone();
+        nota.atualizado_por = estado.aparelho_id.clone();
+        nota.versao += 1;
+        let removida = nota.clone();
         obra.acesso_nota_ids.retain(|id| id != nota_id);
         let dir_obra = estado.dir_midia.join(obra_id);
         if let Some(desenho) = removida.desenho {
@@ -826,19 +862,25 @@ pub fn salvar_equipamento_impl(
             if let Some(nid) = input.nota_id {
                 eq.nota_id = Some(nid).filter(|s| !s.is_empty());
             }
+            let mut novo = EquipamentoSnapshot {
+                categoria: input.categoria,
+                rotulo: input.rotulo,
+                marca: input.marca,
+                modelo: input.modelo,
+                referencia: input.referencia,
+                instalacao: input.instalacao,
+                origem,
+                medida_corte: medida_norm,
+                observacao: input.observacao,
+            };
+            if let Some(aberto) = input.versao_aberta.filter(|v| *v != eq.versao) {
+                if let Some(base) = eq.historico.iter().find(|h| h.versao == aberto) {
+                    novo = obra_core::sync::juntar_equipamento(&base.valor, &novo, &obra_core::sync::retrato(eq));
+                }
+            }
             atualizar_equipamento_com_historico(
                 eq,
-                EquipamentoSnapshot {
-                    categoria: input.categoria,
-                    rotulo: input.rotulo,
-                    marca: input.marca,
-                    modelo: input.modelo,
-                    referencia: input.referencia,
-                    instalacao: input.instalacao,
-                    origem,
-                    medida_corte: medida_norm,
-                    observacao: input.observacao,
-                },
+                novo,
                 &estado.aparelho_id,
                 &agora,
                 MotivoHistorico::Edicao,
@@ -858,6 +900,7 @@ pub fn salvar_equipamento_impl(
                 fotos: Vec::new(),
                 nota_id: input.nota_id.filter(|s| !s.is_empty()),
                 vinculo_de: None,
+                substitui_id: None,
                 criado_em: agora.clone(),
                 atualizado_em: agora.clone(),
                 atualizado_por: estado.aparelho_id.clone(),
@@ -982,7 +1025,7 @@ pub fn responder_item_obra_impl(
     estado: &EstadoApp,
     obra_id: &str,
     item_id: &str,
-    resposta: Resposta,
+    mut resposta: Resposta,
 ) -> Result<Obra, ErroDesktop> {
     if !lista_checklist(&estado.garantir_config()?).iter().any(|i| i.id == item_id) {
         return Err(ErroDesktop::NaoEncontrado("Item do checklist não encontrado.".into()));
@@ -997,6 +1040,10 @@ pub fn responder_item_obra_impl(
             .ler_obra(obra_id)
             .map_err(|e| ErroDesktop::Banco(e.to_string()))?
             .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        // Apartamento que responde o mesmo que o prédio volta a segui-lo.
+        if crate::building::predio_de(&banco, &obra)?.is_some_and(|p| p.itens.respostas.get(item_id) == Some(&resposta)) {
+            resposta = Resposta::default();
+        }
         obra.itens.responder(item_id, resposta).map_err(ErroDesktop::Validacao)?;
         registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
         banco
@@ -1072,12 +1119,13 @@ pub fn excluir_equipamento_impl(
             .ler_obra(obra_id)
             .map_err(|e| ErroDesktop::Banco(e.to_string()))?
             .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
-        let antes = obra.equipamentos.len();
-        obra.equipamentos
-            .retain(|e| !(e.id == equipamento_id && e.excluido_em.is_none()));
-        if obra.equipamentos.len() == antes {
-            return Err(ErroDesktop::NaoEncontrado("Equipamento não encontrado.".into()));
-        }
+        // Marcado, não retirado: assim a exclusão chega aos outros aparelhos em vez de voltar deles.
+        let eq = obra
+            .equipamentos
+            .iter_mut()
+            .find(|e| e.id == equipamento_id && e.excluido_em.is_none())
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Equipamento não encontrado.".into()))?;
+        excluir_equipamento(eq, &estado.aparelho_id, &agora);
         registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
         banco
             .salvar_obra(&obra, None)
@@ -1577,30 +1625,34 @@ pub fn exportar_fotos_selecionadas_impl(
     destino: &Path,
     em_zip: bool,
 ) -> Result<usize, ErroDesktop> {
-    let obra = {
+    let obras = {
         let banco = estado
             .banco
             .lock()
             .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
-        banco
+        let obra = banco
             .ler_obra(obra_id)
             .map_err(|e| ErroDesktop::Banco(e.to_string()))?
-            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        // A galeria do prédio mostra também as fotos dos apartamentos; sem escolha, só as da própria obra.
+        let apartamentos = if foto_ids.is_empty() { Vec::new() } else { crate::building::apartamentos_de(&banco, obra_id)? };
+        std::iter::once(obra).chain(apartamentos.into_iter().filter(|a| a.excluido_em.is_none())).collect::<Vec<_>>()
     };
 
-    let selecionadas: Vec<&Foto> = obra
-        .fotos
+    let selecionadas: Vec<(PathBuf, &Foto)> = obras
         .iter()
-        .filter(|f| f.excluido_em.is_none() && (foto_ids.is_empty() || foto_ids.contains(&f.id)))
+        .flat_map(|o| o.fotos.iter().map(move |f| (o, f)))
+        .filter(|(_, f)| f.excluido_em.is_none() && (foto_ids.is_empty() || foto_ids.contains(&f.id)))
+        .map(|(o, f)| (estado.dir_midia.join(&o.id).join(&f.arquivo), f))
         .collect();
     // PDFs entram na seleção da galeria como "pdf:<id do anexo>" e saem com o nome original.
-    let pdfs: Vec<(String, PathBuf)> = obra
-        .anexos
+    let pdfs: Vec<(String, PathBuf)> = obras
         .iter()
-        .filter(|a| a.excluido_em.is_none() && foto_ids.contains(&format!("pdf:{}", a.id)))
-        .map(|a| {
-            let (caminho, _) = resolver_arquivo_original_temp(estado, obra_id, "attachment", &a.id)?;
-            let nome = nome_amigavel_anexo(estado, obra_id, &a.id).unwrap_or_else(|| a.arquivo.clone());
+        .flat_map(|o| o.anexos.iter().map(move |a| (o, a)))
+        .filter(|(_, a)| a.excluido_em.is_none() && foto_ids.contains(&format!("pdf:{}", a.id)))
+        .map(|(o, a)| {
+            let (caminho, _) = resolver_arquivo_original_temp(estado, &o.id, "attachment", &a.id)?;
+            let nome = nome_amigavel_anexo(estado, &o.id, &a.id).unwrap_or_else(|| a.arquivo.clone());
             Ok((nome, caminho))
         })
         .collect::<Result<_, ErroDesktop>>()?;
@@ -1608,8 +1660,7 @@ pub fn exportar_fotos_selecionadas_impl(
         return Err(ErroDesktop::Validacao("Nenhuma foto selecionada para exportar.".into()));
     }
 
-    let dir_obra = estado.dir_midia.join(obra_id);
-    let nomes = nomes_das_fotos(&obra);
+    let nomes: HashMap<String, String> = obras.iter().flat_map(nomes_das_fotos).collect();
     // Dois PDFs com o mesmo nome não se sobrescrevem: o segundo ganha " (2)".
     let mut usados = std::collections::HashSet::new();
     let mut nome_livre = |nome: &str, existe: &dyn Fn(&str) -> bool| {
@@ -1633,8 +1684,8 @@ pub fn exportar_fotos_selecionadas_impl(
         let mut zip = zip::ZipWriter::new(arq);
         let opcoes = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
-        for foto in selecionadas {
-            let dados = std::fs::read(dir_obra.join(&foto.arquivo))
+        for (caminho, foto) in selecionadas {
+            let dados = std::fs::read(&caminho)
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
             let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados, &nomes)?;
             zip.start_file(&nome_saida, opcoes)
@@ -1653,8 +1704,8 @@ pub fn exportar_fotos_selecionadas_impl(
         zip.finish().map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     } else {
         std::fs::create_dir_all(destino).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-        for foto in selecionadas {
-            let dados = std::fs::read(dir_obra.join(&foto.arquivo))
+        for (caminho, foto) in selecionadas {
+            let dados = std::fs::read(&caminho)
                 .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
             let (nome_saida, bytes_saida) = reconstruir_saida_foto(foto, dados, &nomes)?;
             std::fs::write(destino.join(&nome_saida), &bytes_saida)
@@ -1672,7 +1723,7 @@ pub fn exportar_fotos_selecionadas_impl(
 }
 
 /// Bytes do JPEG original (ou o PNG) e o nome "obra_data_hora" com que sai do app.
-fn reconstruir_saida_foto(
+pub(crate) fn reconstruir_saida_foto(
     foto: &Foto,
     dados: Vec<u8>,
     nomes: &HashMap<String, String>,
@@ -1725,9 +1776,12 @@ pub fn mover_foto_lixeira_impl(
         let pos = obra
             .fotos
             .iter()
-            .position(|f| f.id == foto_id)
+            .position(|f| f.id == foto_id && f.excluido_em.is_none())
             .ok_or_else(|| ErroDesktop::NaoEncontrado("Foto não encontrada.".into()))?;
-        let foto = obra.fotos.remove(pos);
+        // Marcada, não retirada: assim a exclusão chega aos outros aparelhos em vez de voltar deles.
+        obra.fotos[pos].excluido_em = Some(agora.clone());
+        obra.fotos[pos].atualizado_em = agora.clone();
+        let foto = obra.fotos[pos].clone();
         if foto.file_id.is_some() {
             banco
                 .enfileirar_exclusao_drive(foto.file_id.as_deref(), None, &agora)
@@ -1792,8 +1846,8 @@ pub fn mover_obra_lixeira_impl(
             item_id: obra.id.clone(),
             tipo: "obra".into(),
             obra_id: obra.id.clone(),
-            obra_nome: obra.dados.nome.valor.clone(),
-            descricao: obra.dados.nome.valor.clone(),
+            obra_nome: crate::building::nome_na_lixeira(&banco, &obra)?,
+            descricao: crate::building::nome_na_lixeira(&banco, &obra)?,
             caminho_original: obra.dados.nome.valor.clone(),
             pasta_original_id: None,
             nome_original: obra.dados.nome.valor.clone(),
@@ -1828,7 +1882,14 @@ pub fn restaurar_itens_lixeira_impl(
             .ler_lixeira()
             .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
 
+        // Apartamento de um prédio que também está na Lixeira: volta com o prédio.
+        let mut pedidos = item_ids.to_vec();
         for id in item_ids {
+            if let Some(apto) = banco.ler_obra(id).map_err(|e| ErroDesktop::Banco(e.to_string()))? {
+                pedidos.extend(apto.predio_id.filter(|p| !item_ids.contains(p)));
+            }
+        }
+        for id in &pedidos {
             let Some(item) = lixeira.itens.iter().find(|i| &i.item_id == id).cloned() else {
                 continue;
             };
@@ -1891,30 +1952,7 @@ pub fn limpar_lixeira_definitivo_impl(
                 .iter()
                 .any(|i| i.item_id == obra.id && i.tipo == "obra");
             if na_lixeira_obra && obra.excluido_em.is_some() {
-                if !obra.so_planilha || obra.drive_pasta_id.is_some() {
-                    banco
-                        .enfileirar_exclusao_drive(
-                            obra.drive_pasta_id.as_deref(),
-                            Some(&obra.id),
-                            &agora_utc_iso(),
-                        )
-                        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
-                }
-                let dir_obra = estado.dir_midia.join(&obra.id);
-                if dir_obra.exists() {
-                    let _ = std::fs::remove_dir_all(&dir_obra);
-                }
-                for sql in [
-                    "DELETE FROM obra_cache WHERE obra_id = ?1",
-                    "DELETE FROM rascunho_edicao WHERE obra_id = ?1",
-                    "DELETE FROM fila_envio WHERE obra_id = ?1",
-                ] {
-                    banco
-                        .conexao()
-                        .execute(sql, [&obra.id])
-                        .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
-                }
-                lixeira.itens.retain(|i| i.obra_id != obra.id);
+                crate::building::apagar_de_vez(estado, &banco, &mut lixeira, &obra)?;
                 total_removidos += 1;
             }
         }
@@ -1936,6 +1974,9 @@ pub const INTERVALOS_SINCRONIA_MIN: [u32; 6] = [0, 5, 15, 30, 60, 1440];
 /// Intervalos aceitos para atualizar a base de encastres (`0` = só a pedido; sem valor = ao abrir).
 pub const INTERVALOS_BASE_MIN: [u32; 3] = [0, 1440, 10080];
 
+/// Ordens dos apartamentos além da crescente (sem valor).
+pub const ORDENS_APARTAMENTOS: [&str; 3] = ["desc", "measured", "pending"];
+
 /// Confere o que a pessoa pode personalizar: rótulo do código, sincronia e checklist de conferência.
 pub(crate) fn validar_personalizacao(config: &ConfigSincronizada) -> Result<(), ErroDesktop> {
     let erro = |m: &str| Err(ErroDesktop::Validacao(m.into()));
@@ -1952,6 +1993,11 @@ pub(crate) fn validar_personalizacao(config: &ConfigSincronizada) -> Result<(), 
     if let Some(i) = &config.intervalo_base_min {
         if !INTERVALOS_BASE_MIN.contains(&i.valor) {
             return erro("Intervalo de atualização da base inválido.");
+        }
+    }
+    if let Some(o) = &config.ordem_apartamentos {
+        if !ORDENS_APARTAMENTOS.contains(&o.valor.as_str()) {
+            return erro("Ordem dos apartamentos inválida.");
         }
     }
     if let Some(d) = &config.dias_arquivo {
@@ -2634,186 +2680,8 @@ pub fn atualizar_conferencia_impl(
     Ok(obra)
 }
 
-pub fn adicionar_apartamento_impl(
-    estado: &EstadoApp,
-    obra_id: &str,
-    nome: &str,
-) -> Result<Obra, ErroDesktop> {
-    let limpo = nome.trim();
-    if limpo.is_empty() {
-        return Err(ErroDesktop::Validacao("O nome do apartamento é obrigatório.".into()));
-    }
-    let agora = agora_utc_iso();
-    let obra = {
-        let banco = estado
-            .banco
-            .lock()
-            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
-        let mut obra = banco
-            .ler_obra(obra_id)
-            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
-            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
-        let predio = obra
-            .predio
-            .as_mut()
-            .ok_or_else(|| ErroDesktop::Validacao("Esta obra não está configurada como prédio.".into()))?;
-
-        if predio
-            .apartamentos
-            .iter()
-            .any(|a| a.excluido_em.is_none() && a.nome.to_uppercase() == limpo.to_uppercase())
-        {
-            return Err(ErroDesktop::Validacao(format!("Já existe o apartamento {limpo}.")));
-        }
-
-        predio.apartamentos.push(Apartamento {
-            id: novo_id_v7(),
-            nome: limpo.to_string(),
-            ordem: limpo.to_uppercase(),
-            pasta_id: None,
-            fotos: Vec::new(),
-            notas: Vec::new(),
-            conferencia: Conferencia::default(),
-            equipamentos: Vec::new(),
-            criado_em: agora.clone(),
-            atualizado_em: agora.clone(),
-            excluido_em: None,
-        });
-        ordenar_apartamentos(&mut predio.apartamentos);
-        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
-        banco
-            .salvar_obra(&obra, None)
-            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
-        obra
-    };
-    let _ = estado.reconstruir_indice_local()?;
-    Ok(obra)
-}
-
-pub fn atualizar_modo_equipamentos_predio_impl(
-    estado: &EstadoApp,
-    obra_id: &str,
-    modo: ModoEquipamentosPredio,
-) -> Result<Obra, ErroDesktop> {
-    let agora = agora_utc_iso();
-    let obra = {
-        let banco = estado
-            .banco
-            .lock()
-            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
-        let mut obra = banco
-            .ler_obra(obra_id)
-            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
-            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
-        let predio = obra
-            .predio
-            .as_mut()
-            .ok_or_else(|| ErroDesktop::Validacao("Esta obra não é um prédio.".into()))?;
-        predio.equipamentos_no = modo;
-        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
-        banco
-            .salvar_obra(&obra, None)
-            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
-        obra
-    };
-    Ok(obra)
-}
-
-pub fn vincular_equipamento_apartamento_impl(
-    estado: &EstadoApp,
-    obra_id: &str,
-    apartamento_destino_id: &str,
-    apartamento_origem_id: &str,
-    equipamento_origem_id: &str,
-) -> Result<Obra, ErroDesktop> {
-    let agora = agora_utc_iso();
-    let obra = {
-        let banco = estado
-            .banco
-            .lock()
-            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
-        let mut obra = banco
-            .ler_obra(obra_id)
-            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
-            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
-        let predio = obra
-            .predio
-            .as_mut()
-            .ok_or_else(|| ErroDesktop::Validacao("Esta obra não é um prédio.".into()))?;
-
-        let orig = predio
-            .apartamentos
-            .iter()
-            .find(|a| a.id == apartamento_origem_id)
-            .and_then(|a| a.equipamentos.iter().find(|e| e.id == equipamento_origem_id))
-            .cloned()
-            .ok_or_else(|| ErroDesktop::NaoEncontrado("Equipamento de origem não encontrado.".into()))?;
-
-        let apt_dest = predio
-            .apartamentos
-            .iter_mut()
-            .find(|a| a.id == apartamento_destino_id)
-            .ok_or_else(|| ErroDesktop::NaoEncontrado("Apartamento destino não encontrado.".into()))?;
-
-        apt_dest.equipamentos.push(Equipamento {
-            id: novo_id_v7(),
-            vinculo_de: Some(VinculoEquipamento {
-                apartamento_id: apartamento_origem_id.to_string(),
-                equipamento_id: equipamento_origem_id.to_string(),
-            }),
-            criado_em: agora.clone(),
-            atualizado_em: agora.clone(),
-            atualizado_por: estado.aparelho_id.clone(),
-            versao: 1,
-            sincronizada_versao: 0,
-            historico: Vec::new(),
-            excluido_em: None,
-            ..orig
-        });
-        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
-        banco
-            .salvar_obra(&obra, None)
-            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
-        obra
-    };
-    Ok(obra)
-}
-
-pub fn desvincular_equipamento_apartamento_impl(
-    estado: &EstadoApp,
-    obra_id: &str,
-    apartamento_id: &str,
-    equipamento_id: &str,
-) -> Result<Obra, ErroDesktop> {
-    let agora = agora_utc_iso();
-    let obra = {
-        let banco = estado
-            .banco
-            .lock()
-            .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
-        let mut obra = banco
-            .ler_obra(obra_id)
-            .map_err(|e| ErroDesktop::Banco(e.to_string()))?
-            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
-        desvincular_equipamento(
-            &mut obra,
-            apartamento_id,
-            equipamento_id,
-            &estado.aparelho_id,
-            &agora,
-        )
-        .map_err(|e| ErroDesktop::Validacao(e.to_string()))?;
-        registrar_edicao_obra(&mut obra, &estado.aparelho_id, &agora);
-        banco
-            .salvar_obra(&obra, None)
-            .map_err(|e| ErroDesktop::Banco(e.to_string()))?;
-        obra
-    };
-    Ok(obra)
-}
-
 /// Antes de gravar por cima, copia o desenho atual para `.vN` e mantém as 3 versões anteriores.
-fn guardar_versao_desenho(pasta: &Path, nota_id: &str) -> Result<(), ErroDesktop> {
+pub(crate) fn guardar_versao_desenho(pasta: &Path, nota_id: &str) -> Result<(), ErroDesktop> {
     for ext in ["png", "json"] {
         let atual = pasta.join(format!("desenho_{nota_id}.{ext}"));
         if !atual.exists() {
@@ -3207,12 +3075,17 @@ pub fn exportar_exemplo_planilha_impl(destino: &Path) -> Result<(), ErroDesktop>
 
 #[derive(Debug, serde::Serialize)]
 pub struct LeituraFoto {
+    /// Vazio quando a imagem veio da câmera e ainda não foi guardada.
     #[serde(rename = "path")]
     pub caminho: String,
-    #[serde(rename = "text")]
-    pub texto: String,
-    #[serde(rename = "suggestion")]
-    pub sugestao: Option<ItemCatalogo>,
+    #[serde(rename = "words")]
+    pub palavras: Vec<crate::ocr::Palavra>,
+    /// Equipamento da lista de encastres que aparece na etiqueta, sem margem para dúvida.
+    #[serde(rename = "match")]
+    pub encontrado: Option<ItemCatalogo>,
+    /// A própria foto, para escolher o texto em cima dela.
+    #[serde(rename = "image")]
+    pub imagem: String,
 }
 
 pub fn ler_foto_equipamento_impl(estado: &EstadoApp, caminho: &str) -> Result<LeituraFoto, ErroDesktop> {
@@ -3220,12 +3093,53 @@ pub fn ler_foto_equipamento_impl(estado: &EstadoApp, caminho: &str) -> Result<Le
     if ![".jpg", ".jpeg", ".png"].iter().any(|e| baixo.ends_with(e)) {
         return Err(ErroDesktop::Validacao("Escolha uma foto JPG ou PNG.".into()));
     }
-    let texto = crate::ocr::ler_texto(Path::new(caminho)).map_err(ErroDesktop::Validacao)?;
-    Ok(LeituraFoto {
-        caminho: caminho.to_string(),
-        sugestao: catalog::reconhecer(&ler_catalogo(estado), &texto),
-        texto,
-    })
+    let bytes = std::fs::read(caminho).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    if bytes.len() > MAX_ETIQUETA {
+        return Err(ErroDesktop::Validacao("A imagem é grande demais (máximo 30 MB).".into()));
+    }
+    let tipo = if baixo.ends_with(".png") { "png" } else { "jpeg" };
+    let mut leitura = ler_etiqueta(estado, &bytes)?;
+    leitura.caminho = caminho.to_string();
+    leitura.imagem = format!("data:image/{tipo};base64,{}", BASE64.encode(&bytes));
+    Ok(leitura)
+}
+
+const MAX_ETIQUETA: usize = 30_000_000;
+
+fn ler_etiqueta(estado: &EstadoApp, bytes: &[u8]) -> Result<LeituraFoto, ErroDesktop> {
+    let palavras = crate::ocr::ler_palavras(bytes).map_err(ErroDesktop::Validacao)?;
+    let encontrado = catalog::na_lista(&ler_catalogo(estado), &crate::ocr::em_linhas(&palavras));
+    Ok(LeituraFoto { caminho: String::new(), palavras, encontrado, imagem: String::new() })
+}
+
+fn jpeg_da_camera(base64: &str) -> Result<Vec<u8>, ErroDesktop> {
+    let invalida = || ErroDesktop::Validacao("A imagem da câmera não é válida.".into());
+    if base64.len() > 14_000_000 {
+        return Err(invalida());
+    }
+    let bytes = BASE64.decode(base64).map_err(|_| invalida())?;
+    if bytes.starts_with(&[0xFF, 0xD8]) { Ok(bytes) } else { Err(invalida()) }
+}
+
+/// Um quadro da câmera, lido na memória: nada é gravado enquanto se aponta.
+pub fn ler_quadro_etiqueta_impl(estado: &EstadoApp, base64: &str) -> Result<LeituraFoto, ErroDesktop> {
+    ler_etiqueta(estado, &jpeg_da_camera(base64)?)
+}
+
+#[tauri::command(async)]
+pub fn ler_quadro_etiqueta_cmd(estado: State<'_, EstadoApp>, base64: String) -> Result<LeituraFoto, String> {
+    ler_quadro_etiqueta_impl(&estado, &base64).map_err(err_str)
+}
+
+/// O quadro escolhido vira arquivo provisório, para entrar nas fotos do equipamento ao salvar.
+#[tauri::command(async)]
+pub fn guardar_quadro_etiqueta_cmd(base64: String) -> Result<String, String> {
+    let bytes = jpeg_da_camera(&base64).map_err(err_str)?;
+    let pasta = std::env::temp_dir().join("obra-no-bolso-etiqueta");
+    std::fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
+    let destino = pasta.join(format!("etiqueta_{}.jpg", obra_core::model::novo_id_v7()));
+    std::fs::write(&destino, bytes).map_err(|e| e.to_string())?;
+    Ok(destino.to_string_lossy().into_owned())
 }
 
 /// Imagem captada pela câmara: só entra se for mesmo um JPEG e dentro do limite.
@@ -3421,6 +3335,7 @@ pub(crate) fn preencher_equipamentos_planilha(
             fotos: Vec::new(),
             nota_id: None,
             vinculo_de: None,
+            substitui_id: None,
             criado_em: agora.to_string(),
             atualizado_em: agora.to_string(),
             atualizado_por: aparelho_id.to_string(),
@@ -3568,32 +3483,69 @@ pub fn exportar_pasta_obra_pc_impl(
     obra_id: &str,
     pasta_destino_raiz: &Path,
 ) -> Result<RespostaExportacaoPasta, ErroDesktop> {
-    let obra = {
+    let (obra, predio, mut apartamentos) = {
         let banco = estado
             .banco
             .lock()
             .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
-        banco
+        let obra = banco
             .ler_obra(obra_id)
             .map_err(|e| ErroDesktop::Banco(e.to_string()))?
-            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?
+            .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+        let predio = crate::building::predio_de(&banco, &obra)?;
+        let apartamentos = crate::building::apartamentos_de(&banco, obra_id)?;
+        (crate::building::com_heranca(&banco, &obra)?, predio, apartamentos)
     };
+    let itens_checklist = lista_checklist(&estado.garantir_config()?);
 
-    let nome_norm = normalizar_nome_pasta(
-        (!obra.dados.fo.valor.trim().is_empty()).then_some(obra.dados.fo.valor.as_str()),
-        (!obra.dados.cliente.valor.trim().is_empty()).then_some(obra.dados.cliente.valor.as_str()),
-        &obra.dados.nome.valor,
-    );
-    let pasta_obra = pasta_destino_raiz.join(&nome_norm.nome);
+    let pasta_obra = pasta_destino_raiz.join(match &predio {
+        Some(p) => normalizar_nome_pasta(None, None, &format!("{} - {}", p.dados.nome.valor, obra.dados.nome.valor)).nome,
+        None => normalizar_nome_pasta(Some(&obra.dados.fo.valor), Some(&obra.dados.cliente.valor), &obra.dados.nome.valor).nome,
+    });
+    let nome = match &predio {
+        Some(p) => format!("{} · {}", p.dados.nome.valor, obra.dados.nome.valor),
+        None => obra.dados.nome.valor.clone(),
+    };
+    let (mut fotos_exportadas, mut arquivos_totais) = exportar_uma_obra(estado, &obra, &nome, &pasta_obra, &itens_checklist)?;
+    // Prédio: cada apartamento na sua pasta, já com o que herda.
+    apartamentos.retain(|a| a.excluido_em.is_none());
+    apartamentos.sort_by(|a, b| comparar_apartamentos(&a.dados.nome.valor, &b.dados.nome.valor));
+    let mut usadas = std::collections::HashSet::new();
+    for apto in &apartamentos {
+        let base = normalizar_nome_pasta(None, None, &apto.dados.nome.valor).nome;
+        // "R/C" e "R-C" dão o mesmo nome de pasta: o segundo ganha número.
+        let pasta = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base} ({n})") }).find(|p| usadas.insert(p.clone())).unwrap_or(base.clone());
+        let efetivo = obra_core::rules::building::obra_efetiva(apto, &obra);
+        let titulo = format!("{} · {}", obra.dados.nome.valor, apto.dados.nome.valor);
+        let (f, a) = exportar_uma_obra(estado, &efetivo, &titulo, &pasta_obra.join(pasta), &itens_checklist)?;
+        fotos_exportadas += f;
+        arquivos_totais += a;
+    }
+
+    Ok(RespostaExportacaoPasta {
+        pasta_final: pasta_obra.to_string_lossy().to_string(),
+        fotos_exportadas,
+        arquivos_totais,
+    })
+}
+
+/// Copia as mídias e escreve o resumo de uma obra; devolve (fotos, arquivos).
+fn exportar_uma_obra(
+    estado: &EstadoApp,
+    obra: &Obra,
+    nome_obra: &str,
+    pasta_obra: &Path,
+    itens_checklist: &[ItemChecklist],
+) -> Result<(usize, usize), ErroDesktop> {
     let pasta_fotos = pasta_obra.join("FOTOS");
     let pasta_acesso = pasta_obra.join("ACESSO A OBRA");
     let pasta_anexos = pasta_obra.join("ANEXOS");
     let pasta_desenhos = pasta_obra.join("DESENHOS");
 
     std::fs::create_dir_all(&pasta_fotos).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
-    let dir_midia_obra = estado.dir_midia.join(obra_id);
+    let dir_midia_obra = estado.dir_midia.join(&obra.id);
 
-    let nomes = nomes_das_fotos(&obra);
+    let nomes = nomes_das_fotos(obra);
     let mut fotos_exportadas = 0usize;
     let mut arquivos_totais = 0usize;
 
@@ -3680,12 +3632,12 @@ pub fn exportar_pasta_obra_pc_impl(
         .unwrap_or("(sem localização)");
 
     let mut resumo = String::new();
-    resumo.push_str(&format!("OBRA: {}\n", obra.dados.nome.valor));
+    resumo.push_str(&format!("OBRA: {nome_obra}\n"));
     resumo.push_str(&format!("FO: {}\n", obra.dados.fo.valor));
     resumo.push_str(&format!("CLIENTE: {}\n", obra.dados.cliente.valor));
     resumo.push_str(&format!("MORADA: {}\n", obra.dados.morada.valor));
     resumo.push_str(&format!("LOCALIZAÇÃO CANÔNICA: {link_loc}\n\n"));
-    let itens = obra.itens.linhas_resumo(&lista_checklist(&estado.garantir_config()?));
+    let itens = obra.itens.linhas_resumo(itens_checklist);
     if !itens.is_empty() {
         resumo.push_str("BANCADA E LOGÍSTICA:\n");
         for linha in itens {
@@ -3700,7 +3652,7 @@ pub fn exportar_pasta_obra_pc_impl(
         } else {
             ""
         };
-        resumo.push_str(&format!("- [{}]{}: {}\n", n.criada_em, origem, n.texto));
+        resumo.push_str(&format!("- [{}]{}: {}\n", n.criada_em, origem, obra_core::rules::rich_text::sem_formato(&n.texto)));
     }
     resumo.push_str("\nEQUIPAMENTOS:\n");
     for eq in obra.equipamentos.iter().filter(|e| e.excluido_em.is_none()) {
@@ -3713,11 +3665,7 @@ pub fn exportar_pasta_obra_pc_impl(
         .map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
     arquivos_totais += 1;
 
-    Ok(RespostaExportacaoPasta {
-        pasta_final: pasta_obra.to_string_lossy().to_string(),
-        fotos_exportadas,
-        arquivos_totais,
-    })
+    Ok((fotos_exportadas, arquivos_totais))
 }
 
 #[tauri::command]
@@ -3727,53 +3675,6 @@ pub fn atualizar_conferencia_cmd(
     conferencia: Conferencia,
 ) -> Result<Obra, String> {
     atualizar_conferencia_impl(&estado, &obra_id, conferencia).map_err(err_str)
-}
-
-#[tauri::command]
-pub fn adicionar_apartamento_cmd(
-    estado: State<'_, EstadoApp>,
-    obra_id: String,
-    nome: String,
-) -> Result<Obra, String> {
-    adicionar_apartamento_impl(&estado, &obra_id, &nome).map_err(err_str)
-}
-
-#[tauri::command]
-pub fn atualizar_modo_equipamentos_predio_cmd(
-    estado: State<'_, EstadoApp>,
-    obra_id: String,
-    modo: ModoEquipamentosPredio,
-) -> Result<Obra, String> {
-    atualizar_modo_equipamentos_predio_impl(&estado, &obra_id, modo).map_err(err_str)
-}
-
-#[tauri::command]
-pub fn vincular_equipamento_apartamento_cmd(
-    estado: State<'_, EstadoApp>,
-    obra_id: String,
-    apartamento_destino_id: String,
-    apartamento_origem_id: String,
-    equipamento_origem_id: String,
-) -> Result<Obra, String> {
-    vincular_equipamento_apartamento_impl(
-        &estado,
-        &obra_id,
-        &apartamento_destino_id,
-        &apartamento_origem_id,
-        &equipamento_origem_id,
-    )
-    .map_err(err_str)
-}
-
-#[tauri::command]
-pub fn desvincular_equipamento_apartamento_cmd(
-    estado: State<'_, EstadoApp>,
-    obra_id: String,
-    apartamento_id: String,
-    equipamento_id: String,
-) -> Result<Obra, String> {
-    desvincular_equipamento_apartamento_impl(&estado, &obra_id, &apartamento_id, &equipamento_id)
-        .map_err(err_str)
 }
 
 #[tauri::command]

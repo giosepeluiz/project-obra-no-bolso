@@ -338,6 +338,9 @@ pub struct Equipamento {
     pub nota_id: Option<String>,
     #[serde(default, rename = "linkedFrom", alias = "vinculoDe")]
     pub vinculo_de: Option<VinculoEquipamento>,
+    /// Num apartamento: equipamento do prédio que este próprio substitui ("diferente neste apartamento").
+    #[serde(default, rename = "replacesApplianceId", skip_serializing_if = "Option::is_none")]
+    pub substitui_id: Option<String>,
     #[serde(rename = "createdAt", alias = "criadoEm")]
     pub criado_em: String,
     #[serde(rename = "updatedAt", alias = "atualizadoEm")]
@@ -636,6 +639,10 @@ pub struct Obra {
     /// Quando a pessoa mandou a obra para o Arquivo à mão (vale mesmo com "nunca arquivar").
     #[serde(default, rename = "archivedAt", alias = "arquivadaEm", skip_serializing_if = "Option::is_none")]
     pub arquivada_em: Option<String>,
+    /// Quando foi medida: a primeira foto, vídeo ou desenho. Fica guardada mesmo que eles sejam apagados.
+    /// Só uso interno (ordem de medição); datas sempre em UTC, como as outras da obra.
+    #[serde(default, rename = "measuredAt", skip_serializing_if = "Option::is_none")]
+    pub medida_em: Option<String>,
     #[serde(default, rename = "driveFolderId", alias = "drivePastaId")]
     pub drive_pasta_id: Option<String>,
     #[serde(default, rename = "driveJobJsonId", alias = "driveObraJsonId")]
@@ -646,6 +653,12 @@ pub struct Obra {
     pub so_planilha: bool,
     #[serde(default, rename = "spreadsheetKey")]
     pub spreadsheet_key: Option<String>,
+    /// Num apartamento: id da obra do prédio a que ele pertence. Ver `rules::building`.
+    #[serde(default, rename = "buildingId", skip_serializing_if = "Option::is_none")]
+    pub predio_id: Option<String>,
+    /// Num apartamento: equipamentos do prédio que ele não tem. Ausente = gravado por um app antigo.
+    #[serde(default, rename = "hiddenAppliances", skip_serializing_if = "Option::is_none")]
+    pub equipamentos_ocultos: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -863,6 +876,9 @@ pub struct ConfigSincronizada {
     /// Depois de quantos dias a obra vai sozinha para o Arquivo: ausente = 2; `0` = nunca.
     #[serde(default, rename = "archiveAfterDays", alias = "diasArquivo")]
     pub dias_arquivo: Option<ChaveConfig<u32>>,
+    /// Ordem dos apartamentos na tela do prédio: ausente = crescente; `desc`, `measured` ou `pending`.
+    #[serde(default, rename = "apartmentOrder")]
+    pub ordem_apartamentos: Option<ChaveConfig<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

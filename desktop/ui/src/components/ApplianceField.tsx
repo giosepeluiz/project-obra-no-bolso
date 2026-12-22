@@ -1,13 +1,17 @@
-import { useState } from "react";
-import { ScanText, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { IcoBusca, IcoCamera, IcoImagemMais, IcoLerTexto } from "../icons";
 import type { IdiomaApp, ItemCatalogo, LeituraFoto } from "../types";
 import { traduzir } from "../i18n";
-import { BotaoIcone, Modal, botaoPrimario, campo } from "./ui";
+import { LeitorEtiqueta } from "./LabelReader";
+import { BotaoIcone, MenuAcao, campo } from "./ui";
 
 export interface ApiCatalogo {
   listar: () => Promise<ItemCatalogo[]>;
   /** Devolve null se a pessoa desistir de escolher a foto. */
   lerFoto: () => Promise<LeituraFoto | null>;
+  /** Câmera do computador: lê um quadro e guarda o escolhido. */
+  lerQuadro?: (base64: string) => Promise<LeituraFoto>;
+  guardarQuadro?: (base64: string) => Promise<string>;
   /** Devolve os caminhos escolhidos (vazio se desistir). */
   escolherFotos: () => Promise<string[]>;
   /** Anexa à obra os PDFs escolhidos e devolve quantos entraram. */
@@ -48,15 +52,16 @@ export function CampoEquipamento({
   onReconhecido,
   onFotos,
 }: Props) {
-  const t = (k: string) => traduzir(idioma, k);
+  const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
   const [aviso, setAviso] = useState("");
-  const [linhas, setLinhas] = useState<string[]>([]);
-  const [marcadas, setMarcadas] = useState<number[]>([]);
+  const [feito, setFeito] = useState("");
+  const [leitor, setLeitor] = useState<LeituraFoto | "camera" | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aberto, setAberto] = useState(false);
 
   async function tentar(acao: () => Promise<void>) {
     setAviso("");
+    setFeito("");
     setOcupado(true);
     try {
       await acao();
@@ -67,16 +72,28 @@ export function CampoEquipamento({
     }
   }
 
+  // A leitura de texto só existe no Windows; sem câmera ligada, a opção nem aparece.
+  const [temCamera, setTemCamera] = useState(false);
+  useEffect(() => {
+    if (!api.lerQuadro || !api.guardarQuadro || !navigator.userAgent.includes("Windows")) return;
+    navigator.mediaDevices?.enumerateDevices?.().then((d) => setTemCamera(d.some((x) => x.kind === "videoinput"))).catch(() => undefined);
+  }, []);
+
+  const achou = (item: ItemCatalogo, caminho: string) => {
+    if (caminho) onFotos([caminho]);
+    onReconhecido(item);
+    setLeitor(null);
+    setFeito(t("etiqueta.reconhecido", { nome: `${item.brand} ${item.model}`.trim() }));
+  };
+
   const lerNome = () =>
     tentar(async () => {
       const leitura = await api.lerFoto();
       if (!leitura) return;
+      if (leitura.match) return achou(leitura.match, leitura.path);
+      if (leitura.words.length > 0) return setLeitor(leitura);
       onFotos([leitura.path]);
-      if (leitura.suggestion) onReconhecido(leitura.suggestion);
-      const lidas = [...new Set(leitura.text.split("\n").map((l) => l.trim().slice(0, 100)).filter((l) => l.length > 1))].slice(0, 30);
-      if (lidas.length === 0) setAviso(t("equipamentos.sem_texto"));
-      setMarcadas([]);
-      setLinhas(lidas);
+      setAviso(t("equipamentos.sem_texto"));
     });
 
   return (
@@ -122,34 +139,42 @@ export function CampoEquipamento({
             </ul>
           )}
         </div>
-        <BotaoIcone contorno rotulo={t("equipamentos.ler_nome")} icone={ScanText} onClick={() => !ocupado && void lerNome()} />
-        <BotaoIcone contorno rotulo={t("catalogo.procurar")} icone={Search} onClick={onProcurar} />
+        {temCamera ? (
+          <MenuAcao
+            estreito
+            paraBaixo
+            desabilitado={ocupado}
+            rotulo={t("etiqueta.titulo")}
+            icone={IcoLerTexto}
+            itens={[
+              { rotulo: t("etiqueta.usar_camera"), icone: IcoCamera, agir: () => { setAviso(""); setFeito(""); setLeitor("camera"); } },
+              { rotulo: t("etiqueta.enviar_foto"), icone: IcoImagemMais, agir: () => void lerNome() },
+            ]}
+          />
+        ) : (
+          <BotaoIcone contorno rotulo={t("etiqueta.enviar_foto")} icone={IcoLerTexto} onClick={() => !ocupado && void lerNome()} />
+        )}
+        <BotaoIcone contorno rotulo={t("catalogo.procurar")} icone={IcoBusca} onClick={onProcurar} />
       </div>
       {aviso && <p role="alert" className="text-xs text-[var(--status-err-fg)]">{aviso}</p>}
-      {linhas.length > 0 && (
-        <Modal titulo={t("equipamentos.escolher_texto")} fechar={t("comum.fechar")} onFechar={() => setLinhas([])}>
-          <ul className="max-h-72 overflow-auto">
-            {linhas.map((l, i) => (
-              <li key={l}>
-                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-[var(--color-surface-muted)]">
-                  <input type="checkbox" checked={marcadas.includes(i)} onChange={() => setMarcadas((m) => (m.includes(i) ? m.filter((x) => x !== i) : [...m, i]))} />
-                  {l}
-                </label>
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button"
-            disabled={marcadas.length === 0}
-            onClick={() => {
-              onNomeLido([...marcadas].sort((a, b) => a - b).map((i) => linhas[i]).join(" ").slice(0, 200));
-              setLinhas([]);
-            }}
-            className={`w-full ${botaoPrimario} disabled:opacity-50`}
-          >
-            {t("catalogo.usar")}
-          </button>
-        </Modal>
+      {feito && <p role="status" className="text-xs font-medium text-[var(--status-ok-fg)]">{feito}</p>}
+      {leitor && (
+        <LeitorEtiqueta
+          foto={leitor === "camera" ? undefined : leitor}
+          t={t}
+          lerQuadro={api.lerQuadro!}
+          guardarQuadro={api.guardarQuadro!}
+          onAchou={achou}
+          onTexto={(texto, caminho) => {
+            if (caminho) onFotos([caminho]);
+            onNomeLido(texto);
+            setLeitor(null);
+          }}
+          onFechar={() => {
+            if (leitor !== "camera") onFotos([leitor.path]);
+            setLeitor(null);
+          }}
+        />
       )}
     </div>
   );

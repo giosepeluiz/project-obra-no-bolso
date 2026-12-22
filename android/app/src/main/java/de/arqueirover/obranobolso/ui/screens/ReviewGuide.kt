@@ -28,22 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BorderBottom
-import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCut
-import androidx.compose.material.icons.rounded.DoorFront
-import androidx.compose.material.icons.rounded.Elevator
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Handyman
-import androidx.compose.material.icons.rounded.Kitchen
-import androidx.compose.material.icons.rounded.LocalParking
-import androidx.compose.material.icons.rounded.Microwave
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Power
-import androidx.compose.material.icons.rounded.Straighten
-import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -77,28 +61,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.arqueirover.obranobolso.R
+import de.arqueirover.obranobolso.ui.common.Icones
 
 /** Um item da conferência já com o texto pronto e o grupo onde ele mora. */
 data class PassoConferencia(val id: String, val rotulo: String, val grupo: String)
 
-private val VERDE = Color(0xFF16A34A)
+internal val VERDE = Color(0xFF16A34A)
 
 /** Ícone de cada item de fábrica; os criados pela pessoa usam o de tarefa. */
-private fun iconeDoPasso(id: String): ImageVector = when (id) {
-    "medidas" -> Icons.Rounded.Straighten
-    "modulos_moveis" -> Icons.Rounded.Kitchen
-    "centro_equipamentos" -> Icons.Rounded.CenterFocusStrong
-    "rodatampos_forras" -> Icons.Rounded.BorderBottom
-    "rasgos_rebaixo" -> Icons.Rounded.ContentCut
-    "acessorios_bancada" -> Icons.Rounded.Handyman
-    "tomadas" -> Icons.Rounded.Power
-    "equipamentos" -> Icons.Rounded.Microwave
-    "fotos_obra" -> Icons.Rounded.PhotoCamera
-    "acesso_obra" -> Icons.Rounded.DoorFront
-    "elevadores_escadas" -> Icons.Rounded.Elevator
-    "estacionamento" -> Icons.Rounded.LocalParking
-    else -> Icons.Rounded.TaskAlt
-}
+private fun iconeDoPasso(id: String): ImageVector = Icones.dePasso(id) ?: Icones.CertoCirc
 
 /** Dica curta do que fazer em cada item de fábrica (os da pessoa não têm). */
 @Composable
@@ -217,13 +188,13 @@ fun ConferenciaGuiada(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(Icons.Rounded.TaskAlt, contentDescription = null, tint = VERDE, modifier = Modifier.size(20.dp))
+                        Icon(Icones.CertoCirc, contentDescription = null, tint = VERDE, modifier = Modifier.size(20.dp))
                         Text(
                             stringResource(R.string.conferencia_feitos).replace("{n}", feitos.size.toString()),
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f),
                         )
-                        Icon(Icons.Rounded.ExpandMore, contentDescription = null, modifier = Modifier.rotate(giro))
+                        Icon(Icones.VBaixo, contentDescription = null, modifier = Modifier.rotate(giro))
                     }
                     AnimatedVisibility(verFeitos, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                         Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
@@ -239,13 +210,29 @@ fun ConferenciaGuiada(
     }
 }
 
-/** Cabeçalho com o anel de progresso e o que falta. */
+/** Cabeçalho da conferência: o anel e o que falta. */
 @Composable
 private fun ResumoGuia(feitos: Int, total: Int) {
+    val falta = total - feitos
+    val tudo = falta <= 0
+    CartaoProgresso(
+        feitos, total,
+        rotulo = stringResource(R.string.conferencia_guia_titulo),
+        titulo = when {
+            tudo -> stringResource(R.string.conferencia_guia_tudo)
+            falta == 1 -> stringResource(R.string.conferencia_guia_falta_um).replace("{t}", total.toString())
+            else -> stringResource(R.string.conferencia_guia_falta).replace("{n}", falta.toString()).replace("{t}", total.toString())
+        },
+        detalhe = if (tudo) stringResource(R.string.conferencia_guia_tudo_sub) else stringResource(R.string.conferencia_aviso_checklist),
+    )
+}
+
+/** Cartão com o anel de progresso, usado também no envio da obra. */
+@Composable
+internal fun CartaoProgresso(feitos: Int, total: Int, rotulo: String, titulo: String, detalhe: String) {
     val fracao = if (total == 0) 1f else feitos.toFloat() / total
     val anel by animateFloatAsState(fracao, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow), label = "anelConferencia")
     val tudo = feitos >= total
-    val falta = total - feitos
     val trilho = MaterialTheme.colorScheme.outlineVariant
     val cor = if (tudo) VERDE else MaterialTheme.colorScheme.primary
     Card(
@@ -269,29 +256,25 @@ private fun ResumoGuia(feitos: Int, total: Int) {
                     drawArc(cor, -90f, 360f * anel, false, canto, Size(lado, lado), style = Stroke(traco, cap = StrokeCap.Round))
                 }
                 if (tudo) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = VERDE, modifier = Modifier.size(28.dp))
+                    Icon(Icones.Certo, contentDescription = null, tint = VERDE, modifier = Modifier.size(28.dp))
                 } else {
                     Text("$feitos/$total", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    stringResource(R.string.conferencia_guia_titulo),
+                    rotulo,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                 )
                 Text(
-                    when {
-                        tudo -> stringResource(R.string.conferencia_guia_tudo)
-                        falta == 1 -> stringResource(R.string.conferencia_guia_falta_um).replace("{t}", total.toString())
-                        else -> stringResource(R.string.conferencia_guia_falta).replace("{n}", falta.toString()).replace("{t}", total.toString())
-                    },
+                    titulo,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
-                    if (tudo) stringResource(R.string.conferencia_guia_tudo_sub) else stringResource(R.string.conferencia_aviso_checklist),
+                    detalhe,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                 )
@@ -333,7 +316,7 @@ private fun CartaoProximo(passo: PassoConferencia, podeAdiar: Boolean, onConferi
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 if (podeAdiar) TextButton(onClick = onDepois) { Text(stringResource(R.string.conferencia_depois)) }
                 Button(onClick = onConferido) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icones.Certo, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.conferencia_conferido), modifier = Modifier.padding(start = 6.dp))
                 }
             }
@@ -383,7 +366,7 @@ private fun LinhaPasso(passo: PassoConferencia, marcado: Boolean, onAlternar: (B
                 border = BorderStroke(2.dp, if (marcado) VERDE else MaterialTheme.colorScheme.outline),
                 modifier = Modifier.size(26.dp),
             ) {}
-            if (marcado) Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp * escala.coerceAtLeast(0.01f)))
+            if (marcado) Icon(Icones.Certo, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp * escala.coerceAtLeast(0.01f)))
         }
     }
 }

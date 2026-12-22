@@ -1,22 +1,16 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.Icones
+import de.arqueirover.obranobolso.ui.common.atividade
 import de.arqueirover.obranobolso.ui.common.MenuSuspenso
-import de.arqueirover.obranobolso.core.ObraRepository
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.AttachFile
 import de.arqueirover.obranobolso.ui.common.ToastBus
 import de.arqueirover.obranobolso.core.BaseEncastres
 import de.arqueirover.obranobolso.ui.theme.FormaBotao
-import android.Manifest
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -40,29 +34,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DocumentScanner
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,21 +56,16 @@ import androidx.compose.ui.graphics.Color
 import de.arqueirover.obranobolso.data.DocumentoEntity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.data.AppDatabase
 import de.arqueirover.obranobolso.core.Catalogo
 import de.arqueirover.obranobolso.core.Compartilhar
 import de.arqueirover.obranobolso.core.ItemCatalogo
 import java.io.File
-import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -130,12 +106,12 @@ fun BotaoAnexar(
             shape = FormaBotao,
             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
         ) {
-            Icon(Icons.Rounded.AttachFile, contentDescription = stringResource(R.string.anexo_anexar))
+            Icon(Icones.Clipe, contentDescription = stringResource(R.string.anexo_anexar))
         }
         MenuSuspenso(expanded = aberto, onDismissRequest = { aberto = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.anexo_tirar_fotos)) },
-                leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
+                leadingIcon = { Icon(Icones.Camera, contentDescription = null) },
                 onClick = {
                     aberto = false
                     onAbrirCamera()
@@ -143,54 +119,11 @@ fun BotaoAnexar(
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.anexo_digitalizar)) },
-                leadingIcon = { Icon(Icons.Rounded.DocumentScanner, contentDescription = null) },
+                leadingIcon = { Icon(Icones.Digitalizar, contentDescription = null) },
                 onClick = { aberto = false; digitalizar() },
             )
         }
     }
-}
-
-/** Câmara do aparelho: entrega a fotografia tirada a [onFoto]. */
-@Composable
-private fun rememberCamera(pasta: String, onFalha: () -> Unit, onFoto: (File) -> Unit): () -> Unit {
-    val context = LocalContext.current
-    var pendente by rememberSaveable { mutableStateOf<String?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { _ ->
-        pendente?.let { caminho ->
-            val foto = File(caminho)
-            if (foto.length() > 0) {
-                FileOutputStream(foto, true).use { it.fd.sync() }
-                onFoto(foto)
-            } else {
-                foto.delete()
-            }
-        }
-        pendente = null
-    }
-    fun abrir() {
-        val dir = File(context.filesDir, "midia/$pasta").apply { mkdirs() }
-        val foto = File(dir, "captura_${System.currentTimeMillis()}.jpg")
-        pendente = foto.absolutePath
-        try {
-            camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", foto))
-        } catch (_: ActivityNotFoundException) {
-            pendente = null
-            onFalha()
-        }
-    }
-    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) abrir() else onFalha()
-    }
-    return {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) abrir()
-        else pedir.launch(Manifest.permission.CAMERA)
-    }
-}
-
-private tailrec fun Context.atividade(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.atividade()
-    else -> null
 }
 
 /** Nome editável do equipamento, com sugestões ao vivo da base, leitura OCR da etiqueta e catálogo completo. */
@@ -206,12 +139,10 @@ fun CampoEquipamento(
     val scope = rememberCoroutineScope()
     var lista by remember { mutableStateOf<List<ItemCatalogo>>(emptyList()) }
     var aviso by remember { mutableStateOf("") }
-    var linhas by remember { mutableStateOf<List<String>>(emptyList()) }
-    var marcadas by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var lendo by rememberSaveable { mutableStateOf(false) }
     var mostrarSugestoes by remember { mutableStateOf(false) }
 
-    val semCamera = stringResource(R.string.notas_erro_midia)
-    val semTexto = stringResource(R.string.equip_sem_texto)
+    val msgReconhecido = stringResource(R.string.etiqueta_reconhecido)
 
     LaunchedEffect(Unit) {
         lista = withContext(Dispatchers.IO) { BaseEncastres.ler(context) }
@@ -222,34 +153,11 @@ fun CampoEquipamento(
         if (termo.length < 2) emptyList() else Catalogo.filtrar(lista, termo).take(6)
     }
 
-    fun guardar(foto: File) {
+    fun guardar(foto: File?) {
+        foto ?: return
         scope.launch { runCatching { onFoto(foto) }.onFailure { aviso = it.message.orEmpty() } }
     }
 
-    val lerTexto = rememberCamera("leituras", { aviso = semCamera }) { foto ->
-        aviso = ""
-        runCatching { InputImage.fromFilePath(context, Uri.fromFile(foto)) }
-            .onSuccess { imagem ->
-                val leitor = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                leitor.process(imagem)
-                    .addOnSuccessListener { texto ->
-                        Catalogo.reconhecer(lista, texto.text)?.let(onReconhecido)
-                        linhas = texto.text.lines().map { it.trim().take(100) }.filter { it.length > 1 }.distinct().take(30)
-                        marcadas = emptySet()
-                        if (linhas.isEmpty()) aviso = semTexto
-                    }
-                    .addOnFailureListener { aviso = semTexto }
-                    // Só depois da leitura: guardar a foto converte e apaga o ficheiro temporário.
-                    .addOnCompleteListener {
-                        leitor.close()
-                        guardar(foto)
-                    }
-            }
-            .onFailure {
-                aviso = semTexto
-                guardar(foto)
-            }
-    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -266,11 +174,11 @@ fun CampoEquipamento(
                 label = { Text(stringResource(R.string.equip_nome)) },
                 modifier = Modifier.weight(1f),
             )
-            FilledTonalIconButton(onClick = lerTexto, shape = FormaBotao, modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)) {
-                Icon(Icons.Rounded.TextFields, contentDescription = stringResource(R.string.equip_ler_nome))
+            FilledTonalIconButton(onClick = { lendo = true }, shape = FormaBotao, modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)) {
+                Icon(Icones.LerTexto, contentDescription = stringResource(R.string.equip_ler_nome))
             }
             FilledTonalIconButton(onClick = onProcurar, shape = FormaBotao, modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)) {
-                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.catalogo_procurar))
+                Icon(Icones.Busca, contentDescription = stringResource(R.string.catalogo_procurar))
             }
         }
         if (mostrarSugestoes && sugestoes.isNotEmpty()) {
@@ -302,36 +210,21 @@ fun CampoEquipamento(
     }
     if (aviso.isNotEmpty()) Text(aviso, color = MaterialTheme.colorScheme.error)
 
-    if (linhas.isNotEmpty()) {
-        AlertDialog(
-            onDismissRequest = { linhas = emptyList() },
-            title = { Text(stringResource(R.string.equip_escolher_texto)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    linhas.forEachIndexed { i, linha ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { marcadas = if (i in marcadas) marcadas - i else marcadas + i }.padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Checkbox(checked = i in marcadas, onCheckedChange = null)
-                            Text(linha)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = marcadas.isNotEmpty(),
-                    onClick = {
-                        onNomeLido(marcadas.sorted().joinToString(" ") { linhas[it] }.take(200))
-                        linhas = emptyList()
-                    },
-                ) { Text(stringResource(R.string.catalogo_usar)) }
-            },
-            dismissButton = { TextButton(onClick = { linhas = emptyList() }) { Text(stringResource(R.string.comum_cancelar)) } },
-        )
-    }
+    if (lendo) CameraEtiqueta(
+        lista = lista,
+        onReconhecido = { item, foto ->
+            lendo = false
+            onReconhecido(item)
+            ToastBus.sucesso(msgReconhecido.replace("{nome}", item.nome))
+            guardar(foto)
+        },
+        onTexto = { texto, foto ->
+            lendo = false
+            onNomeLido(texto)
+            guardar(foto)
+        },
+        onFechar = { lendo = false },
+    )
 }
 
 /**
@@ -359,7 +252,7 @@ fun ListaDocumentos(
                         Text("PDF $numero", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                         IconButton(onClick = {
                             Compartilhar.copiaDeArquivo(context, d.caminhoLocal, "documento_$numero")?.let { Compartilhar.enviar(context, listOf(it)) }
-                        }) { Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.equip_enviar)) }
+                        }) { Icon(Icones.Partilhar, contentDescription = stringResource(R.string.equip_enviar)) }
                     }
                 }
             }
@@ -384,10 +277,10 @@ fun rotuloAnexosEquipamento(fotos: Int, documentos: Int): String {
     return stringResource(chave).replace("{n}", "$total")
 }
 
-/** Abre o PDF no leitor do aparelho. */
+/** Abre o documento (PDF ou o e-mail anexado no PC) na app certa do aparelho. */
 fun abrirDocumento(context: Context, caminho: String) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(caminho))
-    val pedido = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val pedido = Intent(Intent.ACTION_VIEW).setDataAndType(uri, de.arqueirover.obranobolso.core.Compartilhar.tipoMime(listOf(File(caminho)))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     runCatching { context.startActivity(Intent.createChooser(pedido, null)) }
 }
 
@@ -405,7 +298,7 @@ fun MiniaturaDocumento(d: DocumentoEntity, rotulo: String, modifier: Modifier = 
     ) {
         imagem?.let {
             Image(it.asImageBitmap(), contentDescription = rotulo, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-        } ?: Icon(Icons.Rounded.PictureAsPdf, contentDescription = rotulo)
+        } ?: Icon(Icones.Pdf, contentDescription = rotulo)
         // Selo PDF no canto, para distinguir de uma foto.
         Box(
             Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp))

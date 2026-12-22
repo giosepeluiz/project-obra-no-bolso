@@ -113,6 +113,38 @@ impl Respond for ResponderSim {
     }
 }
 
+#[test]
+fn data_da_medicao_fica_guardada_e_vale_a_mais_antiga() {
+    use obra_core::model::VideoAcesso;
+    let dir = tempdir().unwrap();
+    let banco = BancoLocal::abrir(&dir.path().join("obra.db")).unwrap();
+    let video = |id: &str, em: &str| -> VideoAcesso {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "file": "v.mp4", "sha256": "", "md5": "", "bytes": 1, "durationMs": 1, "compressed": true, "audioMuted": false,
+            "createdAt": em, "updatedAt": em, "device": "pc", "uploadStatus": "confirmado"
+        })).unwrap()
+    };
+    let mut o = criar_obra("1A", TipoObra::Obra, "pc", "pc1", "2026-12-12T10:00:00Z");
+    banco.salvar_obra(&o, None).unwrap();
+    assert_eq!(banco.ler_obra(&o.id).unwrap().unwrap().medida_em, None, "criada, mas ainda não medida");
+    o.videos_acesso = vec![video("lixo", "ontem"), video("b", "2026-12-12T15:00:00.000Z"), video("a", "2026-12-12T11:00:00Z")];
+    banco.salvar_obra(&o, None).unwrap();
+    let mut lida = banco.ler_obra(&o.id).unwrap().unwrap();
+    assert_eq!(lida.medida_em.as_deref(), Some("2026-12-12T11:00:00Z"));
+    // Apagar o que foi capturado não apaga a data.
+    lida.videos_acesso.clear();
+    banco.salvar_obra(&lida, None).unwrap();
+    let lida = banco.ler_obra(&o.id).unwrap().unwrap();
+    assert_eq!(lida.medida_em.as_deref(), Some("2026-12-12T11:00:00Z"));
+    // Entre dois aparelhos vale a mais antiga; um app antigo, sem o campo, não a apaga.
+    let mut outro = lida.clone();
+    outro.versao += 5;
+    outro.medida_em = Some("2026-12-12T09:00:00.500Z".into());
+    assert_eq!(merge_obra(&lida, &outro).medida_em, outro.medida_em);
+    outro.medida_em = None;
+    assert_eq!(merge_obra(&lida, &outro).medida_em, lida.medida_em);
+}
+
 #[tokio::test]
 async fn t002_t004_t005_t006_t008_e_modo_local_banco() {
     let dir = tempdir().unwrap();
@@ -264,6 +296,7 @@ async fn t050_t054_t056_t058_merge_config_relogio_e_changes_api() {
         intervalo_sincronia_min: Some(ChaveConfig::nova(15, "pc", agora)),
         intervalo_base_min: None,
         dias_arquivo: None,
+        ordem_apartamentos: None,
         categorias_equipamento: ChaveConfig::nova(categorias_iniciais("pc", agora), "pc", agora),
     };
     let mut cfg_pc = base.clone();
@@ -606,4 +639,45 @@ fn link_da_pasta_da_planilha_nao_some_na_juncao() {
     local.link_pasta_planilha = None;
     remoto.link_pasta_planilha = link.clone();
     assert_eq!(merge_obra(&local, &remoto).link_pasta_planilha, link);
+}
+
+#[test]
+fn juntar_texto_como_o_git() {
+    use obra_core::sync::juntar_texto as j;
+    assert_eq!(j("a", "a", "b"), "b"); // só o outro mudou
+    assert_eq!(j("a", "b", "a"), "b"); // só quem vence mudou
+    assert_eq!(j("a", "a\nb", "a\nc"), "a\nb\nc");
+    assert_eq!(j("a", "a\nb", "a\nb\nc"), "a\nb\nc"); // um contém o outro
+    assert_eq!(j("a\nx", "a\nb", "a\nx\nc"), "a\nb\nc"); // a linha apagada não volta
+    assert_eq!(j("", "um", "dois"), "um\ndois");
+}
+
+#[tokio::test]
+async fn lista_todas_as_paginas_e_so_pede_planilhas() {
+    use wiremock::matchers::{query_param, query_param_is_missing};
+
+    let q = "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false";
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/drive/v3/files"))
+        .and(query_param("q", q))
+        .and(query_param_is_missing("pageToken"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "nextPageToken": "p2", "files": [{ "id": "a", "name": "Medidas" }, { "id": "sem-nome" }]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/drive/v3/files"))
+        .and(query_param("q", q))
+        .and(query_param("pageToken", "p2"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "files": [{ "id": "b", "name": "Agenda" }] })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut cli = ClienteDrive::new(format!("{}/token", server.uri()), format!("{}/drive/v3", server.uri()), "cid", "csec").unwrap();
+    cli.access_token = "tok".into();
+    let nomes: Vec<_> = cli.listar_planilhas(&CofreMemoria).await.unwrap().into_iter().map(|p| p.nome).collect();
+    assert_eq!(nomes, ["Medidas", "Agenda"]);
 }

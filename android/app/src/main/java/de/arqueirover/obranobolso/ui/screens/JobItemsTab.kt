@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.core.TextoRico
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -25,21 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.BorderBottom
-import androidx.compose.material.icons.rounded.Construction
-import androidx.compose.material.icons.rounded.ContentCut
-import androidx.compose.material.icons.rounded.Elevator
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Kitchen
-import androidx.compose.material.icons.rounded.LocalParking
-import androidx.compose.material.icons.rounded.LocalShipping
-import androidx.compose.material.icons.rounded.Recycling
-import androidx.compose.material.icons.rounded.Soap
-import androidx.compose.material.icons.rounded.Stairs
-import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material.icons.rounded.VerticalAlignBottom
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,12 +35,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.ElectricalServices
-import androidx.compose.material.icons.rounded.NoteAdd
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -81,6 +61,7 @@ import de.arqueirover.obranobolso.data.ItensObra
 import de.arqueirover.obranobolso.data.NotaEntity
 import de.arqueirover.obranobolso.data.Resposta
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.theme.FormaBotao
 
 private val NOMES_FABRICA = mapOf(
@@ -111,24 +92,6 @@ private data class PedidoNotaSwitch(
     val existente: NotaEntity?,
 )
 
-/** Ícone de cada item de fábrica; os criados pela pessoa usam um visto. */
-private val ICONES_ITEM: Map<String, ImageVector> = mapOf(
-    "rodatampos" to Icons.Rounded.BorderBottom,
-    "rasgos" to Icons.Rounded.ContentCut,
-    "rebaixo" to Icons.Rounded.VerticalAlignBottom,
-    "doseador" to Icons.Rounded.Soap,
-    "triturador" to Icons.Rounded.Recycling,
-    "filtro-agua" to Icons.Rounded.WaterDrop,
-    "tomada-bancada" to Icons.Rounded.ElectricalServices,
-    "estacionamento" to Icons.Rounded.LocalParking,
-    "mais-pessoas" to Icons.Rounded.Groups,
-    "carro" to Icons.Rounded.LocalShipping,
-    "grua" to Icons.Rounded.Construction,
-    "elevador" to Icons.Rounded.Elevator,
-    "dificuldade-escadas" to Icons.Rounded.Stairs,
-    "escadas" to Icons.Rounded.Stairs,
-)
-
 /** Itens que são (ou pedem) um equipamento: ligados, mostram o atalho para Equipamentos. */
 private val ITENS_EQUIPAMENTO = setOf("doseador", "triturador", "filtro-agua", "tomada-bancada")
 
@@ -153,6 +116,8 @@ fun ItensObraAba(
     onAdicionarNota: (texto: String, comoAcesso: Boolean) -> Unit = { _, _ -> },
     onEditarNota: (notaId: String, texto: String) -> Unit = { _, _ -> },
     onExcluirNota: (notaId: String) -> Unit = {},
+    /** Num apartamento: itens com resposta própria, diferente da do prédio. */
+    proprios: Set<String> = emptySet(),
 ) {
     var notaItem by remember { mutableStateOf<PedidoNotaSwitch?>(null) }
     var textoNota by remember { mutableStateOf("") }
@@ -184,9 +149,9 @@ fun ItensObraAba(
         ) {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Kitchen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    Icon(Icones.BancadaEquip, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Icon(Icones.Dir, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.itens_equipamentos_qtd).replace("{n}", "$qtdEquipamentos"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -210,7 +175,7 @@ fun ItensObraAba(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             IconButton(onClick = onGerenciar) {
-                Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.itens_gerenciar))
+                Icon(Icones.Controles, contentDescription = stringResource(R.string.itens_gerenciar))
             }
         }
         doGrupo.chunked(2).forEach { par ->
@@ -226,10 +191,11 @@ fun ItensObraAba(
                             onAdicionarTomada = onAdicionarTomada,
                             onIrEquipamentos = onIrEquipamentos,
                             onPedirNota = { nome, existente ->
-                                textoNota = existente?.texto?.removePrefix("$nome: ").orEmpty()
+                                textoNota = existente?.texto?.let(TextoRico::semFormato)?.removePrefix("$nome: ").orEmpty()
                                 notaItem = PedidoNotaSwitch(nome, item.grupo == "logistica", existente)
                             },
                             onExcluirNotaDoSwitch = onExcluirNota,
+                            diferente = item.id in proprios,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -300,11 +266,12 @@ private fun CartaoItemChecklist(
     onIrEquipamentos: () -> Unit,
     onPedirNota: (String, NotaEntity?) -> Unit,
     onExcluirNotaDoSwitch: (String) -> Unit,
+    diferente: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val nome = nomeDoItem(item)
     val ligado = ligadoDe(item, r)
-    val existente = if (item.tipo == "nivel") notas.firstOrNull { it.excluidoEm == null && it.tipo == "nota" && it.texto.startsWith("$nome: ") } else null
+    val existente = if (item.tipo == "nivel") notas.firstOrNull { it.excluidoEm == null && it.tipo == "nota" && TextoRico.semFormato(it.texto).startsWith("$nome: ") } else null
     val fundo by animateColorAsState(
         if (ligado) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
         tween(200), label = "fundoItem",
@@ -341,7 +308,7 @@ private fun CartaoItemChecklist(
                 modifier = Modifier.fillMaxWidth().toggleable(value = ligado, role = Role.Checkbox, onValueChange = ::alternar),
             ) {
                 Icon(
-                    ICONES_ITEM[item.id] ?: Icons.Rounded.TaskAlt,
+                    Icones.deItem(item.id) ?: Icones.CertoCirc,
                     contentDescription = null,
                     tint = if (ligado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
@@ -349,7 +316,7 @@ private fun CartaoItemChecklist(
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
                     if (ligado) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp).scale(salto.value))
+                        Icon(Icones.CertoCheio, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp).scale(salto.value))
                     } else {
                         Box(
                             Modifier.size(18.dp).border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape),
@@ -365,6 +332,14 @@ private fun CartaoItemChecklist(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 8.dp).toggleable(value = ligado, role = Role.Checkbox, onValueChange = ::alternar),
             )
+            if (diferente) {
+                Column(Modifier.padding(top = 6.dp)) {
+                    SeloHeranca(R.string.predio_diferente)
+                    TextButton(onClick = { onResponder(Resposta()) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) {
+                        Text(stringResource(R.string.predio_voltar_igual), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
             // Só aparece o que ainda falta decidir, com o item ligado.
             AnimatedVisibility(
                 visible = ligado,
@@ -398,7 +373,7 @@ private fun CartaoItemChecklist(
                             }
                         }
                         item.tipo == "nivel" -> TextButton(onClick = { onPedirNota(nome, existente) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) {
-                            Icon(if (existente != null) Icons.Rounded.EditNote else Icons.Rounded.NoteAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(if (existente != null) Icones.NotaLapis else Icones.NotaMais, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text(
                                 stringResource(if (existente != null) R.string.comum_editar else R.string.notas_adicionar_curto),
                                 modifier = Modifier.padding(start = 4.dp),
@@ -410,7 +385,7 @@ private fun CartaoItemChecklist(
                             onClick = if (tomadaAdicionada) onIrEquipamentos else onAdicionarTomada,
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
                         ) {
-                            Icon(if (tomadaAdicionada) Icons.Rounded.CheckCircle else Icons.Rounded.ElectricalServices, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(if (tomadaAdicionada) Icones.CertoCheio else Icones.Tomadab, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text(
                                 stringResource(if (tomadaAdicionada) R.string.itens_tomada_adicionada else R.string.itens_adicionar_tomada),
                                 modifier = Modifier.padding(start = 4.dp),
@@ -420,7 +395,7 @@ private fun CartaoItemChecklist(
                     } else if (item.id in ITENS_EQUIPAMENTO) {
                         TextButton(onClick = onIrEquipamentos, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) {
                             Text(stringResource(R.string.itens_ver_equipamentos))
-                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(16.dp))
+                            Icon(Icones.Dir, contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(16.dp))
                         }
                     }
                 }

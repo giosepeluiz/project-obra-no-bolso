@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, Download, Link2, Play, Share2, Video as VideoIcon, VolumeX } from "lucide-react";
+import { IcoBaixar, IcoCopiar, IcoElo, IcoMudo, IcoPartilhar, IcoTocar, IcoVideo } from "../icons";
 import type { IdiomaApp, VideoAcesso } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { carregarComCache, chaveVideoCache, obterMidiaCache } from "../photoCache";
@@ -61,16 +61,16 @@ export function ListaVideos({ obraId, videos, idioma, driveConectado = false, on
   const itensMenu = (v: VideoAcesso): ItemMenuContexto[] => {
     const itens: ItemMenuContexto[] = [];
     if (onBaixarVideo) {
-      itens.push({ rotulo: t("comum.baixar"), icone: Download, agir: () => onBaixarVideo(v.id) });
+      itens.push({ rotulo: t("comum.baixar"), icone: IcoBaixar, agir: () => onBaixarVideo(v.id) });
     }
     if (onCopiarArquivo) {
-      itens.push({ rotulo: t("menu_ctx.copiar"), icone: Copy, agir: () => onCopiarArquivo("video", v.id) });
+      itens.push({ rotulo: t("menu_ctx.copiar"), icone: IcoCopiar, agir: () => onCopiarArquivo("video", v.id) });
     }
     if (onCopiarEnderecoDrive) {
-      itens.push({ rotulo: t("menu_ctx.copiar_endereco"), icone: Link2, agir: () => onCopiarEnderecoDrive(v.fileId) });
+      itens.push({ rotulo: t("menu_ctx.copiar_endereco"), icone: IcoElo, agir: () => onCopiarEnderecoDrive(v.fileId) });
     }
     if (onCompartilharArquivo) {
-      itens.push({ rotulo: t("menu_ctx.compartilhar"), icone: Share2, agir: () => onCompartilharArquivo("video", v.id) });
+      itens.push({ rotulo: t("menu_ctx.compartilhar"), icone: IcoPartilhar, agir: () => onCompartilharArquivo("video", v.id) });
     }
     return itens;
   };
@@ -101,12 +101,12 @@ export function ListaVideos({ obraId, videos, idioma, driveConectado = false, on
                   <video src={url} preload="metadata" muted playsInline className="h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-75" />
                 ) : (
                   <span className="flex h-full w-full items-center justify-center text-white/60">
-                    <VideoIcon className="h-10 w-10" aria-hidden="true" />
+                    <IcoVideo className="h-10 w-10" aria-hidden="true" />
                   </span>
                 )}
                 <span className="absolute inset-0 flex items-center justify-center">
                   <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/65 text-white ring-2 ring-white/80 transition-transform group-hover:scale-105">
-                    <Play className="ml-0.5 h-7 w-7 fill-current" aria-hidden="true" />
+                    <IcoTocar className="ml-0.5 h-7 w-7 fill-current" aria-hidden="true" />
                   </span>
                 </span>
                 {driveConectado && (
@@ -118,7 +118,7 @@ export function ListaVideos({ obraId, videos, idioma, driveConectado = false, on
               <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
                 <span className="flex min-w-0 items-center gap-1.5 font-medium">
                   <span className="truncate">{v.file}</span>
-                  {v.audioMuted && <VolumeX className="h-3.5 w-3.5 shrink-0 text-[var(--color-muted-foreground)]" aria-label={t("acesso.sem_audio")} />}
+                  {v.audioMuted && <IcoMudo className="h-3.5 w-3.5 shrink-0 text-[var(--color-muted-foreground)]" aria-label={t("acesso.sem_audio")} />}
                 </span>
                 <span className="shrink-0 text-[var(--color-muted-foreground)]">
                   {Math.max(1, Math.round(v.bytes / 1024))} KB · {formatarDataHora(v.createdAt, idioma)}

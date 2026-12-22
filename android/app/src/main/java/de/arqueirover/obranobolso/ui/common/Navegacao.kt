@@ -40,9 +40,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -147,7 +144,7 @@ fun BandejaInferior(itens: List<ItemBandeja>, umaLinha: Boolean, chaveEstado: St
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.KeyboardArrowUp,
+                        Icones.VCima,
                         contentDescription = null,
                         tint = if (ativoEscondido) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp).rotate(giro),
@@ -295,7 +292,7 @@ fun BotaoFlutuante(acao: AcaoCentral, camada: CamadaRadial, modifier: Modifier =
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (temMenu && aberto) {
-                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(26.dp).rotate(giro - 135f))
+                Icon(Icones.Fechar, contentDescription = null, modifier = Modifier.size(26.dp).rotate(giro - 135f))
             } else {
                 IconeComMais(acao.icone, acao.comMais, MaterialTheme.colorScheme.onPrimary)
             }
@@ -412,7 +409,7 @@ private fun MenuRadial(opcoes: List<OpcaoBalao>, centro: Offset, onFechar: () ->
                     .semantics { contentDescription = "×" },
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(26.dp).rotate(90f * (1f - fundo.value)))
+                    Icon(Icones.Fechar, contentDescription = null, modifier = Modifier.size(26.dp).rotate(90f * (1f - fundo.value)))
                 }
             }
             opcoes.forEachIndexed { i, op ->

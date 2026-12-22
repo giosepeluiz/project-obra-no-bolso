@@ -13,6 +13,7 @@ import de.arqueirover.obranobolso.core.IntervaloSincronia
 import androidx.datastore.preferences.core.MutablePreferences
 import de.arqueirover.obranobolso.core.ChecklistConferencia
 import de.arqueirover.obranobolso.core.IntervaloBase
+import de.arqueirover.obranobolso.core.RegrasPredio
 import de.arqueirover.obranobolso.core.SincPreferencias
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -52,6 +53,8 @@ data class ConfigUsuario(
     val checklistConferenciaJson: String = "",
     /** Bandeja inferior da obra ("layout;ids"); vazio = padrão. Ver [de.arqueirover.obranobolso.core.Bandeja]. */
     val bandeja: String = "",
+    /** Ordem dos apartamentos na tela do prédio. Ver [de.arqueirover.obranobolso.core.RegrasPredio.ORDENS]. */
+    val ordemApartamentos: String = "asc",
 )
 
 class PreferenciasStore(private val context: Context) {
@@ -79,6 +82,7 @@ class PreferenciasStore(private val context: Context) {
         val DIAS_ARQUIVO = intPreferencesKey("dias_arquivo")
         val CHECKLIST_CONFERENCIA = stringPreferencesKey("checklist_conferencia")
         val BANDEJA = stringPreferencesKey("bandeja")
+        val ORDEM_APARTAMENTOS = stringPreferencesKey("ordem_apartamentos")
         /** Quando cada opção sincronizada mudou (JSON chave → data), para a junção com o PC. */
         val DATAS_PREFERENCIAS = stringPreferencesKey("datas_preferencias")
     }
@@ -120,6 +124,7 @@ class PreferenciasStore(private val context: Context) {
             diasArquivo = p[Chaves.DIAS_ARQUIVO]?.takeIf { it in RegrasLocal.OPCOES_DIAS_ARQUIVO } ?: RegrasLocal.DIAS_NA_LISTA.toInt(),
             checklistConferenciaJson = p[Chaves.CHECKLIST_CONFERENCIA].orEmpty(),
             bandeja = p[Chaves.BANDEJA].orEmpty(),
+            ordemApartamentos = p[Chaves.ORDEM_APARTAMENTOS]?.takeIf { it in RegrasPredio.ORDENS } ?: RegrasPredio.CRESCENTE,
         )
     }
 
@@ -160,6 +165,11 @@ class PreferenciasStore(private val context: Context) {
     suspend fun atualizarIntervaloSinc(min: Int) = context.dataStore.edit {
         if (min == IntervaloSincronia.AUTOMATICO || !IntervaloSincronia.valido(min)) it.remove(Chaves.INTERVALO_SINC) else it[Chaves.INTERVALO_SINC] = min
         marcar(it, "syncIntervalMinutes")
+    }
+    /** A crescente (padrão) e valores fora da lista ficam como ausentes. */
+    suspend fun atualizarOrdemApartamentos(v: String) = context.dataStore.edit {
+        if (v == RegrasPredio.CRESCENTE || v !in RegrasPredio.ORDENS) it.remove(Chaves.ORDEM_APARTAMENTOS) else it[Chaves.ORDEM_APARTAMENTOS] = v
+        marcar(it, "apartmentOrder")
     }
     /** Nulo ou padrão = remove (volta ao padrão). */
     suspend fun atualizarBandeja(c: de.arqueirover.obranobolso.core.Bandeja.Config?) = context.dataStore.edit {
@@ -216,6 +226,11 @@ class PreferenciasStore(private val context: Context) {
                     "baseRefreshMinutes" -> when {
                         nulo -> { p.remove(Chaves.INTERVALO_BASE); true }
                         v is Number && IntervaloBase.valido(v.toInt()) && v.toInt() >= 0 -> { p[Chaves.INTERVALO_BASE] = v.toInt(); true }
+                        else -> false
+                    }
+                    "apartmentOrder" -> when {
+                        nulo -> { p.remove(Chaves.ORDEM_APARTAMENTOS); true }
+                        v is String && v != RegrasPredio.CRESCENTE && v in RegrasPredio.ORDENS -> { p[Chaves.ORDEM_APARTAMENTOS] = v; true }
                         else -> false
                     }
                     "androidTray" -> when {

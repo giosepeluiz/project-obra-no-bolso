@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { IcoCarregando } from "../icons";
 
 /**
  * Camada de "processando" para downloads e exportações: desfoca a tela e mostra um
@@ -46,7 +46,7 @@ export function CamadaProcessando() {
       data-testid="camada-processando"
     >
       <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 shadow-xl">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" aria-hidden="true" />
+        <IcoCarregando className="h-5 w-5 animate-spin text-[var(--color-primary)]" aria-hidden="true" />
         <span className="text-sm font-medium text-[var(--color-foreground)]">{mensagem}</span>
       </div>
     </div>

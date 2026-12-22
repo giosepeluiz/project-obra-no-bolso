@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { IcoFechar, IcoGirarEsq, IcoLapis, IcoLixo, IcoMais } from "../icons";
 import type { CategoriaEquipamento, IdiomaApp } from "../types";
 import { traduzir } from "../i18n";
 
@@ -122,7 +122,7 @@ export function GerenciarCategoriasModal({
             aria-label={t("comum.fechar")}
             className="rounded-md p-2 text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)]"
           >
-            <X className="h-4 w-4" />
+            <IcoFechar className="h-4 w-4" />
           </button>
         </div>
 
@@ -172,7 +172,7 @@ export function GerenciarCategoriasModal({
                 onClick={adicionar}
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-50"
               >
-                <Plus className="h-4 w-4" />
+                <IcoMais className="h-4 w-4" />
                 <span>{t("comum.adicionar")}</span>
               </button>
             </div>
@@ -237,7 +237,7 @@ export function GerenciarCategoriasModal({
                         }}
                         className="rounded border border-[var(--color-border)] p-1.5 text-[var(--color-foreground)] hover:border-[var(--color-primary)]"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <IcoLapis className="h-3.5 w-3.5" />
                       </button>
                       {confirmandoExcluirId === cat.id ? (
                         <div className="flex items-center gap-1">
@@ -263,7 +263,7 @@ export function GerenciarCategoriasModal({
                           onClick={() => setConfirmandoExcluirId(cat.id)}
                           className="rounded border border-[var(--color-border)] p-1.5 text-[var(--status-err-fg)] hover:border-[var(--status-err-fg)]"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <IcoLixo className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
@@ -280,7 +280,7 @@ export function GerenciarCategoriasModal({
             onClick={onRestaurarPadroes}
             className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-border)] px-3 py-2 text-xs font-medium text-[var(--color-foreground)] hover:border-[var(--color-primary)]"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <IcoGirarEsq className="h-3.5 w-3.5" />
             <span>{rotuloRestaurar ?? t("equipamentos.restaurar_padroes")}</span>
           </button>
           <button

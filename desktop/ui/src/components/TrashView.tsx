@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RotateCcw, Trash2 } from "lucide-react";
+import { IcoGirarEsq, IcoLixo } from "../icons";
 import type { IdiomaApp, IndiceLixeira } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { tamanhoLegivel } from "../lifecycle";
@@ -82,11 +82,11 @@ export function LixeiraView({ lixeira, idioma, onRestaurar, onLimparDefinitivo, 
         <h1 className="text-2xl font-bold text-[var(--color-foreground)]">{t("lixeira.titulo")}</h1>
         <div className="flex items-center gap-2">
           <button type="button" disabled={marcados.length === 0} onClick={() => pedirRestauro(marcados)} className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-semibold disabled:opacity-50">
-            <RotateCcw className="h-3.5 w-3.5" />
+            <IcoGirarEsq className="h-3.5 w-3.5" />
             <span>{t("lixeira.restaurar_selecionados")}</span>
           </button>
           <button type="button" disabled={marcados.length === 0} onClick={() => void pedirApagar(marcados)} className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-semibold disabled:opacity-50">
-            <Trash2 className="h-3.5 w-3.5" />
+            <IcoLixo className="h-3.5 w-3.5" />
             <span>{t("lixeira.apagar_selecionados")}</span>
           </button>
           <button
@@ -95,7 +95,7 @@ export function LixeiraView({ lixeira, idioma, onRestaurar, onLimparDefinitivo, 
             onClick={() => setModalLimpar(true)}
             className="inline-flex items-center gap-1.5 rounded-md bg-[var(--status-err-fg)] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <IcoLixo className="h-3.5 w-3.5" />
             <span>{t("lixeira.limpar")}</span>
           </button>
         </div>
@@ -139,10 +139,10 @@ export function LixeiraView({ lixeira, idioma, onRestaurar, onLimparDefinitivo, 
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <button type="button" aria-label={`${t("comum.restaurar")} ${item.description}`} title={t("comum.restaurar")} onClick={() => pedirRestauro([item.itemId])} className="cursor-pointer rounded p-1.5 hover:bg-[var(--color-surface-muted)]">
-                      <RotateCcw className="h-4 w-4" />
+                      <IcoGirarEsq className="h-4 w-4" />
                     </button>
                     <button type="button" aria-label={`${t("lixeira.apagar")} ${item.description}`} title={t("lixeira.apagar")} onClick={() => void pedirApagar([item.itemId])} className="cursor-pointer rounded p-1.5 text-[var(--status-err-fg)] hover:bg-[var(--color-surface-muted)]">
-                      <Trash2 className="h-4 w-4" />
+                      <IcoLixo className="h-4 w-4" />
                     </button>
                   </td>
                 </tr>

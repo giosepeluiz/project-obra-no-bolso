@@ -3,8 +3,9 @@
 // resolução DPI, otimização automática e edição rápida (recortar, girar, inclinação, brilho, contraste e limiar P&B).
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Check, Copy, Crop, Printer, RefreshCw, RotateCcw, RotateCw, Save, SlidersHorizontal, Trash2, X,
-} from "lucide-react";
+  IcoCerto, IcoControles, IcoCopiar, IcoFechar, IcoGirarDir, IcoGirarEsq,
+  IcoGuardar, IcoImprimir, IcoLixo, IcoRecortar, IcoSincronizar,
+} from "../icons";
 import type { CapturaScannerInput, IdiomaApp, ResultadoCapturaScanner, ScannerInfo } from "../types";
 import { traduzir } from "../i18n";
 import { Interruptor, botaoPrimario, botaoSecundario, campo } from "./ui";
@@ -432,7 +433,7 @@ export function ScannerModal({
       <div className="flex h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <Printer className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
+            <IcoImprimir className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
             <h2 id="titulo-scanner-modal" className="text-base font-bold text-[var(--color-foreground)]">
               {t("scanner.titulo")}
             </h2>
@@ -444,7 +445,7 @@ export function ScannerModal({
             aria-label={t("comum.fechar")}
             className="rounded-md p-2 text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)]"
           >
-            <X className="h-4 w-4" />
+            <IcoFechar className="h-4 w-4" />
           </button>
         </div>
 
@@ -462,7 +463,7 @@ export function ScannerModal({
                   onClick={() => void detectar()}
                   className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline"
                 >
-                  <RefreshCw className={`h-3 w-3 ${detectando ? "animate-spin" : ""}`} aria-hidden="true" />
+                  <IcoSincronizar className={`h-3 w-3 ${detectando ? "animate-spin" : ""}`} aria-hidden="true" />
                   <span>{detectando ? t("scanner.detectando") : t("scanner.detectar")}</span>
                 </button>
               </div>
@@ -557,7 +558,7 @@ export function ScannerModal({
               onClick={() => void iniciarDigitalizacao()}
               className={`w-full ${botaoPrimario}`}
             >
-              <Printer className="h-4 w-4" aria-hidden="true" />
+              <IcoImprimir className="h-4 w-4" aria-hidden="true" />
               <span>{digitalizando ? t("scanner.digitalizando") : t("scanner.digitalizar_btn")}</span>
             </button>
 
@@ -577,7 +578,7 @@ export function ScannerModal({
             <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
               {!paginaAtual ? (
                 <div className="text-center text-sm text-[var(--color-muted-foreground)]">
-                  <Printer className="mx-auto mb-2 h-10 w-10 opacity-40" aria-hidden="true" />
+                  <IcoImprimir className="mx-auto mb-2 h-10 w-10 opacity-40" aria-hidden="true" />
                   <p>{t("scanner.previa_vazia")}</p>
                 </div>
               ) : (
@@ -615,7 +616,7 @@ export function ScannerModal({
                     onClick={() => atualizarAjuste({ rotacao90: (paginaAtual.ajustes.rotacao90 + 270) % 360 })}
                     className={`${botaoSecundario} !h-8 !px-2.5 !text-xs`}
                   >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <IcoGirarEsq className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("scanner.girar_esq")}
                   </button>
                   <button
@@ -623,7 +624,7 @@ export function ScannerModal({
                     onClick={() => atualizarAjuste({ rotacao90: (paginaAtual.ajustes.rotacao90 + 90) % 360 })}
                     className={`${botaoSecundario} !h-8 !px-2.5 !text-xs`}
                   >
-                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <IcoGirarDir className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("scanner.girar_dir")}
                   </button>
                   <button
@@ -631,7 +632,7 @@ export function ScannerModal({
                     onClick={() => setModoRecorte((v) => !v)}
                     className={`${modoRecorte ? botaoPrimario : botaoSecundario} !h-8 !px-2.5 !text-xs`}
                   >
-                    <Crop className="h-3.5 w-3.5" aria-hidden="true" />
+                    <IcoRecortar className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("scanner.recortar")}
                   </button>
                   {paginaAtual.ajustes.recorte && (
@@ -727,7 +728,7 @@ export function ScannerModal({
                       }}
                       className="rounded p-1 text-[var(--color-muted-foreground)] hover:text-[var(--status-err-fg)]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <IcoLixo className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -742,7 +743,7 @@ export function ScannerModal({
                   onClick={() => setMostrarEditor((v) => !v)}
                   className={`${mostrarEditor ? botaoPrimario : botaoSecundario} !h-9 !px-3 !text-xs`}
                 >
-                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  <IcoControles className="h-4 w-4" aria-hidden="true" />
                   <span>{t("scanner.edicao_rapida")}</span>
                 </button>
                 <button
@@ -751,7 +752,7 @@ export function ScannerModal({
                   onClick={() => void copiarImagem()}
                   className={`${botaoSecundario} !h-9 !px-3 !text-xs`}
                 >
-                  {copiado ? <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                  {copiado ? <IcoCerto className="h-4 w-4 text-emerald-600" aria-hidden="true" /> : <IcoCopiar className="h-4 w-4" aria-hidden="true" />}
                   <span>{copiado ? t("comum.copiado") : t("scanner.copiar")}</span>
                 </button>
               </div>
@@ -761,7 +762,7 @@ export function ScannerModal({
                 onClick={() => void salvarTodasNaObra()}
                 className={botaoPrimario}
               >
-                <Save className="h-4 w-4" aria-hidden="true" />
+                <IcoGuardar className="h-4 w-4" aria-hidden="true" />
                 <span>{salvando ? t("scanner.salvando") : t("scanner.salvar_obra")}</span>
               </button>
             </div>

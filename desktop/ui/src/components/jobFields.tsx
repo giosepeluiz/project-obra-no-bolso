@@ -1,6 +1,6 @@
 // Campos da obra usados na criação e na edição.
 import { useId, useState } from "react";
-import { LocateFixed, Minus, Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { IcoAjustes, IcoLapis, IcoLixo, IcoMais, IcoMenos, IcoMira } from "../icons";
 import type { Tecnico } from "../types";
 import { sugerirMateriais } from "../data/materials";
 import { BotaoIcone, DuplaConfirmacao, Modal, botaoPrimario, campo, type Pedido } from "./ui";
@@ -139,7 +139,7 @@ export function CampoFrentes({ id, valor, onMudar, t }: { id: string; valor: str
   return (
     <div className="flex items-center gap-1.5">
       <button type="button" aria-label={t("frentes.menos")} onClick={() => passo(-0.5)} className={botao}>
-        <Minus className="h-4 w-4" aria-hidden="true" />
+        <IcoMenos className="h-4 w-4" aria-hidden="true" />
       </button>
       <input
         id={id}
@@ -158,7 +158,7 @@ export function CampoFrentes({ id, valor, onMudar, t }: { id: string; valor: str
         className={`${campo} text-center`}
       />
       <button type="button" aria-label={t("frentes.mais")} onClick={() => passo(0.5)} className={botao}>
-        <Plus className="h-4 w-4" aria-hidden="true" />
+        <IcoMais className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   );
@@ -201,7 +201,7 @@ export function SeletorTecnico({ id, valor, onMudar, tecnicos, t }: {
           <option key={x.id} value={x.name}>{x.name}</option>
         ))}
       </select>
-      <BotaoIcone contorno rotulo={t("tecnicos.gerenciar")} icone={Settings} onClick={() => setGerenciar(true)} />
+      <BotaoIcone contorno rotulo={t("tecnicos.gerenciar")} icone={IcoAjustes} onClick={() => setGerenciar(true)} />
       {gerenciar && (
         <Modal titulo={t("tecnicos.gerenciar")} fechar={t("comum.fechar")} onFechar={() => setGerenciar(false)}>
           <div className="flex gap-2">
@@ -242,10 +242,10 @@ export function SeletorTecnico({ id, valor, onMudar, tecnicos, t }: {
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 truncate text-sm">{x.name}</span>
-                    <BotaoIcone rotulo={`${t("comum.editar")} ${x.name}`} icone={Pencil} onClick={() => setEditando(x)} />
+                    <BotaoIcone rotulo={`${t("comum.editar")} ${x.name}`} icone={IcoLapis} onClick={() => setEditando(x)} />
                     <BotaoIcone
                       rotulo={`${t("comum.excluir")} ${x.name}`}
-                      icone={Trash2}
+                      icone={IcoLixo}
                       perigo
                       onClick={() => setPedido({ pergunta: t("tecnicos.confirmar_excluir"), agir: () => trocar({ ...x, deletedAt: new Date().toISOString() }) })}
                     />
@@ -279,7 +279,7 @@ export function BotaoGps({ onPosicao, t, jaTem }: { onPosicao: (coordenadas: str
   return (
     <div className="max-w-56 shrink-0 space-y-1">
       <button type="button" disabled={estado.buscando} onClick={capturar} className={`${botaoPrimario} whitespace-nowrap`}>
-        <LocateFixed className="h-4 w-4" aria-hidden="true" />
+        <IcoMira className="h-4 w-4" aria-hidden="true" />
         {t(estado.buscando ? "comum.carregando" : jaTem ? "localizacao.capturar_novamente" : "localizacao.capturar_agora")}
       </button>
       {estado.aviso && <p role="status" className="text-xs text-[var(--color-muted-foreground)]">{estado.aviso}</p>}

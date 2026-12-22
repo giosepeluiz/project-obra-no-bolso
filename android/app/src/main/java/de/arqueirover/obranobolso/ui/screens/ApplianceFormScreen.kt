@@ -23,15 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.NoteAlt
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -71,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.core.BaseEncastres
 import de.arqueirover.obranobolso.core.Catalogo
+import de.arqueirover.obranobolso.core.TextoRico
 import de.arqueirover.obranobolso.core.ItemCatalogo
 import de.arqueirover.obranobolso.core.Midia
 import de.arqueirover.obranobolso.core.ObraRepository
@@ -80,6 +72,7 @@ import de.arqueirover.obranobolso.data.EquipamentoEntity
 import de.arqueirover.obranobolso.data.FotoEntity
 import de.arqueirover.obranobolso.data.NotaEntity
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.theme.FormaBotao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -146,10 +139,10 @@ fun TelaFormularioEquipamento(
         notasObra.firstOrNull { it.id == notaIdAtual && it.excluidoEm == null }
     }
     var textoNota by rememberSaveable(editando?.id) {
-        mutableStateOf(notaVinculada?.texto ?: editando?.observacao.orEmpty())
+        mutableStateOf(notaVinculada?.texto?.let(TextoRico::semFormato) ?: editando?.observacao.orEmpty())
     }
     LaunchedEffect(notaVinculada?.texto) {
-        val t = notaVinculada?.texto
+        val t = notaVinculada?.texto?.let(TextoRico::semFormato)
         if (!t.isNullOrBlank() && textoNota.isBlank()) {
             textoNota = t
         }
@@ -238,7 +231,7 @@ fun TelaFormularioEquipamento(
         val modeloFinal = modelo.ifBlank { nomeLivre.removePrefix(marca).trim() }
         return escolhida != e.categoriaId || fornecido != (e.origem == "fornecido") || marca.trim() != e.marca ||
             modeloFinal.trim() != e.modelo || medida.trim() != e.medidaCorteCm || instalacao != e.instalacao ||
-            referencia.trim() != e.referencia || textoNota.trim() != (notaVinculada?.texto ?: e.observacao).trim()
+            referencia.trim() != e.referencia || textoNota.trim() != (notaVinculada?.texto?.let(TextoRico::semFormato) ?: e.observacao).trim()
     }
 
     fun concluir() {
@@ -266,7 +259,7 @@ fun TelaFormularioEquipamento(
             pergunta = stringResource(R.string.equip_confirmar_edicao).replace("{nome}", nomeLivre.ifBlank { categoria?.second.orEmpty() }),
             onConfirmar = { confirmarEdicao = false; concluir() },
             onFechar = { confirmarEdicao = false },
-            icone = Icons.Rounded.Edit,
+            icone = Icones.Lapis,
         )
     }
 
@@ -313,7 +306,7 @@ fun TelaFormularioEquipamento(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onVoltar) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.comum_voltar))
+                        Icon(Icones.Esq, contentDescription = stringResource(R.string.comum_voltar))
                     }
                 },
                 title = {
@@ -327,14 +320,14 @@ fun TelaFormularioEquipamento(
                     if (editando != null) {
                         IconButton(onClick = { confirmarExclusao = true }) {
                             Icon(
-                                Icons.Rounded.Delete,
+                                Icones.Lixo,
                                 contentDescription = stringResource(R.string.equipamentos_excluir),
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         }
                     }
                     IconButton(onClick = onIrInicio) {
-                        Icon(Icons.Rounded.Home, contentDescription = stringResource(R.string.comum_inicio))
+                        Icon(Icones.Casa, contentDescription = stringResource(R.string.comum_inicio))
                     }
                 },
             )
@@ -463,7 +456,7 @@ fun TelaFormularioEquipamento(
                             }
                         }
                         Icon(
-                            if (infoExpandida) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            if (infoExpandida) Icones.VCima else Icones.VBaixo,
                             contentDescription = null,
                         )
                     }
@@ -551,14 +544,14 @@ fun TelaFormularioEquipamento(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Rounded.NoteAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icones.Nota, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
                             stringResource(R.string.notas_tipo_nota),
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
-                            Icons.Rounded.Edit,
+                            Icones.Lapis,
                             contentDescription = stringResource(R.string.comum_editar),
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.primary,
@@ -606,7 +599,7 @@ fun TelaFormularioEquipamento(
                                 shape = FormaBotao,
                                 onClick = { onAbrirCameraEquipamento(editando.id) },
                             ) {
-                                Icon(Icons.Rounded.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icones.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.size(6.dp))
                                 Text(stringResource(R.string.anexo_tirar_fotos))
                             }

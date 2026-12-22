@@ -31,9 +31,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.core.Bandeja
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.InterruptorElastico
 
 /**
@@ -228,7 +226,7 @@ private fun ListaSecoesRecolhivel(conf: Bandeja.Config, onMudar: (Bandeja.Config
                     color = cores.onSurfaceVariant,
                 )
             }
-            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, modifier = Modifier.rotate(giro))
+            Icon(Icones.VBaixo, contentDescription = null, modifier = Modifier.rotate(giro))
         }
         AnimatedVisibility(
             visible = aberta,
@@ -343,7 +341,7 @@ private fun ListaArrastavel(conf: Bandeja.Config, onMudar: (Bandeja.Config?) -> 
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.DragIndicator, contentDescription = null, tint = cores.onSurfaceVariant)
+                    Icon(Icones.Arrastar, contentDescription = null, tint = cores.onSurfaceVariant)
                 }
                 val destaque = linhaDeCima && i < 5
                 Box(

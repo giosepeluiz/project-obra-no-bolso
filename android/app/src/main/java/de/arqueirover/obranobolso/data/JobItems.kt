@@ -96,6 +96,15 @@ class ItensObra(json: String) {
 
     fun respondido(id: String): Boolean = respostas.has(id)
 
+    fun respondidos(): List<String> = respostas.keys().asSequence().toList()
+
+    /** Estas respostas por cima das de `base` (apartamento por cima do prédio). Só para mostrar. */
+    fun sobre(base: ItensObra): String {
+        val todas = normalizarMapaParaIngles(base.respostas)
+        for (k in respostas.keys()) respostas.optJSONObject(k)?.let { todas.put(k, it) }
+        return JSONObject().put(ANSWERS, todas).toString()
+    }
+
     /** Novo JSON com a resposta, guardando até 3 versões anteriores em esquema inglês. */
     fun responder(id: String, resposta: Resposta): String {
         val sideOut = when (resposta.lado.takeIf { resposta.tem == true }) {
@@ -111,6 +120,8 @@ class ItensObra(json: String) {
         }
         val r = resposta.copy(lado = sideOut, nivel = levelOut, obs = resposta.obs.trim().take(500))
         if (r == resposta(id)) return dados.toString()
+        val horas = JSONObject((dados.optJSONObject(HORAS) ?: JSONObject()).toString())
+            .put(id, de.arqueirover.obranobolso.core.RegrasLocal.agoraIsoUtc())
         val novas = normalizarMapaParaIngles(respostas)
         if (r == Resposta()) {
             novas.remove(id)
@@ -123,12 +134,13 @@ class ItensObra(json: String) {
             val antObj = antigo.optJSONObject(i)
             if (antObj != null) historico.put(normalizarMapaParaIngles(antObj))
         }
-        return JSONObject().put(ANSWERS, novas).put(HISTORY, historico).toString()
+        return JSONObject().put(ANSWERS, novas).put(HISTORY, historico).put(HORAS, horas).toString()
     }
 
     private companion object {
         const val ANSWERS = "answers"
         const val HISTORY = "history"
+        const val HORAS = de.arqueirover.obranobolso.core.JuncaoDrive.HORAS
         const val RESPOSTAS_LEGADO = "respostas"
         const val HISTORICO_LEGADO = "historico"
     }

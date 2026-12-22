@@ -17,7 +17,7 @@ object SincPreferencias {
 
     val CHAVES = listOf(
         "theme", "font", "language", "animations", "scheduleTechnician",
-        "jobCodeLabel", "reviewChecklist", "syncIntervalMinutes", "baseRefreshMinutes", "archiveAfterDays",
+        "jobCodeLabel", "reviewChecklist", "syncIntervalMinutes", "baseRefreshMinutes", "archiveAfterDays", "apartmentOrder",
         // Só do Android (o PC guarda sem mexer): a bandeja inferior personalizada.
         "androidTray",
     )
@@ -45,6 +45,7 @@ object SincPreferencias {
         "syncIntervalMinutes" to (if (c.intervaloSincMin == IntervaloSincronia.AUTOMATICO) JSONObject.NULL else c.intervaloSincMin),
         "baseRefreshMinutes" to (if (c.intervaloBaseMin == IntervaloBase.AO_ABRIR) JSONObject.NULL else c.intervaloBaseMin),
         "archiveAfterDays" to (if (c.diasArquivo == RegrasLocal.DIAS_NA_LISTA.toInt()) JSONObject.NULL else c.diasArquivo),
+        "apartmentOrder" to (if (c.ordemApartamentos == RegrasPredio.CRESCENTE) JSONObject.NULL else c.ordemApartamentos),
         "androidTray" to (c.bandeja.takeIf { it.isNotBlank() } ?: JSONObject.NULL),
     )
 

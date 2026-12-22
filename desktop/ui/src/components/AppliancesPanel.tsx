@@ -1,10 +1,11 @@
 // Equipamentos da obra: lista com indicador de fotos, edição com base editável, grupo colapsável e nota vinculada.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Camera, Check, ChevronDown, ChevronRight, Copy, FileText, Image,
-  Paperclip, Pencil, Settings, StickyNote, Trash2, Wrench,
-} from "lucide-react";
-import type { CategoriaEquipamento, Equipamento, IdiomaApp, ItemCatalogo, Obra, TipoNota } from "../types";
+  ICONES_EQUIPAMENTO, IcoAjustes, IcoBancadaEquip, IcoCamera, IcoCerto, IcoClipe, IcoCopiar,
+  IcoDesfazer, IcoDocumento, IcoImagem, IcoLapis, IcoLixo, IcoNota,
+  IcoProibido, IcoVBaixo, IcoVDir,
+} from "../icons";
+import type { CategoriaEquipamento, Equipamento, EquipamentoNoApartamento, IdiomaApp, ItemCatalogo, Obra, TipoNota } from "../types";
 import type { EquipamentoPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
 import { INSTALACOES, chaveInstalacaoCategoria, instalacoesDaCategoria } from "./jobFields";
@@ -15,13 +16,26 @@ import { filtrar, marcasDe, normalizar, unicos } from "./catalogSearch";
 import { CATEGORIA_APP, camposDoItem, nomeEquipamento } from "./applianceName";
 import { Anexos, type AcoesAnexo } from "./Attachments";
 import { SECOES, secaoDe } from "./applianceGroups";
+import { equipamentosDoApartamento } from "../data/building";
+import { DicaHeranca, Selo } from "./InheritanceMark";
 import {
   BotaoIcone, DuplaConfirmacao, MenuAcao, Modal, SeloDrive, Vazio,
   botaoPrimario, botaoSecundario, campo, campoArea, cartao, estadoDriveEquipamento, type Pedido,
 } from "./ui";
 
+/** Ícone do tipo de equipamento; os tipos criados pela pessoa usam o da bancada. */
+function IconeTipo({ id, className }: { id: string; className: string }) {
+  const Desenho = ICONES_EQUIPAMENTO[id] ?? IcoBancadaEquip;
+  return <Desenho className={className} />;
+}
+
 interface Props {
   obra: Obra;
+  /** Preenchido num apartamento: os equipamentos do prédio também valem aqui. */
+  predio?: Obra | null;
+  /** Prédio com apartamentos: avisa que a lista vale para todos. */
+  valeParaTodos?: boolean;
+  onMarcarNoApartamento?: (equipamentoId: string, modo: EquipamentoNoApartamento) => Promise<Obra>;
   idioma: IdiomaApp;
   driveConectado?: boolean;
   categorias: CategoriaEquipamento[];
@@ -57,7 +71,7 @@ const VAZIO = {
 };
 
 export function EquipamentosPainel(props: Props) {
-  const { obra, idioma, nova, onNova, driveConectado = false } = props;
+  const { obra, predio = null, idioma, nova, onNova, driveConectado = false } = props;
   const t = (k: string, v?: Record<string, string | number>) => traduzir(idioma, k, v);
   const [f, setF] = useState(VAZIO);
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -88,6 +102,11 @@ export function EquipamentosPainel(props: Props) {
   }, [nova === null]);
 
   const equipAtual = editandoId ? obra.appliances.find((e) => e.id === editandoId && !e.deletedAt) : undefined;
+  // Se chegar uma mudança do outro aparelho com o formulário aberto, o programa junta as duas.
+  const versaoAberta = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    versaoAberta.current = equipAtual?.version;
+  }, [editandoId]);
   const fotosDoEquipamento = (equipAtual?.photos ?? []).filter((pid) =>
     obra.photos.some((p) => p.id === pid && !p.deletedAt)
   );
@@ -116,7 +135,12 @@ export function EquipamentosPainel(props: Props) {
   };
   const mudar = (parte: Partial<typeof VAZIO>) => setF((a) => ({ ...a, ...parte }));
 
-  const lista = obra.appliances.filter((e) => !e.deletedAt);
+  const lista = predio ? equipamentosDoApartamento(obra, predio) : obra.appliances.filter((e) => !e.deletedAt);
+  // Do prédio, sem nada próprio aqui: só se vê, até ser marcado como diferente.
+  const herdado = (e: Equipamento) => Boolean(predio) && !obra.appliances.some((p) => p.id === e.id);
+  const trocaDoPredio = (e: Equipamento) =>
+    Boolean(e.replacesApplianceId && predio?.appliances.some((p) => p.id === e.replacesApplianceId && !p.deletedAt));
+  const ausentes = predio ? predio.appliances.filter((e) => !e.deletedAt && obra.hiddenAppliances?.includes(e.id)) : [];
   const categoriasAtivas = props.categorias.filter((c) => !c.deletedAt);
   const categorias =
     nova === "tomada-bancada" && !categoriasAtivas.some((c) => c.id === "tomada-bancada")
@@ -207,6 +231,13 @@ export function EquipamentosPainel(props: Props) {
     onNova(e.category);
   };
 
+  /** Copia o do prédio para um próprio deste apartamento e abre-o para editar. */
+  const tornarDiferente = async (e: Equipamento) => {
+    const nova = await props.onMarcarNoApartamento?.(e.id, "different");
+    const proprio = nova?.appliances.find((p) => !p.deletedAt && p.replacesApplianceId === e.id);
+    if (proprio) abrirEdicao(proprio);
+  };
+
   const opcoesInstalacao = instalacoesDaCategoria(categoria?.id ?? "");
 
   async function salvarNotaEquipamento() {
@@ -235,6 +266,7 @@ export function EquipamentosPainel(props: Props) {
       {
         jobId: obra.id,
         applianceId: editandoId ?? undefined,
+        openedVersion: editandoId ? versaoAberta.current : undefined,
         category: categoria?.id ?? "",
         label: categoria?.label ?? "",
         brand: f.marca,
@@ -269,14 +301,17 @@ export function EquipamentosPainel(props: Props) {
       {!props.ocultarLista && (
         <>
           <div className="flex justify-end">
-            <BotaoIcone rotulo={t("equipamentos.gerenciar_categorias")} icone={Settings} onClick={props.onAbrirGerenciarCategorias} />
-            {lista.length > 0 && <BotaoIcone rotulo={t("equipamentos.copiar_todos")} icone={copiado ? Check : Copy} onClick={() => void copiar()} />}
+            <BotaoIcone rotulo={t("equipamentos.gerenciar_categorias")} icone={IcoAjustes} onClick={props.onAbrirGerenciarCategorias} />
+            {lista.length > 0 && <BotaoIcone rotulo={t("equipamentos.copiar_todos")} icone={copiado ? IcoCerto : IcoCopiar} onClick={() => void copiar()} />}
           </div>
+
+          {(predio || props.valeParaTodos) && <DicaHeranca texto={t(predio ? "predio.segue" : "predio.vale_todos")} />}
 
           {maisUsadas.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               {maisUsadas.map((c) => (
-                <button key={c.id} type="button" onClick={() => onNova(c.id)} className="cursor-pointer rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-muted)]">
+                <button key={c.id} type="button" onClick={() => onNova(c.id)} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-muted)]">
+                  <IconeTipo id={c.id} className="h-4 w-4 text-[var(--color-primary)]" />
                   + {c.label}
                 </button>
               ))}
@@ -291,13 +326,21 @@ export function EquipamentosPainel(props: Props) {
                 <h3 className="border-b border-[var(--color-border)] pb-1.5 text-sm font-bold">{t(`equipamentos.secao_${secao}`)}</h3>
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
                   {daSecao.map((e) => {
-                    const qtdFotos = (e.photos ?? []).filter((pid) => obra.photos.some((p) => p.id === pid && !p.deletedAt)).length;
-                    const pdfsEq = obra.attachments.filter((a) => !a.deletedAt && a.applianceId === e.id);
+                    const doPredio = herdado(e);
+                    const dona = doPredio && predio ? predio : obra; // onde estão as fotos e os PDFs
+                    const qtdFotos = (e.photos ?? []).filter((pid) => dona.photos.some((p) => p.id === pid && !p.deletedAt)).length;
+                    const pdfsEq = dona.attachments.filter((a) => !a.deletedAt && a.applianceId === e.id);
                     return (
                       <li key={e.id} className={`${cartao} flex items-start justify-between gap-2`}>
-                        <div className="min-w-0 text-sm">
+                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-surface-muted)] text-[var(--color-primary)]">
+                          <IconeTipo id={e.category} className="h-6 w-6" />
+                        </span>
+                        <div className="min-w-0 flex-1 text-sm">
                           <p className="text-xs font-semibold text-[var(--color-muted-foreground)]">{e.label}</p>
                           <p className="font-bold break-words">{nomeEquipamento(e.brand, e.model, e.cutoutSize, e.reference, e.category) || "—"}</p>
+                          {predio && (
+                            <Selo destaque={!doPredio}>{t(doPredio ? "predio.igual" : e.replacesApplianceId ? "predio.diferente" : "predio.so_aqui")}</Selo>
+                          )}
                           {e.installation && <p>{INSTALACOES.includes(e.installation) ? t(chaveInstalacaoCategoria(e.installation, e.category)) : e.installation}</p>}
                           <p>{t(e.origin === "company" ? "equipamentos.fornecido_nos" : "equipamentos.fornecido_cliente")}</p>
                           {e.notes && <p className="text-[var(--color-muted-foreground)]">{e.notes}</p>}
@@ -306,10 +349,11 @@ export function EquipamentosPainel(props: Props) {
                             {qtdFotos + pdfsEq.length > 0 && (
                               <button
                                 type="button"
+                                disabled={doPredio}
                                 onClick={() => props.onVerFotosCategoria?.(e.category)}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[var(--status-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)] hover:opacity-90"
+                                className="inline-flex cursor-pointer disabled:cursor-default items-center gap-1 rounded-md bg-[var(--status-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)] hover:opacity-90"
                               >
-                                {pdfsEq.length > 0 ? <Paperclip className="h-3 w-3" aria-hidden="true" /> : <Camera className="h-3 w-3" aria-hidden="true" />}
+                                {pdfsEq.length > 0 ? <IcoClipe className="h-3 w-3" aria-hidden="true" /> : <IcoCamera className="h-3 w-3" aria-hidden="true" />}
                                 <span>{rotuloAnexosEquipamento(qtdFotos, pdfsEq.length, t)}</span>
                               </button>
                             )}
@@ -317,13 +361,30 @@ export function EquipamentosPainel(props: Props) {
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center">
-                          <BotaoIcone rotulo={t("comum.editar")} icone={Pencil} onClick={() => abrirEdicao(e)} />
-                          <BotaoIcone
-                            rotulo={t("comum.excluir")}
-                            icone={Trash2}
-                            perigo
-                            onClick={() => setPedido({ pergunta: t("equipamentos.confirmar_excluir"), agir: () => props.onExcluirEquipamento(e.id) })}
-                          />
+                          {doPredio ? (
+                            <>
+                              <BotaoIcone rotulo={t("predio.marcar_diferente")} icone={IcoLapis} onClick={() => void tornarDiferente(e)} />
+                              <BotaoIcone rotulo={t("predio.nao_tem")} icone={IcoProibido} onClick={() => void props.onMarcarNoApartamento?.(e.id, "none")} />
+                            </>
+                          ) : (
+                            <>
+                              <BotaoIcone rotulo={t("comum.editar")} icone={IcoLapis} onClick={() => abrirEdicao(e)} />
+                              {trocaDoPredio(e) ? (
+                                <BotaoIcone
+                                  rotulo={t("predio.voltar_igual")}
+                                  icone={IcoDesfazer}
+                                  onClick={() => setPedido({ pergunta: t("predio.confirmar_igual"), agir: async () => void (await props.onMarcarNoApartamento?.(e.replacesApplianceId!, "same")) })}
+                                />
+                              ) : (
+                                <BotaoIcone
+                                  rotulo={t("comum.excluir")}
+                                  icone={IcoLixo}
+                                  perigo
+                                  onClick={() => setPedido({ pergunta: t("equipamentos.confirmar_excluir"), agir: () => props.onExcluirEquipamento(e.id) })}
+                                />
+                              )}
+                            </>
+                          )}
                         </div>
                       </li>
                     );
@@ -332,7 +393,30 @@ export function EquipamentosPainel(props: Props) {
               </section>
             );
           })}
-          {lista.length === 0 && <Vazio icone={Wrench} texto={t("equipamentos.vazio")} />}
+          {lista.length === 0 && ausentes.length === 0 && <Vazio icone={IcoBancadaEquip} texto={t("equipamentos.vazio")} />}
+          {ausentes.length > 0 && (
+            <section aria-label={t("predio.nao_tem")} className="space-y-2">
+              <h3 className="border-b border-[var(--color-border)] pb-1.5 text-sm font-bold">{t("predio.nao_tem")}</h3>
+              <ul className="space-y-1">
+                {ausentes.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 text-[var(--color-muted-foreground)] line-through">
+                      {e.label}: {nomeEquipamento(e.brand, e.model, e.cutoutSize, e.reference, e.category) || "—"}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`${t("predio.voltar_igual")}: ${e.label}`}
+                      onClick={() => void props.onMarcarNoApartamento?.(e.id, "same")}
+                      className={`${botaoSecundario} inline-flex items-center gap-1.5`}
+                    >
+                      <IcoDesfazer className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t("predio.voltar_igual")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {/* PDFs digitalizados nos equipamentos, como fotos de cada um. */}
           {lista.map((e) => {
             const pdfs = obra.attachments.filter((a) => !a.deletedAt && a.applianceId === e.id);
@@ -383,7 +467,7 @@ export function EquipamentosPainel(props: Props) {
               onEscolherBase={(item) => escolher(item)}
               onProcurar={() => setProcurando(true)}
               onNomeLido={(nome) => mudar({ nome })}
-              onReconhecido={(item) => (f.marca || f.modelo ? undefined : escolher(item))}
+              onReconhecido={escolher}
               onFotos={(caminhos) => setF((a) => ({ ...a, fotos: [...a.fotos, ...caminhos] }))}
             />
 
@@ -395,7 +479,7 @@ export function EquipamentosPainel(props: Props) {
                 className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-xs font-semibold text-[var(--color-foreground)]"
               >
                 <span>{t("equipamentos.adicionar_informacoes")}</span>
-                {infoAberta ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+                {infoAberta ? <IcoVBaixo className="h-4 w-4" aria-hidden="true" /> : <IcoVDir className="h-4 w-4" aria-hidden="true" />}
               </button>
               {infoAberta && (
                 <div className="space-y-3 border-t border-[var(--color-border)] p-3">
@@ -428,7 +512,7 @@ export function EquipamentosPainel(props: Props) {
                 suave
                 ativo={Boolean(f.obs)}
                 rotulo={t("notas.tipo_nota")}
-                icone={StickyNote}
+                icone={IcoNota}
                 onClick={() => {
                   setTextoNota(f.obs);
                   setModalNota(true);
@@ -504,10 +588,10 @@ export function EquipamentosPainel(props: Props) {
               <MenuAcao
                 estreito
                 rotulo={t("anexo.anexar")}
-                icone={Paperclip}
+                icone={IcoClipe}
                 itens={[
-                  { rotulo: t("anexo.fotos"), icone: Image, agir: () => void anexar(async () => { const c = await props.catalogo.escolherFotos(); setF((a) => ({ ...a, fotos: [...a.fotos, ...c] })); }) },
-                  { rotulo: t("anexo.pdf"), icone: FileText, agir: () => void anexar(async () => { const n = await props.catalogo.anexarPdf(); setPdfs((v) => v + n); }) },
+                  { rotulo: t("anexo.fotos"), icone: IcoImagem, agir: () => void anexar(async () => { const c = await props.catalogo.escolherFotos(); setF((a) => ({ ...a, fotos: [...a.fotos, ...c] })); }) },
+                  { rotulo: t("anexo.pdf"), icone: IcoDocumento, agir: () => void anexar(async () => { const n = await props.catalogo.anexarPdf(); setPdfs((v) => v + n); }) },
                 ]}
               />
             </div>

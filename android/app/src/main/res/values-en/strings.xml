@@ -200,7 +200,6 @@
     <string name="predio_modo_equipamentos" formatted="false">Appliances scope</string>
     <string name="predio_no_predio" formatted="false">Whole building</string>
     <string name="predio_por_apartamento" formatted="false">Per apartment</string>
-    <string name="privacidade_resumo" formatted="false">Obra no Bolso has no backend server and collects no personal data, telemetry or ads. Everything stays stored locally on this device. If you choose to connect your Google account, files are uploaded straight to your own Google Drive using the minimal drive.file scope. You can export or delete local data in Settings.</string>
     <string name="retificacao_concluir" formatted="false">Complete measurement</string>
     <string name="retificacao_enviar_arquivos_pc" formatted="false">Upload files</string>
     <string name="retificacao_estado_concluida" formatted="false">Completed</string>
@@ -220,7 +219,6 @@
     <string name="sobre_descricao" formatted="false">Records on-site countertop measurements (photos, access videos, appliances, notes, sketches and location) locally and, if you connect a Google account, syncs with your Google Drive.</string>
     <string name="sobre_info_tecnicas" formatted="false">TECHNICAL INFORMATION</string>
     <string name="sobre_privacidade" formatted="false">PRIVACY</string>
-    <string name="sobre_servico_drive_desc" formatted="false">Optional file sync to the user\'s own Google Drive (drive.file scope).</string>
     <string name="sobre_servico_osm_desc" formatted="false">Geocoding and map display without tracking.</string>
     <string name="sobre_servico_picker_desc" formatted="false">Explicit file selection authorised in Google Drive.</string>
     <string name="sobre_servico_sheets_desc" formatted="false">Optional read-only lookup from user spreadsheets.</string>
@@ -385,7 +383,6 @@
     <string name="desenho_f_caneta">Pen</string>
     <string name="desenho_f_giz">Chalk</string>
     <string name="desenho_f_pincel">Brush</string>
-    <string name="desenho_f_canetao">Marker</string>
     <string name="desenho_f_borracha">Eraser</string>
     <string name="desenho_f_texto">Text</string>
     <string name="desenho_cor_preto">Black</string>
@@ -680,7 +677,6 @@
     <string name="priv_aparelho_titulo" formatted="false">What stays on your device</string>
     <string name="priv_aparelho_texto" formatted="false">Jobs, photos, videos, audio, notes, drawings, appliances, PDFs, preferences and your company logo are stored only on this device, in the app\'s private folders. You can use everything without internet and without an account.</string>
     <string name="priv_rede_titulo" formatted="false">When the internet is used</string>
-    <string name="priv_rede_drive" formatted="false">Google Drive and Google Sheets: only if you connect your account. The app uses the minimal drive.file permission (only files it created) and reads, without changing, the spreadsheets you choose. Data goes straight from your device to your own Drive.</string>
     <string name="priv_rede_mapas" formatted="false">Maps and addresses: only when you capture or view a location. Only the coordinates are sent to OpenStreetMap, to get the approximate address.</string>
     <string name="priv_rede_links" formatted="false">Short map links: only when you paste one. The app follows the link to read the final coordinates.</string>
     <string name="priv_rede_atualizacoes" formatted="false">Updates: the app checks the releases published on GitHub, which may log your IP address. Nothing of yours is sent.</string>
@@ -804,4 +800,180 @@
     <string name="atualizacao_aviso_nova" formatted="false">New version {v} available.</string>
     <string name="atualizacao_ver" formatted="false">See update</string>
     <string name="atualizacao_aviso_nova_android" formatted="false">New version {v} available. Install it in Settings › Updates.</string>
+    <string name="predio_adicionar" formatted="false">Add apartments</string>
+    <string name="predio_nomes_dica" formatted="false">One per line, or separated by commas.</string>
+    <string name="predio_nomes_rotulo" formatted="false">Apartment names</string>
+    <string name="predio_gerar" formatted="false">Fill in by floor</string>
+    <string name="predio_andar_de" formatted="false">From floor</string>
+    <string name="predio_andar_ate" formatted="false">To floor</string>
+    <string name="predio_lados" formatted="false">Sides (e.g. LEFT, RIGHT)</string>
+    <string name="predio_gerar_botao" formatted="false">Fill in</string>
+    <string name="predio_vazio_novo" formatted="false">No apartments yet. Set up the building in the other tabs and add the apartments here.</string>
+    <string name="predio_explicacao" formatted="false">Each apartment is a full job and follows the building. Only what you mark as different changes.</string>
+    <string name="predio_vale_todos" formatted="false">Applies to every apartment, except where you mark it as different.</string>
+    <string name="predio_segue" formatted="false">The building\'s values apply. What you change here is different only in this apartment.</string>
+    <string name="predio_igual" formatted="false">Same as building</string>
+    <string name="predio_diferente" formatted="false">Different from building</string>
+    <string name="predio_so_aqui" formatted="false">Only in this apartment</string>
+    <string name="predio_marcar_diferente" formatted="false">Different in this apartment</string>
+    <string name="predio_nao_tem" formatted="false">Not in this apartment</string>
+    <string name="predio_voltar_igual" formatted="false">Use the building\'s</string>
+    <string name="predio_confirmar_igual" formatted="false">Use the building\'s appliance? This apartment\'s own one leaves the list.</string>
+    <string name="predio_progresso" formatted="false">{n} of {total} completed</string>
+    <string name="predio_n_apartamentos" formatted="false">{n} apartments</string>
+    <string name="predio_um_apartamento" formatted="false">1 apartment</string>
+    <string name="predio_sem_item" formatted="false">No {item}</string>
+    <string name="predio_voltar_predio" formatted="false">Back to building</string>
+    <string name="predio_confirmar_lixeira" formatted="false">Move the building and all its apartments to the Bin?</string>
+    <string name="predio_confirmar_lixeira_apto" formatted="false">Move this apartment to the Bin?</string>
+    <string name="predio_localizacao" formatted="false">Building location</string>
+    <string name="predio_adicionados" formatted="false">Apartments added: {n}</string>
+    <string name="predio_nome_apartamento" formatted="false">Apartment name</string>
+    <string name="predio_novo_dica" formatted="false">After creating the building, you add the apartments.</string>
+    <string name="predio_erro_repetido" formatted="false">Already in this building: {nome}</string>
+    <string name="predio_erro_longo" formatted="false">Name longer than 60 letters: {nome}…</string>
+    <string name="predio_erro_demais" formatted="false">Add at most 200 flats at a time.</string>
+    <string name="predio_valor_predio" formatted="false">In the building: {valor}</string>
+    <string name="predio_mais_diferencas" formatted="false">and {n} more</string>
+    <string name="predio_sugestoes" formatted="false">Suggestions</string>
+    <string name="predio_galeria_todos" formatted="false">All</string>
+    <string name="predio_galeria_so_predio" formatted="false">Building only</string>
+    <string name="predio_galeria_abrir" formatted="false">Open flat</string>
+    <string name="predio_galeria_vazia" formatted="false">No photos here yet.</string>
+    <string name="anexos_baixar_todos" formatted="false">Download all attachments into folders</string>
+    <string name="toast_anexos_baixados" formatted="false">{n} file(s) saved to {destino}</string>
+    <string name="toast_anexos_ja_estavam" formatted="false">{n} already in the folder.</string>
+    <string name="toast_anexos_faltando" formatted="false">{n} file(s) are not on this computer yet. Sync with Drive and download again.</string>
+    <string name="toast_sem_anexos" formatted="false">This job has no attachments to download yet.</string>
+    <string name="toast_pastas_apartamentos" formatted="false">Flat folders: {n} already existed, {m} created.</string>
+    <string name="predio_galeria_de" formatted="false">Flat</string>
+    <string name="galeria_tipo" formatted="false">Photo type</string>
+    <string name="predio_ordem_asc" formatted="false">Ascending (block, floor and side)</string>
+    <string name="predio_ordem_desc" formatted="false">Descending</string>
+    <string name="predio_ordem_medicao" formatted="false">Order measured</string>
+    <string name="predio_ordem_pendentes" formatted="false">Unfinished first</string>
+    <string name="predio_corrigido" formatted="false">Corrected: {nomes}</string>
+    <string name="desenho_f_tinteiro" formatted="false">Fountain pen</string>
+    <string name="desenho_f_aquarela" formatted="false">Watercolour</string>
+    <string name="desenho_f_marca_texto" formatted="false">Highlighter</string>
+    <string name="desenho_f_canetao" formatted="false">Marker</string>
+    <string name="desenho_f_spray" formatted="false">Spray</string>
+    <string name="desenho_f_linha" formatted="false">Line</string>
+    <string name="desenho_f_seta" formatted="false">Arrow</string>
+    <string name="desenho_f_retangulo" formatted="false">Rectangle</string>
+    <string name="desenho_f_elipse" formatted="false">Circle</string>
+    <string name="desenho_pinceis" formatted="false">Brushes</string>
+    <string name="desenho_formas" formatted="false">Shapes</string>
+    <string name="desenho_folha" formatted="false">Paper</string>
+    <string name="desenho_folha_branca" formatted="false">Blank</string>
+    <string name="desenho_folha_quadriculada" formatted="false">Squared</string>
+    <string name="desenho_folha_pautada" formatted="false">Lined</string>
+    <string name="desenho_folha_pontilhada" formatted="false">Dotted</string>
+    <string name="desenho_folha_isometrica" formatted="false">Isometric</string>
+    <string name="desenho_desfazer" formatted="false">Undo</string>
+    <string name="desenho_refazer" formatted="false">Redo</string>
+    <string name="desenho_foto_fundo" formatted="false">Background photo</string>
+    <string name="desenho_rascunho" formatted="false">Drawing recovered where you left off</string>
+    <string name="desenho_outra_cor" formatted="false">Another colour</string>
+    <string name="desenho_cor_grafite" formatted="false">Graphite</string>
+    <string name="desenho_cor_branco" formatted="false">White</string>
+    <string name="desenho_cor_rosa" formatted="false">Pink</string>
+    <string name="desenho_cor_coral" formatted="false">Coral</string>
+    <string name="desenho_cor_pessego" formatted="false">Peach</string>
+    <string name="desenho_cor_manteiga" formatted="false">Pale yellow</string>
+    <string name="desenho_cor_salvia" formatted="false">Sage</string>
+    <string name="desenho_cor_menta" formatted="false">Mint</string>
+    <string name="desenho_cor_agua" formatted="false">Aqua</string>
+    <string name="desenho_cor_ceu" formatted="false">Sky blue</string>
+    <string name="desenho_cor_nevoa" formatted="false">Misty blue</string>
+    <string name="desenho_cor_lavanda" formatted="false">Lavender</string>
+    <string name="desenho_cor_malva" formatted="false">Mauve</string>
+    <string name="desenho_cor_areia" formatted="false">Sand</string>
+    <string name="desenho_cor_prata" formatted="false">Light grey</string>
+    <string name="desenho_cor_tijolo" formatted="false">Brick</string>
+    <string name="desenho_cor_ocre" formatted="false">Ochre</string>
+    <string name="desenho_cor_musgo" formatted="false">Moss green</string>
+    <string name="desenho_cor_petroleo" formatted="false">Teal</string>
+    <string name="desenho_cor_ameixa" formatted="false">Plum</string>
+    <string name="desenho_cor_vinho" formatted="false">Wine</string>
+    <string name="texto_titulo" formatted="false">Title</string>
+    <string name="texto_subtitulo" formatted="false">Subtitle</string>
+    <string name="texto_corpo" formatted="false">Body text</string>
+    <string name="texto_negrito" formatted="false">Bold</string>
+    <string name="texto_italico" formatted="false">Italic</string>
+    <string name="texto_sublinhado" formatted="false">Underline</string>
+    <string name="texto_riscado" formatted="false">Strikethrough</string>
+    <string name="texto_estilo" formatted="false">Style</string>
+    <string name="texto_tamanho" formatted="false">Size</string>
+    <string name="texto_tam_p" formatted="false">Small</string>
+    <string name="texto_tam_n" formatted="false">Normal</string>
+    <string name="texto_tam_g" formatted="false">Large</string>
+    <string name="texto_tam_e" formatted="false">Extra large</string>
+    <string name="texto_fonte" formatted="false">Font</string>
+    <string name="texto_fonte_padrao" formatted="false">Default</string>
+    <string name="texto_fonte_mao" formatted="false">Handwritten</string>
+    <string name="texto_fonte_serifa" formatted="false">Serif</string>
+    <string name="texto_fonte_maquina" formatted="false">Typewriter</string>
+    <string name="texto_cor" formatted="false">Text colour</string>
+    <string name="texto_realce" formatted="false">Highlight</string>
+    <string name="texto_sem_realce" formatted="false">No highlight</string>
+    <string name="texto_lista" formatted="false">List</string>
+    <string name="texto_lista_numerada" formatted="false">Numbered list</string>
+    <string name="texto_limpar" formatted="false">Clear formatting</string>
+    <string name="texto_copiar" formatted="false">Copy text</string>
+    <string name="texto_copiar_simples" formatted="false">Copy without formatting</string>
+    <string name="texto_rascunho" formatted="false">Note recovered where you left off</string>
+    <string name="envio_titulo" formatted="false">Send the job on WhatsApp</string>
+    <string name="envio_baixar_ou_enviar" formatted="false">Download or send the whole job</string>
+    <string name="envio_baixar" formatted="false">Download everything in folders</string>
+    <string name="envio_explica" formatted="false">One step at a time, so WhatsApp does not freeze.</string>
+    <string name="envio_desenho" formatted="false">Technical drawing</string>
+    <string name="envio_equipamentos" formatted="false">Appliances</string>
+    <string name="envio_fotos" formatted="false">Job photos</string>
+    <string name="envio_acesso" formatted="false">Site access</string>
+    <string name="envio_item" formatted="false">Item</string>
+    <string name="envio_nao_tem" formatted="false">Nothing in this job</string>
+    <string name="envio_n_arquivos" formatted="false">{n} files</string>
+    <string name="envio_um_arquivo" formatted="false">1 file</string>
+    <string name="envio_so_texto" formatted="false">Message only</string>
+    <string name="envio_enviar" formatted="false">Send</string>
+    <string name="envio_enviar_parte" formatted="false">Send part {n} of {t}</string>
+    <string name="envio_de_novo" formatted="false">Send again</string>
+    <string name="envio_enviado" formatted="false">Sent</string>
+    <string name="envio_passo" formatted="false">Step {n} of {t}</string>
+    <string name="envio_tudo" formatted="false">Everything sent</string>
+    <string name="envio_recomecar" formatted="false">Start over</string>
+    <string name="envio_preparando" formatted="false">Preparing the files…</string>
+    <string name="envio_faltando" formatted="false">{n} not on this device yet, so they were left out</string>
+    <string name="envio_mensagem_copiada" formatted="false">The message was copied too: if it does not show in WhatsApp, paste it.</string>
+    <string name="envio_cole" formatted="false">Choose the contact in WhatsApp and paste the files with Ctrl+V.</string>
+    <string name="envio_erro" formatted="false">Could not open WhatsApp.</string>
+    <string name="envio_nada" formatted="false">This job has nothing to send yet.</string>
+    <string name="envio_corte" formatted="false">cut-out</string>
+    <string name="comum_limpar_selecao" formatted="false">Clear selection</string>
+    <string name="etiqueta_titulo" formatted="false">Read the label</string>
+    <string name="etiqueta_enviar_foto" formatted="false">Upload a photo of the label</string>
+    <string name="etiqueta_usar_camera" formatted="false">Point the camera</string>
+    <string name="etiqueta_apontar" formatted="false">Point at the label. If it is in the cut-out list, it fills in by itself; otherwise, tap the text.</string>
+    <string name="etiqueta_escolher" formatted="false">Tap the words or drag over them.</string>
+    <string name="etiqueta_procurando" formatted="false">Looking for text…</string>
+    <string name="etiqueta_continuar" formatted="false">Back to the camera</string>
+    <string name="etiqueta_sem_camera" formatted="false">Could not open the camera.</string>
+    <string name="etiqueta_reconhecido" formatted="false">Filled in from the list: {nome}</string>
+    <string name="etiqueta_lanterna" formatted="false">Torch</string>
+    <string name="desenho_falha_abrir" formatted="false">This drawing could not be opened. If it has not reached this device yet, wait for the sync and try again.</string>
+    <string name="planilha_permitir_titulo" formatted="false">See all my spreadsheets</string>
+    <string name="planilha_permitir_desc" formatted="false">Google will ask for one more permission, read-only, so the app can show and read your spreadsheets here.</string>
+    <string name="planilha_permitir_garantia" formatted="false">The app never writes anything outside its own folder in your Drive.</string>
+    <string name="planilha_permitir_google" formatted="false">Google\'s screen mentions the names of all files, because there is no spreadsheets-only permission. The app asks Google only for the list of spreadsheets.</string>
+    <string name="planilha_permitir_botao" formatted="false">Continue with Google</string>
+    <string name="planilha_permitir_aguardando" formatted="false">Finish giving permission on Google\'s screen…</string>
+    <string name="planilha_permitir_incompleta" formatted="false">The read permissions were not all ticked on Google\'s screen. Try again or choose in Google\'s window.</string>
+    <string name="planilha_lista_carregando" formatted="false">Looking for spreadsheets…</string>
+    <string name="planilha_lista_todas" formatted="false">All the Google spreadsheets in your account. The app only reads them.</string>
+    <string name="planilha_filtrar" formatted="false">Search by name</string>
+    <string name="planilha_nenhuma" formatted="false">No spreadsheets found.</string>
+    <string name="priv_rede_drive" formatted="false">Google Drive and Google Sheets: only if you connect your account. The app uses the minimal drive.file permission (only files it created) and reads, without changing, the spreadsheets you choose. Data goes straight from your device to your own Drive. If you allow it, the app also lists your Google spreadsheets: that is a separate, read-only permission. Nothing is written outside the app\'s folder.</string>
+    <string name="privacidade_resumo" formatted="false">Obra no Bolso has no backend server and collects no personal data, telemetry or ads. Everything stays stored locally on this device. If you choose to connect your Google account, files are uploaded straight to your own Google Drive using the minimal drive.file scope. You can export or delete local data in Settings. The cut-out list is downloaded from Google Drive once a day, without sending any of your data. If you allow it, the app also lists your Google spreadsheets: that is a separate, read-only permission. Nothing is written outside the app\'s folder.</string>
+    <string name="sobre_servico_drive_desc" formatted="false">Optional file sync to the user\'s own Google Drive (drive.file scope). If you allow it, the app also lists your Google spreadsheets: that is a separate, read-only permission. Nothing is written outside the app\'s folder.</string>
 </resources>

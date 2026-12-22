@@ -11,7 +11,6 @@ import type {
   Conferencia,
   ConfigSincronizada,
   IndiceLixeira,
-  ModoEquipamentosPredio,
   Obra,
   TipoNota,
 } from "../types";
@@ -333,8 +332,8 @@ function criarMockApi(): ApiDesktop {
       obras = [{ ...obras[0], review: conf }];
       return obras[0];
     },
-    adicionarApartamento: async () => obras[0],
-    atualizarModoEquipamentosPredio: async (_id, _m: ModoEquipamentosPredio) => obras[0],
+    adicionarApartamentos: async () => [obras[0]],
+    marcarEquipamentoApartamento: async () => obras[0],
     salvarNotaDesenho: async (inp) => {
       obras = [
         {
@@ -608,16 +607,16 @@ describe("Obra no Bolso Desktop UI", () => {
     expect(screen.getByRole("tablist", { name: "COZINHA SILVA" })).toHaveAttribute("aria-orientation", "horizontal");
 
     await user.click(screen.getByRole("button", { name: "Recolher a lista de obras" }));
-    expect(screen.queryByPlaceholderText(/Buscar/i)).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Buscar/i).closest("[inert]")).toHaveAttribute("aria-hidden", "true");
     // A barra de ícones continua à vista e não tem botão para recolher.
     expect(screen.getByRole("button", { name: /Adicionar Retificação/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /barra de ícones/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Mostrar a lista de obras" }));
-    expect(screen.getByPlaceholderText(/Buscar/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Buscar/i).closest("[inert]")).toBeNull();
     // Tocar em Obras com a lista recolhida também a mostra de volta.
     await user.click(screen.getByRole("button", { name: "Recolher a lista de obras" }));
     await user.click(screen.getByRole("button", { name: "Obras" }));
-    expect(screen.getByPlaceholderText(/Buscar/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Buscar/i).closest("[inert]")).toBeNull();
 
     act(() => mudarLayout({ modoAbas: "direita" }));
     const lateral = screen.getByRole("tablist", { name: "COZINHA SILVA" });

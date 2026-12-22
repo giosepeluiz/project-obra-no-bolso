@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.hardware.camera2.CameraCharacteristics
 import android.media.MediaActionSound
+import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.OrientationEventListener
 import android.view.MotionEvent
@@ -17,12 +18,16 @@ import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.ZoomState
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
@@ -44,6 +49,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -61,25 +67,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Cameraswitch
-import androidx.compose.material.icons.rounded.Exposure
-import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material.icons.rounded.FlashAuto
-import androidx.compose.material.icons.rounded.FlashOff
-import androidx.compose.material.icons.rounded.FlashOn
-import androidx.compose.material.icons.rounded.FlashlightOn
-import androidx.compose.material.icons.rounded.GridOff
-import androidx.compose.material.icons.rounded.GridOn
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,6 +90,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,6 +99,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -120,20 +112,28 @@ import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.core.CameraRecursos
+import de.arqueirover.obranobolso.core.CapacidadesCamera
 import de.arqueirover.obranobolso.core.Legenda
 import de.arqueirover.obranobolso.core.Midia
 import de.arqueirover.obranobolso.core.ObraRepository
+import de.arqueirover.obranobolso.ui.common.Icones
+import de.arqueirover.obranobolso.ui.common.girarQuartos
 import de.arqueirover.obranobolso.ui.common.Vazio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** Limite para uma foto em andamento não prender a tela se a câmera travar. */
+private const val ESPERA_FOTO_MS = 10_000L
 
 private const val FLASH_DESLIGADO = 0
 private const val FLASH_AUTO = 1
@@ -172,6 +172,69 @@ private fun descobrirUltraWideExterna(provider: ProcessCameraProvider): Pair<Str
     }
 }
 
+/** Zoom, exposição e foco que a câmera oferece neste modo. */
+private fun capacidades(info: CameraInfo): CapacidadesCamera {
+    val zoom = info.zoomState.value
+    val ponto = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0.5f, 0.5f)
+    return CapacidadesCamera(
+        zoomMin = zoom?.minZoomRatio ?: 1f,
+        zoomMax = zoom?.maxZoomRatio ?: 1f,
+        exposicao = info.exposureState.isExposureCompensationSupported,
+        focoAoTocar = info.isFocusMeteringSupported(FocusMeteringAction.Builder(ponto, FocusMeteringAction.FLAG_AF).build()),
+    )
+}
+
+/**
+ * Seletor com o tratamento de imagem do fabricante (automático ou, na falta dele, HDR), que junta vários
+ * quadros numa foto mais nítida. O modo noturno fica de fora por demorar. `null` = o aparelho não tem.
+ */
+private fun seletorTratado(provider: ProcessCameraProvider, extensoes: ExtensionsManager, base: CameraSelector): CameraSelector? =
+    runCatching {
+        val normal = capacidades(provider.getCameraInfo(base))
+        listOf(ExtensionMode.AUTO, ExtensionMode.HDR)
+            .filter { extensoes.isExtensionAvailable(base, it) }
+            .filter { modo ->
+                val previsto = runCatching { extensoes.getEstimatedCaptureLatencyRange(base, modo)?.upper }.getOrNull()
+                previsto == null || previsto <= CameraRecursos.FOTO_LENTA_MS
+            }
+            .map { extensoes.getExtensionEnabledCameraSelector(base, it) }
+            .firstOrNull { CameraRecursos.tratamentoServe(normal, capacidades(provider.getCameraInfo(it))) }
+    }.getOrNull()
+
+/** Texto que vai sair na foto, mostrado ao vivo sobre a câmera e virado conforme o celular. */
+@Composable
+internal fun BoxScope.LegendaNaCamera(legenda: Legenda, quartos: Int, onEditar: () -> Unit) {
+    if (legenda.texto.isEmpty()) return
+    // O texto acompanha o celular: em pé ou deitado, fica legível e no mesmo canto da foto.
+    val canto = when (CameraRecursos.cantoNaTela(legenda.canto, quartos)) {
+        "se" -> Alignment.TopStart
+        "sd" -> Alignment.TopEnd
+        "id" -> Alignment.BottomEnd
+        else -> Alignment.BottomStart
+    }
+    Surface(
+        color = Color.Black.copy(alpha = 0.6f),
+        modifier = Modifier.align(canto)
+            .statusBarsPadding().navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 148.dp)
+            .girarQuartos(quartos)
+            .clickable { onEditar() },
+    ) {
+        Text(
+            legenda.texto,
+            color = Color.White,
+            fontSize = listOf(13.sp, 18.sp, 26.sp)[legenda.tamanho.coerceIn(0, 2)],
+            fontWeight = if (legenda.negrito) FontWeight.Bold else FontWeight.Normal,
+            fontFamily = when (legenda.fonte) {
+                "serif" -> FontFamily.Serif
+                "mono" -> FontFamily.Monospace
+                else -> FontFamily.SansSerif
+            },
+            modifier = Modifier.padding(8.dp),
+        )
+    }
+}
+
 @SuppressLint("ClickableViewAccessibility")
 @OptIn(ExperimentalCamera2Interop::class)
 @Composable
@@ -183,6 +246,7 @@ fun CameraSequenciaScreen(
     equipamentoId: String? = null,
     onVoltar: () -> Unit,
 ) {
+    val fechar by rememberUpdatedState(onVoltar)
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -258,9 +322,29 @@ fun CameraSequenciaScreen(
     var editarLegenda by remember { mutableStateOf(false) }
     val legenda = Legenda.ler(legendaJson)
 
+    // Qualidade máxima: espera o foco e a luz acertarem antes do clique e usa a melhor redução de ruído do
+    // aparelho. A compressão fica nos 95 de antes, para a foto não pesar mais sem ganho visível.
     val imageCapture = remember {
-        ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+        ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setJpegQuality(95).build()
     }
+    var extensoes by remember { mutableStateOf<ExtensionsManager?>(null) }
+    var tratamentoLento by rememberSaveable { mutableStateOf(false) }
+    var tratamentoAtivo by remember { mutableStateOf(false) }
+    var fotografando by remember { mutableIntStateOf(0) }
+    var guardando by remember { mutableIntStateOf(0) }
+    var saindo by remember { mutableStateOf(false) }
+    // Sair logo depois do clique não pode perder a foto: a tela só fecha com tudo guardado.
+    val sair: () -> Unit = { saindo = true }
+    LaunchedEffect(saindo) {
+        if (saindo) {
+            withTimeoutOrNull(ESPERA_FOTO_MS) { snapshotFlow { fotografando + guardando }.first { it == 0 } }
+            fechar()
+        }
+    }
+    // O tratamento do fabricante junta vários quadros e não combina com o flash nem com a lanterna.
+    val querTratamento = !tratamentoLento && modoFlash == FLASH_DESLIGADO && !modoVideo
+    val rotacaoTela = LocalView.current.display?.rotation ?: 0
+    var rotacaoCelular by remember { mutableIntStateOf(rotacaoTela) }
     val videoCapture = remember {
         val recorder = Recorder.Builder()
             .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
@@ -273,6 +357,7 @@ fun CameraSequenciaScreen(
         val ouvinte = object : OrientationEventListener(context) {
             override fun onOrientationChanged(graus: Int) {
                 val rot = CameraRecursos.rotacaoDoAparelho(graus, imageCapture.targetRotation) ?: return
+                rotacaoCelular = rot
                 if (imageCapture.targetRotation != rot) imageCapture.targetRotation = rot
                 if (videoCapture.targetRotation != rot) videoCapture.targetRotation = rot
             }
@@ -304,7 +389,7 @@ fun CameraSequenciaScreen(
             runCatching { gravacaoAtiva?.stop() }
             gravacaoAtiva = null
         }
-        onVoltar()
+        sair()
     }
 
     LaunchedEffect(focoSeq) {
@@ -330,15 +415,13 @@ fun CameraSequenciaScreen(
         }
     }
 
-    BackHandler(onBack = onVoltar)
-
     if (!temPermissao) {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Vazio(Icons.Rounded.CameraAlt, stringResource(R.string.camera_permissao))
+            Vazio(Icones.Camera, stringResource(R.string.camera_permissao))
             Button(onClick = { pedirPermissao.launch(Manifest.permission.CAMERA) }) {
                 Text(stringResource(R.string.camera_permitir))
             }
@@ -357,15 +440,26 @@ fun CameraSequenciaScreen(
                 val provider = future.get()
                 temFrontal = runCatching { provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)
                 ultraWideDescoberta = descobrirUltraWideExterna(provider)
-                cameraProvider = provider
+                // Espera um pouco pelos recursos do fabricante, para não abrir a câmera duas vezes.
+                val ext = ExtensionsManager.getInstanceAsync(context, provider)
+                ext.addListener({
+                    extensoes = runCatching { ext.get() }.getOrNull()
+                    cameraProvider = provider
+                }, ContextCompat.getMainExecutor(context))
+                scope.launch {
+                    delay(1_500)
+                    cameraProvider = provider
+                }
             }.onFailure { erroMsg = it.message }
         }, ContextCompat.getMainExecutor(context))
     }
 
     // Faz o bind/rebind da câmera sempre que mudar provider, frontal, lente externa ou modo foto/vídeo
-    LaunchedEffect(cameraProvider, previewViewRef, usandoFrontal, cameraIdExternaAtiva, modoVideo) {
+    LaunchedEffect(cameraProvider, extensoes, querTratamento, previewViewRef, usandoFrontal, cameraIdExternaAtiva, modoVideo) {
         val provider = cameraProvider ?: return@LaunchedEffect
         val pv = previewViewRef ?: return@LaunchedEffect
+        // Reabrir a câmera cancela a foto em andamento: espera ela terminar.
+        withTimeoutOrNull(ESPERA_FOTO_MS) { snapshotFlow { fotografando }.first { it == 0 } }
         val preview = Preview.Builder().build().also { it.surfaceProvider = pv.surfaceProvider }
         val seletor = when {
             !usandoFrontal && cameraIdExternaAtiva != null -> CameraSelector.Builder()
@@ -380,13 +474,22 @@ fun CameraSequenciaScreen(
         runCatching {
             cameraAtiva?.cameraControl?.enableTorch(false)
             provider.unbindAll()
+            val tratado = extensoes?.takeIf { querTratamento }?.let { seletorTratado(provider, it, seletor) }
+            tratamentoAtivo = false
             val cam = if (modoVideo) {
                 provider.bindToLifecycle(lifecycleOwner, seletor, preview, videoCapture)
             } else {
-                provider.bindToLifecycle(lifecycleOwner, seletor, preview, imageCapture)
+                // Se o recurso do fabricante falhar, a câmera abre no modo normal.
+                tratado?.let { runCatching { provider.bindToLifecycle(lifecycleOwner, it, preview, imageCapture) }.getOrNull() }
+                    ?.also { tratamentoAtivo = true }
+                    ?: run {
+                        provider.unbindAll()
+                        provider.bindToLifecycle(lifecycleOwner, seletor, preview, imageCapture)
+                    }
             }
             cameraAtiva = cam
-            temFlash = cam.cameraInfo.hasFlashUnit()
+            // Pela câmera normal: com o tratamento ligado o flash pode não ser anunciado, e o botão sumiria.
+            temFlash = runCatching { provider.getCameraInfo(seletor).hasFlashUnit() }.getOrDefault(cam.cameraInfo.hasFlashUnit())
             if (!temFlash && modoFlash != FLASH_DESLIGADO) {
                 modoFlash = FLASH_DESLIGADO
             } else if (temFlash && modoFlash == FLASH_LANTERNA) {
@@ -450,14 +553,30 @@ fun CameraSequenciaScreen(
     }
 
     fun fotografar() {
+        if (saindo) return
         val temp = File(context.cacheDir, "cap_${System.currentTimeMillis()}.jpg")
         val texto = legendaJson
-        runCatching { somObturador?.play(MediaActionSound.SHUTTER_CLICK) }
+        val inicio = SystemClock.elapsedRealtime()
+        val sozinha = fotografando == 0
+        val comTratamento = tratamentoAtivo
+        fotografando += 1
         imageCapture.takePicture(
             ImageCapture.OutputFileOptions.Builder(temp).build(),
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageSavedCallback {
+                // O som sai na hora do clique de verdade, já com o foco feito: até lá, celular parado.
+                override fun onCaptureStarted() {
+                    runCatching { somObturador?.play(MediaActionSound.SHUTTER_CLICK) }
+                }
+
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    fotografando -= 1
+                    guardando += 1
+                    if (comTratamento && sozinha && SystemClock.elapsedRealtime() - inicio > CameraRecursos.FOTO_LENTA_MS) {
+                        zoomPendente = zoomAtual
+                        aplicarZoomPendente = true
+                        tratamentoLento = true
+                    }
                     scope.launch {
                         runCatching {
                             // Garante flush em disco antes do processamento JXL
@@ -473,10 +592,12 @@ fun CameraSequenciaScreen(
                             tiradas += 1
                             ultima = withContext(Dispatchers.IO) { Midia.miniatura(context, foto) }
                         }.onFailure { erroMsg = it.message }
+                        guardando -= 1
                     }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
+                    fotografando -= 1
                     erroMsg = exception.message
                 }
             },
@@ -623,9 +744,9 @@ fun CameraSequenciaScreen(
                         runCatching { gravacaoAtiva?.stop() }
                         gravacaoAtiva = null
                     }
-                    onVoltar()
+                    sair()
                 }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.comum_voltar), tint = Color.White)
+                    Icon(Icones.Esq, contentDescription = stringResource(R.string.comum_voltar), tint = Color.White)
                 }
                 if (modoVideo && gravacaoAtiva != null) {
                     val mm = segundosGravando / 60
@@ -650,7 +771,7 @@ fun CameraSequenciaScreen(
                             mutarAudio = !mutarAudio
                         }) {
                             Icon(
-                                if (mutarAudio || !temAudio) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                                if (mutarAudio || !temAudio) Icones.Mudo else Icones.Som,
                                 contentDescription = stringResource(R.string.acesso_sem_audio),
                                 tint = if (mutarAudio || !temAudio) Color(0xFFF97066) else Color.White,
                             )
@@ -658,7 +779,7 @@ fun CameraSequenciaScreen(
                     }
                     IconButton(onClick = { mostrarGrade = !mostrarGrade }) {
                         Icon(
-                            if (mostrarGrade) Icons.Rounded.GridOn else Icons.Rounded.GridOff,
+                            if (mostrarGrade) Icones.Grade else Icones.GradeNao,
                             contentDescription = stringResource(R.string.camera_grade),
                             tint = if (mostrarGrade) MaterialTheme.colorScheme.primary else Color.White,
                         )
@@ -666,7 +787,7 @@ fun CameraSequenciaScreen(
                     if (expMin < expMax) {
                         IconButton(onClick = { mostrarExposicao = !mostrarExposicao }) {
                             Icon(
-                                Icons.Rounded.Exposure,
+                                Icones.Exposicao,
                                 contentDescription = stringResource(R.string.camera_exposicao),
                                 tint = if (mostrarExposicao || expIndice != 0) MaterialTheme.colorScheme.primary else Color.White,
                             )
@@ -675,7 +796,7 @@ fun CameraSequenciaScreen(
                     if (temFrontal) {
                         IconButton(onClick = alternarFrontal) {
                             Icon(
-                                Icons.Rounded.Cameraswitch,
+                                Icones.CameraVira,
                                 contentDescription = stringResource(R.string.camera_trocar),
                                 tint = Color.White,
                             )
@@ -683,7 +804,7 @@ fun CameraSequenciaScreen(
                     }
                     IconButton(onClick = { editarLegenda = true }) {
                         Icon(
-                            Icons.Rounded.TextFields,
+                            Icones.Texto,
                             contentDescription = stringResource(R.string.legenda_titulo),
                             tint = if (legenda.texto.isEmpty()) Color.White else MaterialTheme.colorScheme.primary,
                         )
@@ -722,34 +843,7 @@ fun CameraSequenciaScreen(
             }
         }
 
-        if (legenda.texto.isNotEmpty()) {
-            val canto = when (legenda.canto) {
-                "se" -> Alignment.TopStart
-                "sd" -> Alignment.TopEnd
-                "id" -> Alignment.BottomEnd
-                else -> Alignment.BottomStart
-            }
-            Surface(
-                color = Color.Black.copy(alpha = 0.6f),
-                modifier = Modifier.align(canto)
-                    .statusBarsPadding().navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 148.dp)
-                    .clickable { editarLegenda = true },
-            ) {
-                Text(
-                    legenda.texto,
-                    color = Color.White,
-                    fontSize = listOf(13.sp, 18.sp, 26.sp)[legenda.tamanho.coerceIn(0, 2)],
-                    fontWeight = if (legenda.negrito) FontWeight.Bold else FontWeight.Normal,
-                    fontFamily = when (legenda.fonte) {
-                        "serif" -> FontFamily.Serif
-                        "mono" -> FontFamily.Monospace
-                        else -> FontFamily.SansSerif
-                    },
-                    modifier = Modifier.padding(8.dp),
-                )
-            }
-        }
+        LegendaNaCamera(legenda, CameraRecursos.quartosNaTela(rotacaoCelular, rotacaoTela)) { editarLegenda = true }
 
         Column(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -908,7 +1002,7 @@ fun CameraSequenciaScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .border(1.5.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
                             .background(Color.White.copy(alpha = 0.16f))
-                            .clickable(onClick = onVoltar),
+                            .clickable(onClick = sair),
                     ) {
                         ultima?.let {
                             Image(
@@ -949,7 +1043,7 @@ fun CameraSequenciaScreen(
                         modifier = Modifier.align(Alignment.Center).size(76.dp).border(3.dp, Color.White, CircleShape),
                     ) {
                         Icon(
-                            if (gravando) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord,
+                            if (gravando) Icones.Parar else Icones.Gravar,
                             contentDescription = stringResource(if (gravando) R.string.camera_parar_video else R.string.camera_gravar_video),
                             modifier = Modifier.size(36.dp),
                         )
@@ -960,12 +1054,18 @@ fun CameraSequenciaScreen(
                         shape = CircleShape,
                         modifier = Modifier.align(Alignment.Center).size(76.dp),
                     ) {
-                        Icon(Icons.Rounded.CameraAlt, contentDescription = stringResource(R.string.camera_fotografar), modifier = Modifier.size(36.dp))
+                        Icon(Icones.Camera, contentDescription = stringResource(R.string.camera_fotografar), modifier = Modifier.size(36.dp))
+                    }
+                    if (fotografando > 0 || saindo) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(84.dp))
                     }
                 }
                 if (temFlash) {
                     IconButton(
                         onClick = {
+                            // Ligar ou desligar o flash pode reabrir a câmera: o zoom continua onde estava.
+                            zoomPendente = zoomAtual
+                            aplicarZoomPendente = tratamentoAtivo || modoFlash == FLASH_LANTERNA
                             modoFlash = when (modoFlash) {
                                 FLASH_DESLIGADO -> FLASH_AUTO
                                 FLASH_AUTO -> FLASH_LIGADO
@@ -976,10 +1076,10 @@ fun CameraSequenciaScreen(
                         modifier = Modifier.align(Alignment.CenterEnd).size(56.dp),
                     ) {
                         val (icone, nome) = when (modoFlash) {
-                            FLASH_LIGADO -> Icons.Rounded.FlashOn to R.string.camera_flash_ligado
-                            FLASH_AUTO -> Icons.Rounded.FlashAuto to R.string.camera_flash_auto
-                            FLASH_LANTERNA -> Icons.Rounded.FlashlightOn to R.string.camera_lanterna
-                            else -> Icons.Rounded.FlashOff to R.string.camera_flash_desligado
+                            FLASH_LIGADO -> Icones.Raio to R.string.camera_flash_ligado
+                            FLASH_AUTO -> Icones.RaioAuto to R.string.camera_flash_auto
+                            FLASH_LANTERNA -> Icones.Lanterna to R.string.camera_lanterna
+                            else -> Icones.RaioNao to R.string.camera_flash_desligado
                         }
                         Icon(
                             icone,

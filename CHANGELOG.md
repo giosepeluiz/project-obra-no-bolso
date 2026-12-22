@@ -2,6 +2,48 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com versionamento `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.21.0] - 2026-12-22
+
+### Adicionado
+- **Nota desenhada em tela inteira (PC e Android):** a folha ocupa a tela toda e as ferramentas flutuam nos cantos. Traz vários pincéis, paleta suave, régua de espessura, pressão da caneta, formas, borracha, desfazer e refazer, e folha branca, quadriculada ou pautada. O desenho salvo continua de onde parou. No celular, as ferramentas giram com o aparelho e a folha não.
+- **Nota escrita com formatação (PC e Android):** título, subtítulo, negrito, itálico, sublinhado, riscado, tamanhos, letras, cores, marca-texto e listas. Manter pressionada uma nota copia o texto sem formatação.
+- **Enviar a obra inteira pelo WhatsApp (PC e Android):** quatro passos (desenho técnico, equipamentos, fotos da obra e acesso), com um anel de progresso. O que a obra não tem fica apagado, e muitos arquivos vão em partes. No PC, os arquivos ficam copiados para colar com Ctrl+V.
+- **Etiqueta ao vivo (PC e Android):** toque nas palavras da etiqueta por cima da câmera para usar no equipamento. Se o modelo estiver na lista de encastres, o app preenche sozinho. No PC serve a webcam ou uma foto, e a leitura do texto só funciona no Windows.
+- **Escolher a planilha dentro do app (PC e Android):** lista com busca, só com planilhas do Google. É uma permissão à parte, opcional e só de leitura, explicada antes de ser pedida: nada é gravado fora da pasta do app no Drive. Quem não quiser continua a escolher pela janela do Google.
+- **Seleção com retângulo (PC):** arraste o mouse na galeria para marcar várias fotos.
+- **Apartamentos dentro do prédio (PC e Android):** o prédio abre na lista de apartamentos, e cada apartamento é uma obra completa, com as suas fotos, equipamentos, checklist, notas, acesso e conferência. Dá para adicionar vários de uma vez, escrevendo os nomes ou preenchendo por andares e lados. Nome repetido, vazio ou longo demais é recusado com aviso, sem criar nada pela metade.
+- **Autocompletar de apartamentos:** ao escrever, o app sugere o nome completo e o próximo da sequência, no padrão que o prédio já usa: bloco (letra ou número), andar e lado (ESQ, DTO, FRT, FRT-ESQ, FRT-DTO), letras (2A, 5B) ou números (101, 102). Um toque adiciona à lista e já sugere o seguinte.
+- **O prédio vale para todos:** equipamentos, checklist, material, dados e localização postos no prédio aparecem em todos os apartamentos, e uma mudança no prédio chega a todos.
+- **Diferente só neste apartamento:** em cada equipamento do prédio, **Diferente neste apartamento** cria uma cópia só dele e **Não tem neste apartamento** tira da lista. **Voltar ao do prédio** desfaz. No checklist e nos dados, basta mudar no apartamento; pôr o mesmo valor do prédio volta a segui-lo.
+- **Resumo do prédio:** quantos apartamentos estão concluídos e, em cada um, o que tem de diferente. A busca da lista encontra o prédio pelo nome do apartamento.
+
+### Mudado
+- **Ícones próprios em todo o sistema (PC e Android):** um conjunto só, igual nos dois.
+- **Barras laterais do PC:** podem ser recolhidas.
+- **Baixar todos os anexos em pastas (PC):** escolha a pasta do projeto e o app separa tudo em FOTOS DE OBRA, EQUIPAMENTOS, ACESSO À OBRA, ENCOMENDA (projeto em obra), MEDIDAS (desenho técnico) e NOTAS. Cria as que faltam e nunca sobrescreve um arquivo. Num prédio, cada apartamento vai para a pasta dele: o app reconhece as que já existem, mesmo escritas de outro jeito ("1 Esquerdo", "Apto 1-ESQ", "BLOCO A/1 ESQ"), e cria as que faltam em maiúsculas ("1º ESQ", "RC DTO", "BLOCO A 2A").
+- **Ordem dos apartamentos (PC e Android):** sempre crescente (bloco, andar e lado), mesmo medidos fora de ordem ou escritos de outro jeito ("2 ESQ", "2º Esquerdo"). Dá para trocar por decrescente, ordem de medição ou por concluir primeiro; a escolha vale no PC e no celular.
+- **Datas da obra:** cada obra passa a guardar por dentro a data da medição (primeira foto, vídeo ou desenho), junto das de criação, alteração e conclusão, sempre em UTC e iguais no PC e no celular. Corrigida a data de conclusão, que não era lida ao vir do outro aparelho.
+- **Correção dos nomes ao adicionar apartamentos (PC e Android):** erros de digitação são acertados ("2 esqerdo" vira "2º Esquerdo", "bolco a rc dto" vira "Bloco A R/C DTO"). A janela mostra o que mudou antes de adicionar.
+- **Galeria do prédio por apartamento (PC e Android):** o filtro "Apartamento", na mesma linha do "Tipo de foto", mostra as fotos de todos, só as do prédio ou as de um apartamento. Em "Todos", cada miniatura diz de que apartamento é. Com um apartamento escolhido, as fotos novas vão para ele.
+- **Fotos mais nítidas (Android):** a câmera espera o foco e a luz acertarem antes do clique e usa o tratamento de imagem do fabricante (automático ou HDR), quando o aparelho tem e ele não tira zoom, lente, exposição ou foco. Se ficar lento, o app volta sozinho ao modo normal. O som do clique sai no momento exato da foto.
+- **Pasta no Drive:** a pasta de cada apartamento fica dentro da pasta do prédio.
+- **Apartamentos já criados:** os que eram só um nome dentro do prédio viram obras completas ao abrir o app.
+- **Arquivo e Lixeira:** os apartamentos acompanham o prédio. Restaurar um apartamento traz também o prédio; apagar o prédio de vez apaga os apartamentos dele.
+
+### Corrigido
+- **Nota, equipamento ou desenho editado nos dois aparelhos ao mesmo tempo (PC e Android):** as mudanças são juntadas parte a parte, em vez de uma apagar a outra.
+- **Alteração feita durante o envio ao Drive:** já não se perde nem fica por enviar.
+- **Texto na câmera (Android):** ao deitar o celular, o texto gira junto e fica no mesmo canto em que vai sair na foto, também com a rotação automática desligada. Na foto deitada ele sai do mesmo tamanho que na foto em pé.
+- **Equipamento excluído voltava no outro aparelho:** a exclusão feita no Android agora chega ao PC, e a feita no PC chega ao Android.
+- **Blocos numerados fora de ordem:** o BLOCO 10 aparecia antes do BLOCO 2.
+- **Duas obras com o mesmo nome misturavam-se no Drive (PC e Android):** usavam a mesma pasta e uma gravava por cima da outra. Agora cada obra tem a sua, e as que já estavam juntas separam-se sozinhas. Apagar uma nunca leva a pasta da outra.
+- **PC e celular mexendo na mesma obra ao mesmo tempo:** perdia-se o que um dos dois tinha mudado. Agora os dados e o checklist juntam-se campo a campo; se os dois mudarem o mesmo campo, vale o mais recente. Uma obra concluída não volta a "em obra" por uma mudança feita no outro aparelho.
+- **Foto ou nota apagada voltava do outro aparelho (PC e Android).**
+- **Desenho editado num aparelho não mudava no outro (PC e Android).**
+- **Dados do PC que o celular apagava ao enviar (Android):** o tipo de instalação e o nome original dos anexos.
+- **E-mail anexado (.eml):** ia para o Drive e abria no celular como se fosse um PDF.
+- **Apartamento com nome de pasta do app** (por exemplo "NOTAS"): ganha a sua própria pasta.
+
 ## [0.20.0] - 2026-12-22
 
 ### Adicionado

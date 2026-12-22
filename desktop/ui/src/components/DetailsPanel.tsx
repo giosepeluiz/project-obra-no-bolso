@@ -1,17 +1,20 @@
 // Dados da obra, com histórico das versões anteriores de cada campo.
 import { useState } from "react";
-import { History, Pencil } from "lucide-react";
+import { IcoHistorico, IcoLapis } from "../icons";
 import type { IdiomaApp, Obra } from "../types";
 import type { NovaObraPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
 import { limparFo } from "../jobName";
 import { nomeDoCampo, useRotuloCodigo } from "../jobLabel";
 import { CampoFrentes, CampoMaterial, SeletorEspessura, SeletorTecnico, ajustarFrentes, type ListaTecnicos } from "./jobFields";
+import { DicaHeranca, MarcaDiferente, Selo } from "./InheritanceMark";
 import { BotaoIcone, DuplaConfirmacao, Modal, botaoPrimario, campo as classeCampo, cartao, type Pedido } from "./ui";
 
-export function DadosPainel({ obra, idioma, tecnicos, onAtualizarDados }: {
+export function DadosPainel({ obra, predio, idioma, tecnicos, onAtualizarDados }: {
   tecnicos: ListaTecnicos;
   obra: Obra;
+  /** Preenchido num apartamento: campo vazio mostra o valor do prédio. */
+  predio?: Obra | null;
   idioma: IdiomaApp;
   onAtualizarDados: (patch: Partial<NovaObraPayload>) => Promise<void>;
 }) {
@@ -22,7 +25,7 @@ export function DadosPainel({ obra, idioma, tecnicos, onAtualizarDados }: {
 
   const d = obra.details;
   const campos = [
-    ["name", t("campo.nome"), d.name],
+    ["name", t(predio ? "predio.nome_apartamento" : "campo.nome"), d.name],
     ["fo", nomeDoCampo(rotuloCodigo, t("campo.codigo")), d.fo],
     ["quote", t("campo.orc"), d.quote],
     ["client", t("campo.cliente"), d.client],
@@ -30,16 +33,18 @@ export function DadosPainel({ obra, idioma, tecnicos, onAtualizarDados }: {
     ["owner", t("campo.dono_obra"), d.owner],
     ["ownerPhone", t("campo.telefone_dono"), d.ownerPhone ?? { ...d.phone, value: "", history: [] }],
     // Campos que deixaram de ser pedidos só aparecem se já tiverem dado.
-    ...(d.contact.value ? [["contact", t("campo.contato"), d.contact] as const] : []),
+    ...(d.contact.value || predio?.details.contact.value ? [["contact", t("campo.contato"), d.contact] as const] : []),
     ["material", t("campo.material"), d.material],
     ["thickness", t("campo.espessura"), d.thickness],
     ["edges", t("campo.frentes"), d.edges],
-    ...(d.installation.value ? [["installation", t("campo.instalacao"), d.installation] as const] : []),
+    ...(d.installation.value || predio?.details.installation.value ? [["installation", t("campo.instalacao"), d.installation] as const] : []),
     ["visitDate", t("campo.data_visita"), d.visitDate],
     ["technician", t("campo.tecnico"), d.technician],
     ["address", t("campo.morada"), d.address],
     ["details", t("campo.pormenores"), d.details],
   ] as const;
+
+  const doPredio = (chave: string) => (chave === "name" ? "" : predio?.details[chave as keyof Obra["details"]]?.value ?? "");
 
   // Datas no formato do idioma; o valor guardado continua em ISO.
   const mostrar = (valor: string) =>
@@ -59,19 +64,25 @@ export function DadosPainel({ obra, idioma, tecnicos, onAtualizarDados }: {
 
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+      {predio && <div className="col-span-full"><DicaHeranca texto={t("predio.segue")} /></div>}
       {campos.map(([chave, rotulo, campo]) => (
         <div key={chave} className={cartao}>
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-1">
               <p className="text-xs font-semibold text-[var(--color-muted-foreground)]">{rotulo}</p>
-              <p className="text-sm break-words">{mostrar(campo.value)}</p>
+              <p className="text-sm break-words">{mostrar(campo.value || doPredio(chave))}</p>
+              {predio && chave !== "name" && campo.value ? (
+                <MarcaDiferente t={t} de={rotulo} onVoltar={() => setPedido({ pergunta: `${t("predio.voltar_igual")}: ${rotulo}?`, agir: () => onAtualizarDados({ [chave]: "" }) })} />
+              ) : (
+                doPredio(chave) && <Selo>{t("predio.igual")}</Selo>
+              )}
             </div>
-            {chave !== "name" && <BotaoIcone rotulo={`${t("comum.editar")} ${rotulo}`} icone={Pencil} onClick={() => setEditando({ chave, rotulo, valor: campo.value, tinha: !!campo.value })} />}
+            {(chave !== "name" || predio) && <BotaoIcone rotulo={`${t("comum.editar")} ${rotulo}`} icone={IcoLapis} onClick={() => setEditando({ chave, rotulo, valor: campo.value || doPredio(chave), tinha: !!campo.value })} />}
           </div>
           {campo.history.length > 0 && (
             <details className="mt-1 text-[11px] text-[var(--color-muted-foreground)]">
               <summary className="flex cursor-pointer items-center gap-1 font-semibold">
-                <History className="h-3 w-3" aria-hidden="true" />
+                <IcoHistorico className="h-3 w-3" aria-hidden="true" />
                 {t("retificacao.historico")}
               </summary>
               {campo.history.map((h) => (

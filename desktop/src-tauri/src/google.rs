@@ -12,12 +12,12 @@ use std::time::{Duration, Instant};
 use chrono::Local;
 use obra_core::drive::{
     construir_url_autorizacao, gerar_pkce, validar_requisicao_callback, ClienteDrive,
-    CofreCredenciais, CofreSistema, ErroDrive, PerfilConta, PlanilhaDrive, ESCOPOS_MINIMOS,
+    CofreCredenciais, CofreSistema, ErroDrive, PerfilConta, PlanilhaDrive, ESCOPOS_MINIMOS, ESCOPOS_PLANILHAS,
 };
 use obra_core::upload::md5_hex;
 use obra_core::items::ItensObra;
 use obra_core::model::{
-    agora_utc_iso, novo_id_v7, Anexo, CampoVersionado, Conferencia, ConfigSincronizada,
+    agora_utc_iso, Anexo, CampoVersionado, Conferencia, ConfigSincronizada,
     ContextoFoto, CoordenadaCapturada, DadosObra, DesenhoMeta, Equipamento, EstadoObra, Foto,
     Localizacao, MidiaNota, Nota, Obra, OrigemEquipamento, OrigemNota, OrigemPlanilhaObra,
     PlanilhaVinculada, TipoNota, TipoObra, VideoAcesso, ESQUEMA_ATUAL,
@@ -43,6 +43,7 @@ const DRIVE_BASE_URL: &str = "https://www.googleapis.com/drive/v3";
 const USERINFO_ENDPOINT: &str = "https://www.googleapis.com/oauth2/v3/userinfo";
 const SERVICO_COFRE: &str = "de.arqueirover.obranobolso";
 const CONTA_COFRE: &str = "google-drive";
+const CONTA_COFRE_PLANILHAS: &str = "google-planilhas-leitura";
 const TIMEOUT_LOGIN_SEGS: u64 = 180;
 const ARQUIVO_PERFIL: &str = "perfil_google.json";
 /// Foto de perfil até 512 KB, e só dos servidores de imagem do Google.
@@ -285,6 +286,11 @@ fn cofre_padrao() -> CofreSistema {
     CofreSistema::new(SERVICO_COFRE, CONTA_COFRE)
 }
 
+/// Permissão de leitura das planilhas, separada da da sincronização.
+fn cofre_planilhas() -> CofreSistema {
+    CofreSistema::new(SERVICO_COFRE, CONTA_COFRE_PLANILHAS)
+}
+
 fn mapear_erro(e: ErroDrive) -> ErroDesktop {
     ErroDesktop::Validacao(e.to_string())
 }
@@ -360,19 +366,12 @@ pub fn status_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoogleDrive,
     })
 }
 
-pub async fn conectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoogleDrive, ErroDesktop> {
-    let creds = credenciais_desktop().ok_or_else(|| {
-        ErroDesktop::Validacao(
-            "O login Google ainda não foi configurado neste build. Copie config/google.example.toml para config/google.local.toml, preencha e compile de novo.".into(),
-        )
-    })?;
-    let cfg = estado.garantir_config()?;
-    let nome_raiz = if cfg.nome_raiz.valor.trim().is_empty() {
-        "OBRA NO BOLSO".to_string()
-    } else {
-        cfg.nome_raiz.valor.trim().to_string()
-    };
-
+/// Abre a tela do Google no navegador e espera a resposta neste computador.
+async fn autorizar_no_navegador(
+    creds: &CredenciaisGoogleDesktop,
+    escopos: &[&str],
+    conta: Option<&str>,
+) -> Result<(obra_core::drive::RetornoOAuth, String, obra_core::drive::ParPkce), ErroDesktop> {
     let listener = TcpListener::bind("127.0.0.1:0")
         .map_err(|e| ErroDesktop::Validacao(format!("Não foi possível abrir retorno local OAuth: {e}")))?;
     let porta = listener
@@ -381,7 +380,7 @@ pub async fn conectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoog
         .port();
     let redirect_uri = format!("http://127.0.0.1:{porta}/callback");
     let pkce = gerar_pkce();
-    let url = construir_url_autorizacao(AUTH_ENDPOINT, &creds.client_id, &redirect_uri, &pkce)
+    let url = construir_url_autorizacao(AUTH_ENDPOINT, &creds.client_id, &redirect_uri, &pkce, escopos, conta)
         .map_err(mapear_erro)?;
 
     open::that(&url).map_err(|e| {
@@ -399,6 +398,23 @@ pub async fn conectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoog
     .await
     .map_err(|e| ErroDesktop::Validacao(format!("Falha ao aguardar navegador: {e}")))?
     .map_err(mapear_erro)?;
+    Ok((retorno, redirect_uri, pkce))
+}
+
+pub async fn conectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoogleDrive, ErroDesktop> {
+    let creds = credenciais_desktop().ok_or_else(|| {
+        ErroDesktop::Validacao(
+            "O login Google ainda não foi configurado neste build. Copie config/google.example.toml para config/google.local.toml, preencha e compile de novo.".into(),
+        )
+    })?;
+    let cfg = estado.garantir_config()?;
+    let nome_raiz = if cfg.nome_raiz.valor.trim().is_empty() {
+        "OBRA NO BOLSO".to_string()
+    } else {
+        cfg.nome_raiz.valor.trim().to_string()
+    };
+
+    let (retorno, redirect_uri, pkce) = autorizar_no_navegador(&creds, ESCOPOS_MINIMOS, None).await?;
 
     let cofre = cofre_padrao();
     let mut cliente = ClienteDrive::new(
@@ -446,6 +462,7 @@ pub async fn conectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoog
 
 pub fn desconectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoogleDrive, ErroDesktop> {
     let _ = cofre_padrao().apagar_refresh_token();
+    let _ = cofre_planilhas().apagar_refresh_token();
     let _ = std::fs::remove_file(estado.dir_dados.join(ARQUIVO_PERFIL));
     PRECISA_RECONECTAR.store(false, Ordering::Relaxed);
     {
@@ -460,22 +477,70 @@ pub fn desconectar_google_drive_impl(estado: &EstadoApp) -> Result<StatusGoogleD
     status_google_drive_impl(estado)
 }
 
-pub async fn buscar_planilhas_drive_impl(_estado: &EstadoApp) -> Result<Vec<PlanilhaDrive>, ErroDesktop> {
-    let creds = credenciais_desktop().ok_or_else(|| {
-        ErroDesktop::Validacao(
-            "O login Google ainda não foi configurado neste build.".into(),
-        )
-    })?;
+fn cliente_google() -> Result<(CredenciaisGoogleDesktop, ClienteDrive), ErroDesktop> {
+    let creds = credenciais_desktop()
+        .ok_or_else(|| ErroDesktop::Validacao("O login Google ainda não foi configurado neste build.".into()))?;
+    let cliente = ClienteDrive::new(TOKEN_ENDPOINT, DRIVE_BASE_URL, &creds.client_id, &creds.client_secret).map_err(mapear_erro)?;
+    Ok((creds, cliente))
+}
+
+/// Acesso só de leitura às planilhas, se a pessoa o deu. Permissão retirada no Google volta ao estado inicial.
+async fn renovar_leitura(cliente: &mut ClienteDrive) -> Result<Option<String>, ErroDrive> {
+    let cofre = cofre_planilhas();
+    if cofre.ler_refresh_token()?.is_none() {
+        return Ok(None);
+    }
+    match cliente.renovar_token(&cofre).await {
+        Ok(t) => Ok(Some(t)),
+        Err(ErroDrive::InvalidGrant) => {
+            cofre.apagar_refresh_token()?;
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ListaPlanilhas {
+    /// Falso: só as que já foram escolhidas antes (a leitura das outras não foi permitida).
+    #[serde(rename = "all")]
+    pub todas: bool,
+    #[serde(rename = "files")]
+    pub arquivos: Vec<PlanilhaDrive>,
+}
+
+pub async fn buscar_planilhas_drive_impl() -> Result<ListaPlanilhas, ErroDesktop> {
+    let (_, mut cliente) = cliente_google()?;
+    if renovar_leitura(&mut cliente).await.map_err(mapear_erro)?.is_some() {
+        let arquivos = cliente.listar_planilhas(&cofre_planilhas()).await.map_err(mapear_erro)?;
+        return Ok(ListaPlanilhas { todas: true, arquivos });
+    }
     let cofre = cofre_padrao();
-    let mut cliente = ClienteDrive::new(
-        TOKEN_ENDPOINT,
-        DRIVE_BASE_URL,
-        &creds.client_id,
-        &creds.client_secret,
-    )
-    .map_err(mapear_erro)?;
     renovar_ou_marcar(&mut cliente, &cofre).await.map_err(mapear_erro)?;
-    cliente.listar_planilhas(&cofre).await.map_err(mapear_erro)
+    let arquivos = cliente.listar_planilhas(&cofre).await.map_err(mapear_erro)?;
+    Ok(ListaPlanilhas { todas: false, arquivos })
+}
+
+/// Pede ao Google a leitura das planilhas (e nada mais) e devolve a lista.
+pub async fn permitir_planilhas_drive_impl(estado: &EstadoApp) -> Result<ListaPlanilhas, ErroDesktop> {
+    let (creds, mut cliente) = cliente_google()?;
+    let email = status_google_drive_impl(estado)?.email;
+    let (retorno, redirect_uri, pkce) = autorizar_no_navegador(&creds, ESCOPOS_PLANILHAS, email.as_deref()).await?;
+    let cofre = cofre_planilhas();
+    let resp = cliente
+        .trocar_codigo_pkce(&retorno.code, &redirect_uri, &pkce.code_verifier, &cofre)
+        .await
+        .map_err(mapear_erro)?;
+    if !leitura_aceita(&resp.scope) {
+        let _ = cofre.apagar_refresh_token();
+        return Err(ErroDesktop::Validacao("planilhas_incompleta".into()));
+    }
+    let arquivos = cliente.listar_planilhas(&cofre).await.map_err(mapear_erro)?;
+    Ok(ListaPlanilhas { todas: true, arquivos })
+}
+
+fn leitura_aceita(scope: &str) -> bool {
+    ESCOPOS_PLANILHAS.iter().all(|e| scope.split_whitespace().any(|s| s == *e))
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -802,6 +867,7 @@ pub fn parse_obra_remota(
                         fotos: Vec::new(),
                         nota_id: e.get("noteId").and_then(|x| x.as_str()).map(ToString::to_string),
                         vinculo_de: None,
+                        substitui_id: e.get("replacesApplianceId").and_then(|x| x.as_str()).map(ToString::to_string),
                         criado_em: e.get("criadoEm").and_then(|x| x.as_str()).unwrap_or(&criado_em).to_string(),
                         atualizado_em: e.get("atualizadoEm").and_then(|x| x.as_str()).unwrap_or(&atualizado_em).to_string(),
                         atualizado_por: por.clone(),
@@ -891,24 +957,26 @@ pub fn parse_obra_remota(
         itens,
         predio: None,
         anexos,
-        conclusao: Default::default(),
+        conclusao: v.get("completion").and_then(|x| serde_json::from_value(x.clone()).ok()).unwrap_or_default(),
         planilha: None,
         link_pasta_planilha: link_pasta_drive(&s("sheetFolderLink")),
         excluido_em: None,
         ciclo_em: Some(criado_em),
         arquivada_em: None,
+        medida_em: v.get("measuredAt").and_then(|x| x.as_str()).filter(|x| obra_core::model::parse_utc(x).is_some()).map(ToString::to_string),
         drive_pasta_id: Some(pasta_id.to_string()),
         drive_obra_json_id: Some(obra_json_id.to_string()),
         sincronizada_versao: versao,
         so_planilha: false,
         spreadsheet_key: v.get("spreadsheetKey").and_then(|x| x.as_str()).map(ToString::to_string),
+        predio_id: v.get("buildingId").and_then(|x| x.as_str()).filter(|x| !x.is_empty()).map(ToString::to_string),
+        equipamentos_ocultos: v.get("hiddenAppliances").and_then(|x| serde_json::from_value(x.clone()).ok()),
     })
 }
 
 pub async fn processar_exclusoes_drive_pendentes(
     estado: &EstadoApp,
     cliente: &mut ClienteDrive,
-    raiz_id: &str,
     cofre: &dyn CofreCredenciais,
 ) -> usize {
     let pendentes = {
@@ -920,13 +988,27 @@ pub async fn processar_exclusoes_drive_pendentes(
     let mut removidos = 0usize;
     for item in pendentes {
         let mut tudo_ok = true;
-        if let Some(ref fid) = item.drive_file_id {
+        // A pasta pode ser de outra obra com o mesmo nome (até à 0.20 partilhavam-na): essa não se apaga.
+        let mut de_outra = false;
+        if let (Some(fid), Some(oid)) = (&item.drive_file_id, &item.obra_id) {
+            match cliente.consultar_arquivo_meta(fid, "id,appProperties", cofre).await {
+                Ok(meta) => {
+                    de_outra = meta
+                        .as_ref()
+                        .and_then(|m| m.pointer("/appProperties/obraId"))
+                        .and_then(|v| v.as_str())
+                        .is_some_and(|dona| dona != oid)
+                }
+                Err(_) => continue, // sem resposta do Drive: tenta na próxima
+            }
+        }
+        if let Some(fid) = item.drive_file_id.as_ref().filter(|_| !de_outra) {
             if cliente.excluir_arquivo(fid, cofre).await.is_err() {
                 tudo_ok = false;
             }
         }
         if let Some(ref oid) = item.obra_id {
-            match cliente.buscar_pasta_por_obra_id(raiz_id, oid, cofre).await {
+            match cliente.buscar_pasta_por_obra_id(oid, cofre).await {
                 Ok(Some(fid_encontrado)) => {
                     if item.drive_file_id.as_deref() != Some(fid_encontrado.as_str())
                         && cliente.excluir_arquivo(&fid_encontrado, cofre).await.is_err()
@@ -949,25 +1031,72 @@ pub async fn processar_exclusoes_drive_pendentes(
     removidos
 }
 
+/// Cópia de um desenho (com os traços) numa nota nova, para nenhum dos dois se perder.
+fn copiar_desenho(pasta: &Path, l: &Nota) -> Result<Option<Nota>, ErroDesktop> {
+    let id = obra_core::model::novo_id_v7();
+    let de = |ext: &str| pasta.join(format!("desenho_{}.{ext}", l.id));
+    let para = |ext: &str| pasta.join(format!("desenho_{id}.{ext}"));
+    if !de("png").is_file() {
+        return Ok(None);
+    }
+    std::fs::copy(de("png"), para("png")).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    if de("json").is_file() {
+        std::fs::copy(de("json"), para("json")).map_err(|e| ErroDesktop::Arquivo(e.to_string()))?;
+    }
+    let mut c = l.clone();
+    if let Some(d) = &mut c.desenho {
+        d.png = format!("desenho_{id}.png");
+        d.tracos = format!("desenho_{id}.json");
+    }
+    (c.id, c.drive_midia_file_id, c.versao, c.sincronizada_versao, c.historico) = (id, None, 1, 0, Vec::new());
+    c.texto = format!("{} (2)", l.texto);
+    Ok(Some(c))
+}
+
+fn mime_do_anexo(nome: &str) -> &'static str {
+    match Path::new(nome).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+        "pdf" => "application/pdf",
+        "eml" => "message/rfc822",
+        "txt" => "text/plain",
+        _ => "application/octet-stream",
+    }
+}
+
+/// O que a pessoa vê numa obra, sem versões nem datas de controle: serve para saber se o que está
+/// no Drive ficou diferente do que resultou da junção dos dois aparelhos.
+fn conteudo(o: &Obra) -> serde_json::Value {
+    let d = &o.dados;
+    let campos = [
+        &d.nome, &d.fo, &d.orc, &d.cliente, &d.dono_da_obra, &d.telefone, &d.telefone_dono, &d.contato, &d.material,
+        &d.espessura, &d.frentes, &d.instalacao, &d.pormenores, &d.data_visita, &d.tecnico, &d.morada,
+    ]
+    .map(|c| &c.valor);
+    let mut partes: Vec<String> = Vec::new();
+    partes.extend(o.fotos.iter().map(|x| format!("f{}{}{}", x.id, x.arquivo, x.excluido_em.is_some())));
+    partes.extend(o.videos_acesso.iter().map(|x| format!("v{}{}", x.id, x.excluido_em.is_some())));
+    partes.extend(o.notas.iter().map(|x| format!("n{}{}{}", x.id, x.texto, x.excluido_em.is_some())));
+    partes.extend(o.equipamentos.iter().map(|x| format!("e{}{}{}", x.id, x.versao, x.excluido_em.is_some())));
+    partes.extend(o.anexos.iter().map(|x| format!("a{}{:?}{}", x.id, x.equipamento_id, x.excluido_em.is_some())));
+    partes.sort();
+    serde_json::json!([campos, partes, o.itens.respostas, o.estado, o.tipo, o.conclusao.concluida_em, o.conferencia])
+}
+
 /// Tenta processar a fila de exclusões no Drive imediatamente caso haja conta Google conectada no PC.
 pub async fn processar_exclusoes_drive_se_conectado(estado: &EstadoApp) {
     let Some(creds) = credenciais_desktop() else {
         return;
     };
-    let (email_salvo, raiz_salva, nome_raiz) = {
-        let Ok(cfg) = estado.garantir_config() else {
-            return;
-        };
+    let email_salvo = {
         let Ok(banco) = estado.banco.lock() else {
             return;
         };
-        let Ok((email, raiz)) = banco.ler_sincronia_google() else {
+        let Ok((email, _)) = banco.ler_sincronia_google() else {
             return;
         };
         if banco.listar_exclusoes_drive().map(|v| v.is_empty()).unwrap_or(true) {
             return;
         }
-        (email, raiz, cfg.nome_raiz.valor)
+        email
     };
     if email_salvo.as_deref().map(str::trim).unwrap_or("").is_empty() {
         return;
@@ -984,14 +1113,7 @@ pub async fn processar_exclusoes_drive_se_conectado(estado: &EstadoApp) {
     if renovar_ou_marcar(&mut cliente, &cofre).await.is_err() {
         return;
     }
-    let raiz_id = match raiz_salva.filter(|s| !s.is_empty()) {
-        Some(id) => id,
-        None => match cliente.garantir_pasta_raiz(&nome_raiz, &cofre).await {
-            Ok(id) => id,
-            Err(_) => return,
-        },
-    };
-    let _ = processar_exclusoes_drive_pendentes(estado, &mut cliente, &raiz_id, &cofre).await;
+    let _ = processar_exclusoes_drive_pendentes(estado, &mut cliente, &cofre).await;
 }
 
 pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoSincroniaDrive, ErroDesktop> {
@@ -1003,6 +1125,38 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
         });
     };
 
+    if !tem_conta_google(estado)? {
+        return Ok(ResumoSincroniaDrive {
+            obras_sincronizadas: 0,
+            arquivos_enviados: 0,
+            erro: None,
+        });
+    }
+
+    let cofre = cofre_padrao();
+    let mut cliente = ClienteDrive::new(
+        TOKEN_ENDPOINT,
+        DRIVE_BASE_URL,
+        &creds.client_id,
+        &creds.client_secret,
+    )
+    .map_err(mapear_erro)?;
+    renovar_ou_marcar(&mut cliente, &cofre).await.map_err(mapear_erro)?;
+    sincronizar_com(estado, &mut cliente, &cofre).await
+}
+
+fn tem_conta_google(estado: &EstadoApp) -> Result<bool, ErroDesktop> {
+    let banco = estado.banco.lock().map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+    let (email, _) = banco.ler_sincronia_google().map_err(|e| ErroDesktop::Banco(e.to_string()))?;
+    Ok(email.is_some_and(|s| !s.is_empty()))
+}
+
+/// A sincronização em si, já com o acesso ao Drive pronto (os testes usam um Drive falso).
+pub async fn sincronizar_com(
+    estado: &EstadoApp,
+    cliente: &mut ClienteDrive,
+    cofre: &dyn CofreCredenciais,
+) -> Result<ResumoSincroniaDrive, ErroDesktop> {
     let (email_salvo, raiz_salva, nome_raiz, cfg_atual) = {
         let cfg = estado.garantir_config()?;
         let banco = estado
@@ -1028,22 +1182,12 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
         });
     };
 
-    let cofre = cofre_padrao();
-    let mut cliente = ClienteDrive::new(
-        TOKEN_ENDPOINT,
-        DRIVE_BASE_URL,
-        &creds.client_id,
-        &creds.client_secret,
-    )
-    .map_err(mapear_erro)?;
-    renovar_ou_marcar(&mut cliente, &cofre).await.map_err(mapear_erro)?;
-
     let raiz_id = match raiz_salva.filter(|s| !s.is_empty()) {
-        Some(id) => match cliente.consultar_arquivo_meta(&id, "id,trashed", &cofre).await {
+        Some(id) => match cliente.consultar_arquivo_meta(&id, "id,trashed", cofre).await {
             Ok(Some(meta)) if !meta.get("trashed").and_then(|v| v.as_bool()).unwrap_or(false) => id,
-            _ => cliente.garantir_pasta_raiz(&nome_raiz, &cofre).await.map_err(mapear_erro)?,
+            _ => cliente.garantir_pasta_raiz(&nome_raiz, cofre).await.map_err(mapear_erro)?,
         },
-        None => cliente.garantir_pasta_raiz(&nome_raiz, &cofre).await.map_err(mapear_erro)?,
+        None => cliente.garantir_pasta_raiz(&nome_raiz, cofre).await.map_err(mapear_erro)?,
     };
 
     {
@@ -1057,7 +1201,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
     }
 
     // Fase 0: Processa exclusões definitivas pendentes ANTES de puxar obras do Drive
-    let _ = processar_exclusoes_drive_pendentes(estado, &mut cliente, &raiz_id, &cofre).await;
+    let _ = processar_exclusoes_drive_pendentes(estado, cliente, cofre).await;
     let pendentes_exclusao: std::collections::HashSet<String> = {
         let banco = estado
             .banco
@@ -1072,16 +1216,18 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
     };
 
     // Fase 1: PULL — puxa obras e mídias criadas ou atualizadas em outros aparelhos (ex.: Android)
-    if let Ok(pastas) = cliente.listar_pastas_filhas(&raiz_id, &cofre).await {
-        for (pasta_id, _nome_pasta) in pastas {
-            let obra_json_id = match cliente.buscar_arquivo_por_nome(&pasta_id, "job.json", &cofre).await {
+    if let Ok(pastas) = cliente.listar_pastas_filhas(&raiz_id, false, cofre).await {
+        // Os apartamentos ficam dentro da pasta do prédio e entram na fila quando ele é lido.
+        let mut fila: std::collections::VecDeque<_> = pastas.into();
+        'obras: while let Some((pasta_id, _nome_pasta)) = fila.pop_front() {
+            let obra_json_id = match cliente.buscar_arquivo_por_nome(&pasta_id, "job.json", cofre).await {
                 Ok(Some(id)) => id,
-                _ => match cliente.buscar_arquivo_por_nome(&pasta_id, "obra.json", &cofre).await {
+                _ => match cliente.buscar_arquivo_por_nome(&pasta_id, "obra.json", cofre).await {
                     Ok(Some(id)) => id,
                     _ => continue,
                 },
             };
-            let Ok(json_bytes) = cliente.baixar_arquivo_bytes(&obra_json_id, &cofre).await else {
+            let Ok(json_bytes) = cliente.baixar_arquivo_bytes(&obra_json_id, cofre).await else {
                 continue;
             };
             let Ok(mut remota) = parse_obra_remota(&json_bytes, &pasta_id, &obra_json_id) else {
@@ -1089,6 +1235,12 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             };
             if remota.excluido_em.is_some() || pendentes_exclusao.contains(&remota.id) {
                 continue;
+            }
+
+            if remota.tipo == TipoObra::Predio {
+                if let Ok(apartamentos) = cliente.listar_pastas_filhas(&pasta_id, true, cofre).await {
+                    fila.extend(apartamentos);
+                }
             }
 
             let dir_obra_local = estado.dir_midia.join(&remota.id);
@@ -1099,7 +1251,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 if let Some(fid) = foto.file_id.clone().filter(|s| !s.is_empty()) {
                     let dst = dir_obra_local.join(&foto.arquivo);
                     if !dst.is_file() {
-                        if let Ok(bytes) = cliente.baixar_arquivo_bytes(&fid, &cofre).await {
+                        if let Ok(bytes) = cliente.baixar_arquivo_bytes(&fid, cofre).await {
                             if std::fs::write(&dst, &bytes).is_ok() {
                                 foto.estado_envio = "confirmado".into();
                             }
@@ -1115,7 +1267,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 if let Some(fid) = vid.file_id.clone().filter(|s| !s.is_empty()) {
                     let dst = dir_obra_local.join(&vid.arquivo);
                     if !dst.is_file() {
-                        if let Ok(bytes) = cliente.baixar_arquivo_bytes(&fid, &cofre).await {
+                        if let Ok(bytes) = cliente.baixar_arquivo_bytes(&fid, cofre).await {
                             if std::fs::write(&dst, &bytes).is_ok() {
                                 vid.estado_envio = "confirmado".into();
                             }
@@ -1126,6 +1278,32 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 }
             }
 
+            let notas_daqui = estado
+                .banco
+                .lock()
+                .map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?
+                .ler_obra(&remota.id)
+                .map_err(|e| ErroDesktop::Banco(e.to_string()))?
+                .map(|o| o.notas)
+                .unwrap_or_default();
+            // Desenho redesenhado nos dois aparelhos: o daqui vira uma nota nova e o do outro fica no lugar.
+            let mut copias: Vec<(String, Nota)> = Vec::new();
+            let mut desenho_daqui_vence: Vec<String> = Vec::new();
+            for r in remota.notas.iter().filter(|n| n.excluido_em.is_none() && n.desenho.is_some()) {
+                let Some(l) = notas_daqui.iter().find(|l| l.id == r.id && l.excluido_em.is_none() && l.desenho.is_some()) else {
+                    continue;
+                };
+                // Só trocar a ordem das notas também sobe a versão, mas não deixa histórico.
+                let desenhou_aqui = l.historico.iter().any(|h| h.versao >= l.sincronizada_versao);
+                if !(desenhou_aqui && l.versao > l.sincronizada_versao && r.versao > l.sincronizada_versao) {
+                    continue;
+                }
+                if r.drive_midia_file_id == l.drive_midia_file_id {
+                    desenho_daqui_vence.push(l.id.clone()); // lá só mudou o título
+                } else if let Some(copia) = copiar_desenho(&dir_obra_local.join("desenhos"), l)? {
+                    copias.push((l.id.clone(), copia));
+                }
+            }
             // Baixa desenhos / mídias de notas ausentes localmente
             for nota in remota.notas.iter_mut().filter(|n| n.excluido_em.is_none()) {
                 if let Some(fid) = nota.drive_midia_file_id.clone().filter(|s| !s.is_empty()) {
@@ -1141,9 +1319,25 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                         None
                     };
                     if let Some(dst) = destino {
-                        if !dst.is_file() {
-                            if let Ok(bytes) = cliente.baixar_arquivo_bytes(&fid, &cofre).await {
+                        // Desenho editado no outro aparelho: o nome é o mesmo, mas o arquivo é outro.
+                        let mudou = notas_daqui.iter().any(|l| {
+                            l.id == nota.id
+                                && l.drive_midia_file_id.as_deref() != Some(fid.as_str())
+                                && (obra_core::sync::nota_remota_vence(l, nota) || copias.iter().any(|(de, _)| *de == l.id))
+                        });
+                        if !dst.is_file() || mudou {
+                            if let Ok(bytes) = cliente.baixar_arquivo_bytes(&fid, cofre).await {
+                                if mudou && nota.desenho.is_some() {
+                                    crate::commands::guardar_versao_desenho(&dir_obra_local.join("desenhos"), &nota.id)?;
+                                }
                                 let _ = std::fs::write(&dst, &bytes);
+                            } else if mudou {
+                                for (_, c) in &copias {
+                                    for ext in ["png", "json"] {
+                                        let _ = std::fs::remove_file(dir_obra_local.join("desenhos").join(format!("desenho_{}.{ext}", c.id)));
+                                    }
+                                }
+                                continue 'obras; // sem o arquivo novo, a obra fica para a próxima
                             }
                         }
                     }
@@ -1158,7 +1352,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                     let _ = std::fs::create_dir_all(&p);
                     let dst = p.join(&ax.arquivo);
                     if !dst.is_file() {
-                        if let Ok(bytes) = cliente.baixar_arquivo_bytes(&fid, &cofre).await {
+                        if let Ok(bytes) = cliente.baixar_arquivo_bytes(&fid, cofre).await {
                             let _ = std::fs::write(&dst, &bytes);
                         }
                     }
@@ -1189,8 +1383,24 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             // miniatura dele saem depois que a obra combinada for salva.
             let mut arquivos_velhos: Vec<(String, String)> = Vec::new();
             let combinada = match existente {
-                Some(local) => {
-                    let combinada = merge_obra(&local, &remota);
+                Some(mut local) => {
+                    for l in &mut local.notas {
+                        let Some(r) = remota.notas.iter().find(|r| r.id == l.id) else { continue };
+                        if desenho_daqui_vence.contains(&l.id) {
+                            l.versao = l.versao.max(r.versao) + 1;
+                        } else if copias.iter().any(|(de, _)| *de == l.id) {
+                            *l = r.clone();
+                        }
+                    }
+                    local.notas.extend(copias.into_iter().map(|(_, c)| c));
+                    let mut combinada = merge_obra(&local, &remota);
+                    // Os dois aparelhos mudaram a obra (ou um gravou por cima do outro): o resultado da
+                    // junção é uma versão nova e volta ao Drive, senão cada um ficava com a sua.
+                    if conteudo(&combinada) != conteudo(&remota) {
+                        combinada.versao = local.versao.max(remota.versao) + 1;
+                        combinada.atualizado_em = agora_utc_iso();
+                        combinada.atualizado_por = estado.aparelho_id.clone();
+                    }
                     for f in local.fotos.iter().chain(remota.fotos.iter()) {
                         if let Some(atual) = combinada.fotos.iter().find(|c| c.id == f.id) {
                             if atual.arquivo != f.arquivo && dir_obra_local.join(&atual.arquivo).is_file() {
@@ -1202,7 +1412,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 }
                 None => {
                     // Evita duplicação caso haja obra local da planilha (com UUID antigo ou chave equivalente)
-                    if let Ok(todas_locais) = banco.listar_obras() {
+                    if let Some(todas_locais) = banco.listar_obras().ok().filter(|_| remota.predio_id.is_none()) {
                         let fo_r = norm_dedup(&remota.dados.fo.valor);
                         let cli_r = norm_dedup(&remota.dados.cliente.valor);
                         let data_r = norm_dedup(&remota.dados.data_visita.valor);
@@ -1245,7 +1455,9 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
         }
     }
 
-    let obras_iniciais = {
+    // Antes de enviar: a lista antiga de apartamentos não pode voltar ao Drive.
+    crate::building::converter_apartamentos_antigos(estado)?;
+    let mut obras_iniciais = {
         let banco = estado
             .banco
             .lock()
@@ -1254,6 +1466,12 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             .listar_obras()
             .map_err(|e| ErroDesktop::Banco(e.to_string()))?
     };
+    // Pasta partilhada por obras de mesmo nome (até à 0.20): reenvia, para cada uma ganhar a sua.
+    let mut vistas = std::collections::HashSet::new();
+    let partilhadas: std::collections::HashSet<String> =
+        obras_iniciais.iter().filter_map(|o| o.drive_pasta_id.clone()).filter(|p| !p.is_empty() && !vistas.insert(p.clone())).collect();
+    // Prédios primeiro: a pasta do apartamento é criada dentro da do prédio.
+    obras_iniciais.sort_by_key(|o| o.predio_id.is_some());
 
     let mut obras_sincronizadas = 0usize;
     let mut arquivos_enviados = 0usize;
@@ -1279,9 +1497,28 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
         }) || obra.anexos.iter().any(|a| {
             a.excluido_em.is_none() && a.file_id.as_ref().is_none_or(|s| s.is_empty())
         });
-        if ja_sincronizada && !tem_midia_pendente {
+        let pasta_partilhada = obra.drive_pasta_id.as_ref().is_some_and(|p| partilhadas.contains(p));
+        if ja_sincronizada && !tem_midia_pendente && !pasta_partilhada {
             continue;
         }
+        let pasta_pai = match &obra.predio_id {
+            None => raiz_id.clone(),
+            Some(predio_id) => {
+                let predio = {
+                    let banco = estado.banco.lock().map_err(|_| ErroDesktop::Banco("Falha ao travar banco".into()))?;
+                    banco.ler_obra(predio_id).map_err(|e| ErroDesktop::Banco(e.to_string()))?
+                };
+                match predio {
+                    Some(p) if p.excluido_em.is_some() => continue,
+                    Some(p) => match p.drive_pasta_id.filter(|s| !s.is_empty()) {
+                        Some(id) => id,
+                        None => continue, // o prédio ainda não tem pasta: fica para a próxima sincronia
+                    },
+                    // Prédio desconhecido aqui: envia para a raiz, para não ficar só neste aparelho.
+                    None => raiz_id.clone(),
+                }
+            }
+        };
         let dir_obra_local = estado.dir_midia.join(&obra.id);
         let versao_alvo = obra.versao;
         let nome_pasta = sanitizar_nome_drive(if obra.dados.nome.valor.trim().is_empty() {
@@ -1294,13 +1531,17 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
         let pasta_obra_id = cliente
             .garantir_pasta_com_propriedade(
                 &nome_pasta,
-                &raiz_id,
+                &pasta_pai,
                 obra.drive_pasta_id.as_deref(),
                 Some(("obraId", &obra.id)),
-                &cofre,
+                cofre,
             )
             .await
             .map_err(mapear_erro)?;
+
+        if obra.drive_pasta_id.as_ref().is_some_and(|p| !p.is_empty() && *p != pasta_obra_id) {
+            obra.drive_obra_json_id = None; // o job.json antigo ficou na outra pasta
+        }
 
         let mut cache_subpastas: HashMap<&'static str, String> = HashMap::new();
         async fn obter_subpasta(
@@ -1344,7 +1585,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 continue;
             }
             let sub = nome_subpasta_foto(foto.contexto);
-            let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, sub, &pasta_obra_id, &obra.id, &cofre).await?;
+            let sub_id = obter_subpasta(cliente, &mut cache_subpastas, sub, &pasta_obra_id, &obra.id, cofre).await?;
             let mime = match foto.formato.to_lowercase().as_str() {
                 "jxl" => "image/jxl",
                 "png" => "image/png",
@@ -1362,14 +1603,14 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                     &foto.id,
                     &sha_local,
                     &md5_local,
-                    &cofre,
+                    cofre,
                 )
                 .await
                 .map_err(mapear_erro)?;
             // Foto girada: o arquivo novo já está confirmado no Drive, então o antigo vai para a
             // lixeira do Drive (recuperável por 30 dias). Se falhar, o antigo só fica sobrando.
             if let Some(antigo) = foto.file_id.clone().filter(|a| !a.is_empty() && *a != file_id) {
-                let _ = cliente.mandar_para_lixeira(&antigo, &cofre).await;
+                let _ = cliente.mandar_para_lixeira(&antigo, cofre).await;
             }
             foto.file_id = Some(file_id);
             foto.md5 = md5_local;
@@ -1393,7 +1634,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             if bytes.is_empty() {
                 continue;
             }
-            let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, PASTA_ACESSO, &pasta_obra_id, &obra.id, &cofre).await?;
+            let sub_id = obter_subpasta(cliente, &mut cache_subpastas, PASTA_ACESSO, &pasta_obra_id, &obra.id, cofre).await?;
             let md5_local = if video.md5.is_empty() { md5_hex(&bytes) } else { video.md5.clone() };
             let sha_local = if video.sha256.is_empty() { sha256_hex(&bytes) } else { video.sha256.clone() };
             let file_id = cliente
@@ -1406,7 +1647,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                     &video.id,
                     &sha_local,
                     &md5_local,
-                    &cofre,
+                    cofre,
                 )
                 .await
                 .map_err(mapear_erro)?;
@@ -1440,7 +1681,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
             if let Some((caminho, nome_arq, mime)) = alvo_midia {
                 if let Ok(bytes) = std::fs::read(&caminho) {
                     if !bytes.is_empty() {
-                        let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, PASTA_NOTAS, &pasta_obra_id, &obra.id, &cofre).await?;
+                        let sub_id = obter_subpasta(cliente, &mut cache_subpastas, PASTA_NOTAS, &pasta_obra_id, &obra.id, cofre).await?;
                         let md5_local = md5_hex(&bytes);
                         let sha_local = sha256_hex(&bytes);
                         let item_chave = format!("{}_midia_v{}", nota.id, nota.versao);
@@ -1454,7 +1695,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                                 &item_chave,
                                 &sha_local,
                                 &md5_local,
-                                &cofre,
+                                cofre,
                             )
                             .await
                             .map_err(mapear_erro)?;
@@ -1478,20 +1719,20 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 continue;
             }
             let sub = nome_subpasta_anexo(anexo.tipo.as_deref(), anexo.equipamento_id.as_deref());
-            let sub_id = obter_subpasta(&mut cliente, &mut cache_subpastas, sub, &pasta_obra_id, &obra.id, &cofre).await?;
+            let sub_id = obter_subpasta(cliente, &mut cache_subpastas, sub, &pasta_obra_id, &obra.id, cofre).await?;
             let md5_local = md5_hex(&bytes);
             let sha_local = if anexo.sha256.is_empty() { sha256_hex(&bytes) } else { anexo.sha256.clone() };
             let file_id = cliente
                 .enviar_arquivo_e_confirmar(
                     &sub_id,
                     &anexo.nome_original,
-                    "application/pdf",
+                    mime_do_anexo(&anexo.nome_original),
                     &bytes,
                     &obra.id,
                     &anexo.id,
                     &sha_local,
                     &md5_local,
-                    &cofre,
+                    cofre,
                 )
                 .await
                 .map_err(mapear_erro)?;
@@ -1523,7 +1764,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 &obra_json,
                 obra.drive_obra_json_id.as_deref(),
                 Some(serde_json::json!({ "obraId": obra.id, "tipo": "job_json" })),
-                &cofre,
+                cofre,
             )
             .await
             .map_err(mapear_erro)?;
@@ -1624,16 +1865,16 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                 &indice_bytes,
                 None,
                 Some(serde_json::json!({ "tipo": "general_index" })),
-                &cofre,
+                cofre,
             )
             .await;
     }
     if let Ok(pasta_cfg_id) = cliente
-        .garantir_pasta_com_propriedade("_CONFIG", &raiz_id, None, Some(("tipo", "pasta_config")), &cofre)
+        .garantir_pasta_com_propriedade("_CONFIG", &raiz_id, None, Some(("tipo", "pasta_config")), cofre)
         .await
     {
         // Preferências (tema, idioma, Personalizar...) num arquivo só delas, junto com o Android.
-        let cfg_atual = sincronizar_preferencias(estado, &mut cliente, &pasta_cfg_id, &cofre)
+        let cfg_atual = sincronizar_preferencias(estado, cliente, &pasta_cfg_id, cofre)
             .await
             .unwrap_or(cfg_atual);
         if let Ok(cfg_bytes) = serde_json::to_vec_pretty(&cfg_atual) {
@@ -1644,7 +1885,7 @@ pub async fn sincronizar_google_drive_impl(estado: &EstadoApp) -> Result<ResumoS
                     &cfg_bytes,
                     None,
                     Some(serde_json::json!({ "tipo": "config_sync" })),
-                    &cofre,
+                    cofre,
                 )
                 .await;
         }
@@ -2199,6 +2440,7 @@ async fn validar_e_ler_planilha_com_token(
         let id_det = id_deterministico_planilha(spreadsheet_id, &linha.fo, &linha.cliente, &linha.dia_bloco);
         let ja_existe = existentes.iter().find(|o| {
             o.excluido_em.is_none()
+                && o.predio_id.is_none()
                 && (o.id == id_det
                     || o.spreadsheet_key.as_deref() == Some(chave_canon.as_str())
                     || o.planilha.as_ref().is_some_and(|p| {
@@ -2309,16 +2551,11 @@ async fn validar_e_ler_planilha_com_token(
 }
 
 async fn obter_token_opcional() -> Option<String> {
-    let creds = credenciais_desktop()?;
-    let cofre = cofre_padrao();
-    let mut cliente = ClienteDrive::new(
-        TOKEN_ENDPOINT,
-        DRIVE_BASE_URL,
-        &creds.client_id,
-        &creds.client_secret,
-    )
-    .ok()?;
-    renovar_ou_marcar(&mut cliente, &cofre).await.ok()
+    let (_, mut cliente) = cliente_google().ok()?;
+    if let Ok(Some(t)) = renovar_leitura(&mut cliente).await {
+        return Some(t);
+    }
+    renovar_ou_marcar(&mut cliente, &cofre_padrao()).await.ok()
 }
 
 pub async fn validar_e_vincular_planilha_impl(
@@ -2541,8 +2778,13 @@ pub fn desconectar_google_drive_cmd(estado: State<'_, EstadoApp>) -> Result<Stat
 }
 
 #[tauri::command]
-pub async fn buscar_planilhas_drive_cmd(estado: State<'_, EstadoApp>) -> Result<Vec<PlanilhaDrive>, String> {
-    buscar_planilhas_drive_impl(&estado).await.map_err(|e| e.to_string())
+pub async fn permitir_planilhas_drive_cmd(estado: State<'_, EstadoApp>) -> Result<ListaPlanilhas, String> {
+    permitir_planilhas_drive_impl(&estado).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn buscar_planilhas_drive_cmd() -> Result<ListaPlanilhas, String> {
+    buscar_planilhas_drive_impl().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -2615,6 +2857,10 @@ client_secret = "segredo-publico-desktop"
         );
         assert!(escopos_oauth().contains(&"https://www.googleapis.com/auth/drive.file"));
         assert!(!escopos_oauth().contains(&"https://www.googleapis.com/auth/drive"));
+        // A leitura das planilhas é outra permissão: só leitura, e nunca junto da sincronização.
+        assert!(ESCOPOS_PLANILHAS.iter().all(|e| e.ends_with(".readonly") && !escopos_oauth().contains(e)));
+        assert!(leitura_aceita(&format!("openid {}", ESCOPOS_PLANILHAS.join(" "))));
+        assert!(!leitura_aceita(ESCOPOS_PLANILHAS[0]) && !leitura_aceita(""));
     }
 
     #[test]

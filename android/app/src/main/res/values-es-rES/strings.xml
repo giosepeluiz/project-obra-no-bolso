@@ -200,7 +200,6 @@
     <string name="predio_modo_equipamentos" formatted="false">Ámbito de equipos</string>
     <string name="predio_no_predio" formatted="false">Todo el edificio</string>
     <string name="predio_por_apartamento" formatted="false">Por piso</string>
-    <string name="privacidade_resumo" formatted="false">Obra no Bolso no tiene servidor propio ni recopila datos personales, telemetría ni anuncios. Todo se guarda localmente en este dispositivo. Si decides conectar tu cuenta Google, los archivos se suben directamente a tu propio Google Drive con el permiso mínimo drive.file. Puedes exportar o borrar los datos locales en Configuración. La lista de encastres se descarga de Google Drive una vez al día, sin enviar datos suyos.</string>
     <string name="retificacao_concluir" formatted="false">Completar medición</string>
     <string name="retificacao_enviar_arquivos_pc" formatted="false">Subir archivos</string>
     <string name="retificacao_estado_concluida" formatted="false">Completada</string>
@@ -220,7 +219,6 @@
     <string name="sobre_descricao" formatted="false">Registra la visita de medición en obra (fotos, vídeos de acceso, equipos, notas, bocetos y ubicación) en el dispositivo y, si conectas una cuenta Google, sincroniza con tu Google Drive.</string>
     <string name="sobre_info_tecnicas" formatted="false">INFORMACIÓN TÉCNICA</string>
     <string name="sobre_privacidade" formatted="false">PRIVACIDAD</string>
-    <string name="sobre_servico_drive_desc" formatted="false">Sincronización opcional de archivos en Google Drive del usuario (permiso drive.file).</string>
     <string name="sobre_servico_osm_desc" formatted="false">Geocodificación y mapa sin rastreo.</string>
     <string name="sobre_servico_picker_desc" formatted="false">Selección explícita de archivos autorizados en Google Drive.</string>
     <string name="sobre_servico_sheets_desc" formatted="false">Lectura opcional de solo lectura de hojas de cálculo del usuario.</string>
@@ -385,7 +383,6 @@
     <string name="desenho_f_caneta" formatted="false">Bolígrafo</string>
     <string name="desenho_f_giz" formatted="false">Tiza</string>
     <string name="desenho_f_pincel" formatted="false">Pincel</string>
-    <string name="desenho_f_canetao" formatted="false">Rotulador</string>
     <string name="desenho_f_borracha" formatted="false">Goma</string>
     <string name="desenho_f_texto" formatted="false">Texto</string>
     <string name="desenho_cor_preto" formatted="false">Negro</string>
@@ -742,7 +739,6 @@
     <string name="priv_aparelho_titulo" formatted="false">Lo que se queda en tu dispositivo</string>
     <string name="priv_aparelho_texto" formatted="false">Obras, fotos, vídeos, audios, notas, dibujos, equipos, PDF, preferencias y el logotipo de tu empresa se guardan solo en este dispositivo, en carpetas privadas de la app. Lo usas todo sin internet y sin cuenta.</string>
     <string name="priv_rede_titulo" formatted="false">Cuándo se usa internet</string>
-    <string name="priv_rede_drive" formatted="false">Google Drive y hojas de cálculo de Google: solo si conectas tu cuenta. La app usa el permiso mínimo drive.file (solo los archivos que crea) y lee, sin modificar, las hojas que elijas. Los datos van directos de tu dispositivo a tu Drive.</string>
     <string name="priv_rede_mapas" formatted="false">Mapas y direcciones: solo cuando capturas o ves la ubicación. Solo se envían las coordenadas a OpenStreetMap, para obtener la dirección aproximada.</string>
     <string name="priv_rede_links" formatted="false">Enlaces cortos de mapa: solo cuando pegas uno. La app sigue el enlace para leer las coordenadas finales.</string>
     <string name="priv_rede_atualizacoes" formatted="false">Actualizaciones: la app consulta las versiones publicadas en GitHub, que puede registrar tu dirección IP. No se envía nada tuyo.</string>
@@ -866,4 +862,180 @@
     <string name="atualizacao_aviso_nova" formatted="false">Nueva versión {v} disponible.</string>
     <string name="atualizacao_ver" formatted="false">Ver actualización</string>
     <string name="atualizacao_aviso_nova_android" formatted="false">Nueva versión {v} disponible. Instálela en Ajustes › Actualizaciones.</string>
+    <string name="predio_adicionar" formatted="false">Añadir pisos</string>
+    <string name="predio_nomes_dica" formatted="false">Uno por línea, o separados por comas.</string>
+    <string name="predio_nomes_rotulo" formatted="false">Nombres de los pisos</string>
+    <string name="predio_gerar" formatted="false">Rellenar por plantas</string>
+    <string name="predio_andar_de" formatted="false">De la planta</string>
+    <string name="predio_andar_ate" formatted="false">A la planta</string>
+    <string name="predio_lados" formatted="false">Lados (ej.: IZQ, DCH)</string>
+    <string name="predio_gerar_botao" formatted="false">Rellenar</string>
+    <string name="predio_vazio_novo" formatted="false">Aún no hay pisos. Configura el edificio en las otras pestañas y añade los pisos aquí.</string>
+    <string name="predio_explicacao" formatted="false">Cada piso es una obra completa y sigue lo que hay en el edificio. Solo cambia lo que marques como diferente.</string>
+    <string name="predio_vale_todos" formatted="false">Vale para todos los pisos, salvo donde marques diferente.</string>
+    <string name="predio_segue" formatted="false">Vale lo que hay en el edificio. Lo que cambies aquí será diferente solo en este piso.</string>
+    <string name="predio_igual" formatted="false">Igual que el edificio</string>
+    <string name="predio_diferente" formatted="false">Diferente del edificio</string>
+    <string name="predio_so_aqui" formatted="false">Solo en este piso</string>
+    <string name="predio_marcar_diferente" formatted="false">Diferente en este piso</string>
+    <string name="predio_nao_tem" formatted="false">No está en este piso</string>
+    <string name="predio_voltar_igual" formatted="false">Volver al del edificio</string>
+    <string name="predio_confirmar_igual" formatted="false">¿Volver al equipo del edificio? El de este piso sale de la lista.</string>
+    <string name="predio_progresso" formatted="false">{n} de {total} completados</string>
+    <string name="predio_n_apartamentos" formatted="false">{n} pisos</string>
+    <string name="predio_um_apartamento" formatted="false">1 piso</string>
+    <string name="predio_sem_item" formatted="false">Sin {item}</string>
+    <string name="predio_voltar_predio" formatted="false">Volver al edificio</string>
+    <string name="predio_confirmar_lixeira" formatted="false">¿Mover el edificio y todos sus pisos a la Papelera?</string>
+    <string name="predio_confirmar_lixeira_apto" formatted="false">¿Mover este piso a la Papelera?</string>
+    <string name="predio_localizacao" formatted="false">Ubicación del edificio</string>
+    <string name="predio_adicionados" formatted="false">Pisos añadidos: {n}</string>
+    <string name="predio_nome_apartamento" formatted="false">Nombre del piso</string>
+    <string name="predio_novo_dica" formatted="false">Después de crear el edificio, añades los pisos.</string>
+    <string name="predio_erro_repetido" formatted="false">Ya existe en este edificio: {nome}</string>
+    <string name="predio_erro_longo" formatted="false">Nombre de más de 60 letras: {nome}…</string>
+    <string name="predio_erro_demais" formatted="false">Añada como máximo 200 pisos cada vez.</string>
+    <string name="predio_valor_predio" formatted="false">En el edificio: {valor}</string>
+    <string name="predio_mais_diferencas" formatted="false">y {n} más</string>
+    <string name="predio_sugestoes" formatted="false">Sugerencias</string>
+    <string name="predio_galeria_todos" formatted="false">Todos</string>
+    <string name="predio_galeria_so_predio" formatted="false">Solo del edificio</string>
+    <string name="predio_galeria_abrir" formatted="false">Abrir piso</string>
+    <string name="predio_galeria_vazia" formatted="false">Aún no hay fotos aquí.</string>
+    <string name="anexos_baixar_todos" formatted="false">Descargar todos los adjuntos en carpetas</string>
+    <string name="toast_anexos_baixados" formatted="false">{n} archivo(s) guardado(s) en {destino}</string>
+    <string name="toast_anexos_ja_estavam" formatted="false">{n} ya estaba(n) en la carpeta.</string>
+    <string name="toast_anexos_faltando" formatted="false">{n} archivo(s) aún no están en este ordenador. Sincronice con Drive y descargue de nuevo.</string>
+    <string name="toast_sem_anexos" formatted="false">Esta obra aún no tiene adjuntos para descargar.</string>
+    <string name="toast_pastas_apartamentos" formatted="false">Carpetas de los pisos: {n} ya existía(n), {m} creada(s).</string>
+    <string name="predio_galeria_de" formatted="false">Piso</string>
+    <string name="galeria_tipo" formatted="false">Tipo de foto</string>
+    <string name="predio_ordem_asc" formatted="false">Ascendente (bloque, planta y lado)</string>
+    <string name="predio_ordem_desc" formatted="false">Descendente</string>
+    <string name="predio_ordem_medicao" formatted="false">Orden de medición</string>
+    <string name="predio_ordem_pendentes" formatted="false">Sin terminar primero</string>
+    <string name="predio_corrigido" formatted="false">Corregido: {nomes}</string>
+    <string name="desenho_f_tinteiro" formatted="false">Pluma</string>
+    <string name="desenho_f_aquarela" formatted="false">Acuarela</string>
+    <string name="desenho_f_marca_texto" formatted="false">Resaltador</string>
+    <string name="desenho_f_canetao" formatted="false">Rotulador</string>
+    <string name="desenho_f_spray" formatted="false">Aerosol</string>
+    <string name="desenho_f_linha" formatted="false">Línea</string>
+    <string name="desenho_f_seta" formatted="false">Flecha</string>
+    <string name="desenho_f_retangulo" formatted="false">Rectángulo</string>
+    <string name="desenho_f_elipse" formatted="false">Círculo</string>
+    <string name="desenho_pinceis" formatted="false">Pinceles</string>
+    <string name="desenho_formas" formatted="false">Formas</string>
+    <string name="desenho_folha" formatted="false">Hoja</string>
+    <string name="desenho_folha_branca" formatted="false">En blanco</string>
+    <string name="desenho_folha_quadriculada" formatted="false">Cuadriculada</string>
+    <string name="desenho_folha_pautada" formatted="false">Rayada</string>
+    <string name="desenho_folha_pontilhada" formatted="false">Punteada</string>
+    <string name="desenho_folha_isometrica" formatted="false">Isométrica</string>
+    <string name="desenho_desfazer" formatted="false">Deshacer</string>
+    <string name="desenho_refazer" formatted="false">Rehacer</string>
+    <string name="desenho_foto_fundo" formatted="false">Foto de fondo</string>
+    <string name="desenho_rascunho" formatted="false">Dibujo recuperado donde lo dejó</string>
+    <string name="desenho_outra_cor" formatted="false">Otro color</string>
+    <string name="desenho_cor_grafite" formatted="false">Grafito</string>
+    <string name="desenho_cor_branco" formatted="false">Blanco</string>
+    <string name="desenho_cor_rosa" formatted="false">Rosa</string>
+    <string name="desenho_cor_coral" formatted="false">Coral</string>
+    <string name="desenho_cor_pessego" formatted="false">Melocotón</string>
+    <string name="desenho_cor_manteiga" formatted="false">Amarillo claro</string>
+    <string name="desenho_cor_salvia" formatted="false">Salvia</string>
+    <string name="desenho_cor_menta" formatted="false">Menta</string>
+    <string name="desenho_cor_agua" formatted="false">Verde agua</string>
+    <string name="desenho_cor_ceu" formatted="false">Celeste</string>
+    <string name="desenho_cor_nevoa" formatted="false">Azul niebla</string>
+    <string name="desenho_cor_lavanda" formatted="false">Lavanda</string>
+    <string name="desenho_cor_malva" formatted="false">Malva</string>
+    <string name="desenho_cor_areia" formatted="false">Arena</string>
+    <string name="desenho_cor_prata" formatted="false">Gris claro</string>
+    <string name="desenho_cor_tijolo" formatted="false">Ladrillo</string>
+    <string name="desenho_cor_ocre" formatted="false">Ocre</string>
+    <string name="desenho_cor_musgo" formatted="false">Verde musgo</string>
+    <string name="desenho_cor_petroleo" formatted="false">Azul petróleo</string>
+    <string name="desenho_cor_ameixa" formatted="false">Ciruela</string>
+    <string name="desenho_cor_vinho" formatted="false">Vino</string>
+    <string name="texto_titulo" formatted="false">Título</string>
+    <string name="texto_subtitulo" formatted="false">Subtítulo</string>
+    <string name="texto_corpo" formatted="false">Texto normal</string>
+    <string name="texto_negrito" formatted="false">Negrita</string>
+    <string name="texto_italico" formatted="false">Cursiva</string>
+    <string name="texto_sublinhado" formatted="false">Subrayado</string>
+    <string name="texto_riscado" formatted="false">Tachado</string>
+    <string name="texto_estilo" formatted="false">Estilo</string>
+    <string name="texto_tamanho" formatted="false">Tamaño</string>
+    <string name="texto_tam_p" formatted="false">Pequeño</string>
+    <string name="texto_tam_n" formatted="false">Normal</string>
+    <string name="texto_tam_g" formatted="false">Grande</string>
+    <string name="texto_tam_e" formatted="false">Muy grande</string>
+    <string name="texto_fonte" formatted="false">Fuente</string>
+    <string name="texto_fonte_padrao" formatted="false">Predeterminada</string>
+    <string name="texto_fonte_mao" formatted="false">Manuscrita</string>
+    <string name="texto_fonte_serifa" formatted="false">Con serifa</string>
+    <string name="texto_fonte_maquina" formatted="false">Máquina de escribir</string>
+    <string name="texto_cor" formatted="false">Color del texto</string>
+    <string name="texto_realce" formatted="false">Resaltado</string>
+    <string name="texto_sem_realce" formatted="false">Sin resaltado</string>
+    <string name="texto_lista" formatted="false">Lista</string>
+    <string name="texto_lista_numerada" formatted="false">Lista numerada</string>
+    <string name="texto_limpar" formatted="false">Borrar formato</string>
+    <string name="texto_copiar" formatted="false">Copiar texto</string>
+    <string name="texto_copiar_simples" formatted="false">Copiar sin formato</string>
+    <string name="texto_rascunho" formatted="false">Nota recuperada donde la dejó</string>
+    <string name="envio_titulo" formatted="false">Enviar la obra por WhatsApp</string>
+    <string name="envio_baixar_ou_enviar" formatted="false">Descargar o enviar la obra completa</string>
+    <string name="envio_baixar" formatted="false">Descargar todo en carpetas</string>
+    <string name="envio_explica" formatted="false">Un paso cada vez, para que WhatsApp no se bloquee.</string>
+    <string name="envio_desenho" formatted="false">Dibujo técnico</string>
+    <string name="envio_equipamentos" formatted="false">Equipos</string>
+    <string name="envio_fotos" formatted="false">Fotos de la obra</string>
+    <string name="envio_acesso" formatted="false">Acceso a la obra</string>
+    <string name="envio_item" formatted="false">Artículo</string>
+    <string name="envio_nao_tem" formatted="false">No hay en esta obra</string>
+    <string name="envio_n_arquivos" formatted="false">{n} archivos</string>
+    <string name="envio_um_arquivo" formatted="false">1 archivo</string>
+    <string name="envio_so_texto" formatted="false">Solo mensaje</string>
+    <string name="envio_enviar" formatted="false">Enviar</string>
+    <string name="envio_enviar_parte" formatted="false">Enviar parte {n} de {t}</string>
+    <string name="envio_de_novo" formatted="false">Enviar de nuevo</string>
+    <string name="envio_enviado" formatted="false">Enviado</string>
+    <string name="envio_passo" formatted="false">Paso {n} de {t}</string>
+    <string name="envio_tudo" formatted="false">Todo enviado</string>
+    <string name="envio_recomecar" formatted="false">Volver a empezar</string>
+    <string name="envio_preparando" formatted="false">Preparando los archivos…</string>
+    <string name="envio_faltando" formatted="false">{n} aún no están en este dispositivo y quedaron fuera</string>
+    <string name="envio_mensagem_copiada" formatted="false">El mensaje también se copió: si no aparece en WhatsApp, péguelo.</string>
+    <string name="envio_cole" formatted="false">Elija el contacto en WhatsApp y pegue los archivos con Ctrl+V.</string>
+    <string name="envio_erro" formatted="false">No se pudo abrir WhatsApp.</string>
+    <string name="envio_nada" formatted="false">Esta obra aún no tiene nada para enviar.</string>
+    <string name="envio_corte" formatted="false">corte</string>
+    <string name="comum_limpar_selecao" formatted="false">Quitar selección</string>
+    <string name="etiqueta_titulo" formatted="false">Leer la etiqueta</string>
+    <string name="etiqueta_enviar_foto" formatted="false">Enviar una foto de la etiqueta</string>
+    <string name="etiqueta_usar_camera" formatted="false">Apuntar la cámara</string>
+    <string name="etiqueta_apontar" formatted="false">Apunte a la etiqueta. Si está en la lista de encastres, se rellena solo; si no, toque el texto.</string>
+    <string name="etiqueta_escolher" formatted="false">Toque las palabras o arrastre sobre ellas.</string>
+    <string name="etiqueta_procurando" formatted="false">Buscando texto…</string>
+    <string name="etiqueta_continuar" formatted="false">Volver a la cámara</string>
+    <string name="etiqueta_sem_camera" formatted="false">No se pudo abrir la cámara.</string>
+    <string name="etiqueta_reconhecido" formatted="false">Rellenado desde la lista: {nome}</string>
+    <string name="etiqueta_lanterna" formatted="false">Linterna</string>
+    <string name="desenho_falha_abrir" formatted="false">No se pudo abrir este dibujo. Si aún no ha llegado a este dispositivo, espere a la sincronización e inténtelo de nuevo.</string>
+    <string name="planilha_permitir_titulo" formatted="false">Ver todas mis hojas de cálculo</string>
+    <string name="planilha_permitir_desc" formatted="false">Google pedirá un permiso más, solo de lectura, para que la app muestre y lea aquí tus hojas de cálculo.</string>
+    <string name="planilha_permitir_garantia" formatted="false">La app nunca guarda nada fuera de su carpeta en tu Drive.</string>
+    <string name="planilha_permitir_google" formatted="false">La pantalla de Google habla de los nombres de todos los archivos, porque no existe un permiso solo para hojas de cálculo. La app pide a Google solo la lista de hojas de cálculo.</string>
+    <string name="planilha_permitir_botao" formatted="false">Continuar con Google</string>
+    <string name="planilha_permitir_aguardando" formatted="false">Termina de dar el permiso en la pantalla de Google…</string>
+    <string name="planilha_permitir_incompleta" formatted="false">Faltó marcar los permisos de lectura en la pantalla de Google. Inténtalo de nuevo o elige en la ventana de Google.</string>
+    <string name="planilha_lista_carregando" formatted="false">Buscando las hojas de cálculo…</string>
+    <string name="planilha_lista_todas" formatted="false">Todas las hojas de cálculo de Google de tu cuenta. La app solo las lee.</string>
+    <string name="planilha_filtrar" formatted="false">Buscar por nombre</string>
+    <string name="planilha_nenhuma" formatted="false">No se encontró ninguna hoja de cálculo.</string>
+    <string name="priv_rede_drive" formatted="false">Google Drive y hojas de cálculo de Google: solo si conectas tu cuenta. La app usa el permiso mínimo drive.file (solo los archivos que crea) y lee, sin modificar, las hojas que elijas. Los datos van directos de tu dispositivo a tu Drive. Si lo permites, la app también muestra la lista de tus hojas de cálculo de Google: es un permiso aparte, solo de lectura. No se guarda nada fuera de la carpeta de la app.</string>
+    <string name="privacidade_resumo" formatted="false">Obra no Bolso no tiene servidor propio ni recopila datos personales, telemetría ni anuncios. Todo se guarda localmente en este dispositivo. Si decides conectar tu cuenta Google, los archivos se suben directamente a tu propio Google Drive con el permiso mínimo drive.file. Puedes exportar o borrar los datos locales en Configuración. La lista de encastres se descarga de Google Drive una vez al día, sin enviar datos suyos. Si lo permites, la app también muestra la lista de tus hojas de cálculo de Google: es un permiso aparte, solo de lectura. No se guarda nada fuera de la carpeta de la app.</string>
+    <string name="sobre_servico_drive_desc" formatted="false">Sincronización opcional de archivos en Google Drive del usuario (permiso drive.file). Si lo permites, la app también muestra la lista de tus hojas de cálculo de Google: es un permiso aparte, solo de lectura. No se guarda nada fuera de la carpeta de la app.</string>
 </resources>

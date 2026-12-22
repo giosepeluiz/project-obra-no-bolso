@@ -13,7 +13,7 @@ Inclua, se possível: versão do app, sistema operacional (Windows/Linux/macOS/A
 - Correções críticas de segurança têm prioridade e saem em nova versão de correção com registro no `CHANGELOG.md`.
 
 ## Princípios adotados no projeto
-- Escopo mínimo no Google Drive (`drive.file`), sem pedir acesso ao Drive inteiro.
+- Escopo mínimo no Google Drive (`drive.file`), sem pedir acesso ao Drive inteiro. A lista de planilhas usa uma permissão opcional, só de leitura, com um token separado do da sincronização.
 - Tokens de renovação no PC armazenados exclusivamente no cofre do sistema operacional (`keyring`), nunca em arquivos de texto ou logs.
 - Logs locais redigidos automaticamente para não conter tokens, e-mails, telefones ou dados pessoais.
 - Consultas SQL 100% parametrizadas e higienização estrita de arquivos SVG/JSON recebidos.

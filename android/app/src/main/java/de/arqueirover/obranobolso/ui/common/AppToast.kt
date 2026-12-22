@@ -10,12 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -113,10 +107,10 @@ private fun ToastCartaoAndroid(item: ToastItem) {
     }
 
     val (icone, corDestaque) = when (item.tipo) {
-        TipoToast.SUCESSO -> Icons.Rounded.CheckCircle to MaterialTheme.colorScheme.primary
-        TipoToast.AVISO -> Icons.Rounded.Warning to MaterialTheme.colorScheme.tertiary
-        TipoToast.ERRO -> Icons.Rounded.Error to MaterialTheme.colorScheme.error
-        TipoToast.INFO -> Icons.Rounded.Info to MaterialTheme.colorScheme.secondary
+        TipoToast.SUCESSO -> Icones.CertoCheio to MaterialTheme.colorScheme.primary
+        TipoToast.AVISO -> Icones.Aviso to MaterialTheme.colorScheme.tertiary
+        TipoToast.ERRO -> Icones.Erro to MaterialTheme.colorScheme.error
+        TipoToast.INFO -> Icones.Info to MaterialTheme.colorScheme.secondary
     }
     val progresso = (restanteMs.toFloat() / item.duracaoMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
     val segundos = ceil(restanteMs / 1000.0).toInt().coerceAtLeast(1)
@@ -160,7 +154,7 @@ private fun ToastCartaoAndroid(item: ToastItem) {
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = Icones.Fechar,
                             contentDescription = stringResource(R.string.comum_fechar),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),

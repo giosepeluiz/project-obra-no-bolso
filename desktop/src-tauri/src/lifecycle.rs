@@ -24,7 +24,8 @@ pub fn aplicar_ciclo(estado: &EstadoApp) -> Result<(), ErroDesktop> {
     {
         let banco = estado.banco.lock().map_err(|_| banco_erro("Falha ao travar banco"))?;
         for mut obra in banco.listar_obras().map_err(banco_erro)? {
-            if obra.excluido_em.is_some() {
+            // O apartamento segue o prédio: não tem prazo próprio.
+            if obra.excluido_em.is_some() || obra.predio_id.is_some() {
                 continue;
             }
             match obra.ciclo_em.as_deref() {
@@ -69,6 +70,9 @@ pub fn arquivar_impl(estado: &EstadoApp, obra_id: &str) -> Result<(), ErroDeskto
         .map_err(banco_erro)?
         .filter(|o| o.excluido_em.is_none())
         .ok_or_else(|| ErroDesktop::NaoEncontrado("Obra não encontrada.".into()))?;
+    if obra.predio_id.is_some() {
+        return Err(ErroDesktop::Validacao("O apartamento vai para o Arquivo com o prédio.".into()));
+    }
     obra.arquivada_em = Some(agora.clone());
     obra.atualizado_em = agora;
     obra.versao += 1;
@@ -95,7 +99,10 @@ pub fn tamanho_lixeira_impl(estado: &EstadoApp, ids: &[String]) -> Result<u64, E
         let Some(obra) = banco.ler_obra(&item.obra_id).map_err(banco_erro)? else { continue };
         let pasta = estado.dir_midia.join(&obra.id);
         if item.tipo == "obra" {
-            total += bytes_de(&pasta) + serde_json::to_string(&obra).map(|j| j.len() as u64).unwrap_or(0);
+            // Num prédio, os apartamentos também são apagados.
+            for o in crate::building::apartamentos_de(&banco, &obra.id)?.iter().chain([&obra]) {
+                total += bytes_de(&estado.dir_midia.join(&o.id)) + serde_json::to_string(o).map(|j| j.len() as u64).unwrap_or(0);
+            }
         } else if let Some(foto) = obra.fotos.iter().find(|f| f.id == item.item_id) {
             // Se a obra inteira também foi escolhida, a foto já está contada na pasta.
             if !lixeira.itens.iter().any(|i| i.tipo == "obra" && i.obra_id == obra.id && ids.contains(&i.item_id)) {
@@ -127,26 +134,7 @@ pub fn apagar_lixeira_impl(estado: &EstadoApp, ids: &[String], confirmacao: &str
             let pasta = estado.dir_midia.join(&item.obra_id);
             match obra {
                 Some(obra) if item.tipo == "obra" && obra.excluido_em.is_some() => {
-                    if !obra.so_planilha || obra.drive_pasta_id.is_some() {
-                        banco
-                            .enfileirar_exclusao_drive(
-                                obra.drive_pasta_id.as_deref(),
-                                Some(&obra.id),
-                                &agora_utc_iso(),
-                            )
-                            .map_err(banco_erro)?;
-                    }
-                    for sql in [
-                        "DELETE FROM obra_cache WHERE obra_id = ?1",
-                        "DELETE FROM rascunho_edicao WHERE obra_id = ?1",
-                        "DELETE FROM fila_envio WHERE obra_id = ?1",
-                    ] {
-                        banco.conexao().execute(sql, [&obra.id]).map_err(banco_erro)?;
-                    }
-                    if pasta.exists() {
-                        std::fs::remove_dir_all(&pasta).map_err(|e| ErroDesktop::Midia(e.to_string()))?;
-                    }
-                    lixeira.itens.retain(|i| i.obra_id != obra.id);
+                    crate::building::apagar_de_vez(estado, &banco, &mut lixeira, &obra)?;
                 }
                 Some(mut obra) if item.tipo == "foto" => {
                     if let Some(pos) = obra.fotos.iter().position(|f| f.id == item.item_id && f.excluido_em.is_some()) {

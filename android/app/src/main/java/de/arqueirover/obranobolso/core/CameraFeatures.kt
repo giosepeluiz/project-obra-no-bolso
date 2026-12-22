@@ -15,6 +15,9 @@ data class PresetLente(
     val cameraIdExterna: String? = null,
 )
 
+/** O que uma câmera oferece; serve para comparar com e sem o tratamento de imagem do fabricante. */
+data class CapacidadesCamera(val zoomMin: Float, val zoomMax: Float, val exposicao: Boolean, val focoAoTocar: Boolean)
+
 /** Regras puras para cálculos de zoom, lentes e gestos da câmera. */
 object CameraRecursos {
 
@@ -41,6 +44,29 @@ object CameraRecursos {
             else -> 0
         }
     }
+
+    /** Cantos da foto no sentido do relógio, a partir do superior esquerdo. */
+    private val CANTOS = listOf("se", "sd", "id", "ie")
+
+    /** Quartos de volta (sentido do relógio) para o que está na tela ficar em pé com o celular virado. */
+    fun quartosNaTela(rotacaoCelular: Int, rotacaoTela: Int): Int = Math.floorMod(rotacaoCelular - rotacaoTela, 4)
+
+    /** Canto da TELA onde fica o [canto] da FOTO: deitando o celular, o superior esquerdo muda de lugar. */
+    fun cantoNaTela(canto: String, quartos: Int): String =
+        CANTOS[Math.floorMod(CANTOS.indexOf(canto).let { if (it < 0) 3 else it } + quartos, 4)]
+
+    /** Uma foto que demora mais do que isto desliga o tratamento do fabricante nesta sessão. */
+    const val FOTO_LENTA_MS = 2_500L
+
+    /**
+     * O tratamento de imagem do fabricante (HDR e afins) só é usado se não tirar nada de quem fotografa:
+     * lente ultra-angular, zoom até 2x, exposição e foco ao tocar.
+     */
+    fun tratamentoServe(normal: CapacidadesCamera, tratada: CapacidadesCamera): Boolean =
+        tratada.zoomMin <= normal.zoomMin + 0.05f &&
+            tratada.zoomMax >= minOf(normal.zoomMax, 2f) - 0.05f &&
+            (tratada.exposicao || !normal.exposicao) &&
+            (tratada.focoAoTocar || !normal.focoAoTocar)
 
     /** Formata o fator de zoom com ponto decimal em qualquer idioma (ex.: `0.6x`, `1x`, `2x`). */
     fun formatarZoom(ratio: Float): String {

@@ -125,6 +125,7 @@ pub fn criar_obra(
         conclusao: ConclusaoObra::default(),
         ciclo_em: Some(agora.to_string()),
         arquivada_em: None,
+        medida_em: None,
         drive_pasta_id: None,
         drive_obra_json_id: None,
         sincronizada_versao: 0,
@@ -133,6 +134,8 @@ pub fn criar_obra(
         excluido_em: None,
         so_planilha: false,
         spreadsheet_key: None,
+        predio_id: None,
+        equipamentos_ocultos: None,
     }
 }
 
@@ -697,4 +700,17 @@ pub fn limpar_lixeira_definitivo(obra: &mut Obra, lixeira: &mut IndiceLixeira) -
         .retain(|i| !(i.obra_id == obra.id && i.tipo == "foto" && ids_lixeira.contains(&i.item_id)));
     lixeira.atualizado_em = agora_utc_iso();
     removidas
+}
+
+/// A data mais antiga entre as válidas.
+pub fn mais_antiga<'a>(datas: impl IntoIterator<Item = &'a str>) -> Option<String> {
+    datas.into_iter().filter_map(|d| crate::model::parse_utc(d).map(|t| (t, d))).min_by_key(|(t, _)| *t).map(|(_, d)| d.to_string())
+}
+
+/// Quando a obra foi medida: a data já guardada ou a primeira foto, vídeo ou desenho, o que vier antes.
+pub fn quando_medida(obra: &Obra) -> Option<String> {
+    let fotos = obra.fotos.iter().filter(|f| f.excluido_em.is_none()).map(|f| f.capturada_em.as_str());
+    let videos = obra.videos_acesso.iter().filter(|v| v.excluido_em.is_none()).map(|v| v.criado_em.as_str());
+    let desenhos = obra.notas.iter().filter(|n| n.excluido_em.is_none() && n.tipo == crate::model::TipoNota::Desenho).map(|n| n.criada_em.as_str());
+    mais_antiga(obra.medida_em.as_deref().into_iter().chain(fotos).chain(videos).chain(desenhos))
 }

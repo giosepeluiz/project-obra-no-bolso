@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invalidarCacheObra } from "./photoCache";
-import { Archive, CheckCheck, CheckSquare, ChevronsLeft, ClipboardList, HardDrive, PanelLeftOpen, Pencil, Plus, RefreshCw, Search, Settings, Square, Trash2 } from "lucide-react";
+import {
+  IcoAjustes, IcoArquivo, IcoBusca, IcoCaixa, IcoCaixaCerta, IcoCertoDuplo,
+  IcoDisco, IcoLapis, IcoLixo, IcoMais, IcoCasaPredio, IcoPrancheta,
+  IcoPredio, IcoSincronizar,
+} from "./icons";
 import { MenuContexto, type EstadoMenuContexto } from "./components/ContextMenu";
 import { RotuloCodigoContext, codigoComRotulo, rotuloDaConfig } from "./jobLabel";
-import { DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio } from "./components/ui";
+import { BotaoBarra, DuplaConfirmacao, type Pedido, SeloDrive, estadoDriveObra, Vazio } from "./components/ui";
 import { CamadaProcessando, processando } from "./components/Processing";
 import { notificar, notificarAviso, notificarErro, notificarSucesso, ToastContainer } from "./components/Toast";
 import { Divisor } from "./components/Divider";
@@ -18,7 +22,6 @@ import type {
   EstadoObra,
   FonteApp,
   IndiceLixeira,
-  ModoEquipamentosPredio,
   Obra,
   TemaApp,
   TipoNota,
@@ -35,6 +38,7 @@ import { arquivada, diasNaLista } from "./lifecycle";
 import { ConfiguracoesModal } from "./components/SettingsModal";
 import { GerenciarCategoriasModal } from "./components/ManageCategoriesModal";
 import { ITENS_FABRICA, atualizarItens, nomeDoItem } from "./checklist";
+import { lerOrdem, apartamentosDe, donoDoArquivo, obrasSoltas, predioDe } from "./data/building";
 import { organizarObras, type AgrupamentoLista, type FiltroLista, type OrdemLista } from "./data/jobList";
 
 const ESCALAS_FONTE: Record<FonteApp, string> = {
@@ -96,7 +100,7 @@ export function App({ api }: AppProps) {
     const lix = await api.listarLixeira();
     setLixeira(lix);
     setObraSelecionadaId((atual) =>
-      atual && boot.jobs.some((o) => o.id === atual) ? atual : boot.jobs[0]?.id ?? null
+      atual && boot.jobs.some((o) => o.id === atual) ? atual : obrasSoltas(boot.jobs)[0]?.id ?? null
     );
     try {
       const logo = await api.lerLogotipoEmpresaDataUrl();
@@ -292,8 +296,9 @@ export function App({ api }: AppProps) {
     if (!bootstrap) return [];
     const hojeIso = new Date().toLocaleDateString("sv-SE");
     return organizarObras(
-      bootstrap.jobs.filter((o) => !arquivada(o, diasArquivo)),
+      obrasSoltas(bootstrap.jobs).filter((o) => !arquivada(o, diasArquivo)),
       {
+        textoExtra: (o) => (o.type === "building" ? apartamentosDe(bootstrap.jobs, o.id).map((a) => a.details.name.value).join(" ") : ""),
         busca,
         filtro,
         agrupamento,
@@ -326,8 +331,18 @@ export function App({ api }: AppProps) {
 
   const obraAtual: Obra | null = useMemo(() => {
     if (!bootstrap || !obraSelecionadaId) return null;
-    return bootstrap.jobs.find((o) => o.id === obraSelecionadaId && !arquivada(o, diasArquivo)) ?? null;
+    // O apartamento vai para o Arquivo com o prédio.
+    return bootstrap.jobs.find((o) => o.id === obraSelecionadaId && !arquivada(predioDe(bootstrap.jobs, o) ?? o, diasArquivo)) ?? null;
   }, [bootstrap, obraSelecionadaId]);
+  const predioAtual = useMemo(() => (bootstrap && obraAtual ? predioDe(bootstrap.jobs, obraAtual) : null), [bootstrap, obraAtual]);
+  const apartamentosAtuais = useMemo(
+    () => (bootstrap && obraAtual?.type === "building" ? apartamentosDe(bootstrap.jobs, obraAtual.id) : []),
+    [bootstrap, obraAtual],
+  );
+
+  /** De quem é a foto, o vídeo ou o PDF: a galeria do prédio mistura os dos apartamentos. */
+  const donoDe = (id: string, padrao = obraAtual?.id ?? ""): string =>
+    donoDoArquivo(obraAtual ? [obraAtual, ...apartamentosAtuais] : [], id) ?? padrao;
 
   const substituirObraLocal = useCallback((atualizada: Obra) => {
     setBootstrap((prev) =>
@@ -371,7 +386,7 @@ export function App({ api }: AppProps) {
       itens: [
         {
           rotulo: t("lista.menu_editar"),
-          icone: Pencil,
+          icone: IcoLapis,
           agir: () => {
             setModoSelecaoObras(false);
             setVisao("obras");
@@ -381,7 +396,7 @@ export function App({ api }: AppProps) {
         },
         {
           rotulo: t("lista.menu_selecionar"),
-          icone: CheckSquare,
+          icone: IcoCaixaCerta,
           agir: () => {
             setModoSelecaoObras(true);
             setObrasSelecionadasIds((prev) => (prev.includes(o.id) ? prev : [...prev, o.id]));
@@ -389,7 +404,7 @@ export function App({ api }: AppProps) {
         },
         {
           rotulo: t("lista.menu_arquivar"),
-          icone: Archive,
+          icone: IcoArquivo,
           agir: async () => {
             const ids = modoSelecaoObras && obrasSelecionadasIds.includes(o.id) ? [...obrasSelecionadasIds] : [o.id];
             for (const id of ids) await api.arquivarObra(id);
@@ -401,7 +416,7 @@ export function App({ api }: AppProps) {
         },
         {
           rotulo: t("comum.excluir"),
-          icone: Trash2,
+          icone: IcoLixo,
           perigo: true,
           agir: () => {
             const ids = modoSelecaoObras && obrasSelecionadasIds.includes(o.id) ? [...obrasSelecionadasIds] : [o.id];
@@ -438,14 +453,14 @@ export function App({ api }: AppProps) {
           onClick={() => setModalNovaObra(true)}
           className="mb-3 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[0_6px_16px_rgb(31_58_95_/_0.35)] ring-4 ring-[var(--color-surface)] hover:opacity-95"
         >
-          <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
+          <IcoMais className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
         </button>
         {(
           [
-            ["obras", t("nav.obras"), ClipboardList, 0],
-            ["arquivo", t("nav.arquivo"), Archive, bootstrap.jobs.filter((o) => arquivada(o, diasArquivo)).length],
-            ["lixeira", t("lixeira.titulo"), Trash2, lixeira.items.length],
-            ["config", t("config.titulo"), Settings, 0],
+            ["obras", t("nav.obras"), IcoCasaPredio, 0],
+            ["arquivo", t("nav.arquivo"), IcoArquivo, obrasSoltas(bootstrap.jobs).filter((o) => arquivada(o, diasArquivo)).length],
+            ["lixeira", t("lixeira.titulo"), IcoLixo, lixeira.items.length],
+            ["config", t("config.titulo"), IcoAjustes, 0],
           ] as const
         ).map(([id, rotulo, Icone, quantos]) => {
           const ativo = id === (modalConfig ? "config" : visao);
@@ -478,37 +493,27 @@ export function App({ api }: AppProps) {
             </button>
           );
         })}
-        {/* Com a lista recolhida, o botão para mostrá-la fica aqui (para nunca ficar sem saída). */}
-        {!layout.listaAberta && (
-          <button
-            type="button"
-            aria-label={t("layout.mostrar_lista")}
-            title={t("layout.mostrar_lista")}
-            aria-expanded={false}
-            onClick={() => mudarLayout({ listaAberta: true })}
-            className="mt-auto inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
-          >
-            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
+        {/* Sempre aqui, aberta ou recolhida: a lista desliza e o botão não sai do lugar. */}
+        <BotaoBarra
+          lado="esq"
+          aberta={layout.listaAberta}
+          rotulo={t(layout.listaAberta ? "layout.ocultar_lista" : "layout.mostrar_lista")}
+          onClick={() => mudarLayout({ listaAberta: !layout.listaAberta })}
+          className="mt-auto"
+        />
       </nav>
 
       {/* Lista de obras num painel próprio */}
-      {layout.listaAberta && (<>
-      <aside style={{ width: larguraLista }} className="painel flex shrink-0 flex-col overflow-hidden">
+      <aside
+        inert={!layout.listaAberta}
+        aria-hidden={!layout.listaAberta}
+        // Recolhida, a margem negativa engole também o espaço entre os painéis.
+        style={{ width: layout.listaAberta ? larguraLista : 0, marginLeft: layout.listaAberta ? 0 : -12, opacity: layout.listaAberta ? 1 : 0, borderWidth: layout.listaAberta ? undefined : 0 }}
+        className="painel barra-lateral flex shrink-0 flex-col overflow-hidden"
+      >
+       <div style={{ width: larguraLista - 2 }} className="flex min-h-0 flex-1 flex-col">
         <div className="border-b border-[var(--color-border)] p-4">
           <div className="flex items-center gap-2.5">
-            {/* Recolher a lista de obras. */}
-            <button
-              type="button"
-              aria-label={t("layout.ocultar_lista")}
-              title={t("layout.ocultar_lista")}
-              aria-expanded={true}
-              onClick={() => mudarLayout({ listaAberta: false })}
-              className="-ml-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
-            >
-              <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
             <div className="min-w-0 flex-1">
               <p className="font-marca truncate text-lg text-[var(--color-foreground)]">
                 <span className="font-bold">Obra</span>{" "}
@@ -516,7 +521,7 @@ export function App({ api }: AppProps) {
                 <span className="font-bold">Bolso</span>
               </p>
               <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[var(--color-muted-foreground)]">
-                <HardDrive className="h-3 w-3 shrink-0" />
+                <IcoDisco className="h-3 w-3 shrink-0" />
                 <span className="truncate">
                   {bootstrap.googleNeedsReconnect
                     ? t("armazenamento.drive_reconectar")
@@ -529,7 +534,7 @@ export function App({ api }: AppProps) {
           </div>
 
           <div className="relative mt-3">
-            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[var(--color-muted-foreground)]" />
+            <IcoBusca className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[var(--color-muted-foreground)]" />
             <input
               type="search"
               aria-label={t("lista.buscar_placeholder")}
@@ -570,7 +575,7 @@ export function App({ api }: AppProps) {
                       erroDrive ? "border-[var(--status-err-fg)] text-[var(--status-err-fg)]" : ""
                     }`}
                   >
-                    <RefreshCw
+                    <IcoSincronizar
                       className={`h-[18px] w-[18px] ${sincronizandoDrive || lendoPlanilha ? "animate-spin text-[var(--color-primary)]" : ""}`}
                       aria-hidden="true"
                     />
@@ -592,7 +597,7 @@ export function App({ api }: AppProps) {
                   }}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-[var(--color-foreground)] hover:bg-[var(--color-surface)]"
                 >
-                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <IcoCertoDuplo className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {obrasVisiveisIds.length > 0 &&
                     obrasVisiveisIds.every((id) => obrasSelecionadasIds.includes(id))
@@ -620,7 +625,7 @@ export function App({ api }: AppProps) {
                     }}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[var(--status-err-fg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-surface)] hover:opacity-90"
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <IcoLixo className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
                       {t("comum.excluir")} ({obrasSelecionadasIds.length})
                     </span>
@@ -633,7 +638,7 @@ export function App({ api }: AppProps) {
 
         <nav aria-label={t("lista.titulo")} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
           {totalObrasVisiveis === 0 ? (
-            <Vazio icone={ClipboardList} texto={bootstrap.jobs.length === 0 ? t("lista.sem_retificacoes") : t("lista.vazio")} />
+            <Vazio icone={IcoPrancheta} texto={bootstrap.jobs.length === 0 ? t("lista.sem_retificacoes") : t("lista.vazio")} />
           ) : (
             <div className="space-y-3">
               {gruposObras.map((grupo) => (
@@ -647,7 +652,8 @@ export function App({ api }: AppProps) {
                   <ul className="space-y-1">
                     {grupo.itens.map((o) => {
                       const marcada = obrasSelecionadasIds.includes(o.id);
-                      const ativa = modoSelecaoObras ? marcada : visao === "obras" && o.id === obraSelecionadaId;
+                      const ativa = modoSelecaoObras ? marcada : visao === "obras" && o.id === (predioAtual?.id ?? obraSelecionadaId);
+                      const apts = o.type === "building" ? apartamentosDe(bootstrap.jobs, o.id) : [];
                       return (
                         <li key={o.id}>
                           <button
@@ -682,10 +688,11 @@ export function App({ api }: AppProps) {
                             <div className="flex items-center justify-between gap-2">
                               {modoSelecaoObras &&
                                 (marcada ? (
-                                  <CheckSquare className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+                                  <IcoCaixaCerta className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
                                 ) : (
-                                  <Square className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" aria-hidden="true" />
+                                  <IcoCaixa className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" aria-hidden="true" />
                                 ))}
+                              {o.type === "building" && <IcoPredio className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-label={t("campo.predio")} />}
                               <p className="min-w-0 flex-1 truncate text-sm font-semibold">{o.details.name.value}</p>
                               {(Boolean(bootstrap.googleConnectedEmail) || Boolean(o.spreadsheetOnly)) && (
                                 <SeloDrive estado={estadoDriveObra(o, sincronizandoDrive)} t={t} />
@@ -695,6 +702,12 @@ export function App({ api }: AppProps) {
                               {o.details.fo.value ? `${codigoComRotulo(o.details.fo.value, rotuloCodigo)} · ` : ""}
                               {o.details.client.value || o.details.address.value || t(ESTADO_OBRA_I18N[o.status])}
                             </p>
+                            {apts.length > 0 && (
+                              <p className="mt-0.5 truncate text-[11px] font-medium">
+                                {t(apts.length === 1 ? "predio.um_apartamento" : "predio.n_apartamentos", { n: apts.length })} ·{" "}
+                                {t("predio.progresso", { n: apts.filter((a) => a.status === "completed").length, total: apts.length })}
+                              </p>
+                            )}
                           </button>
                         </li>
                       );
@@ -706,19 +719,19 @@ export function App({ api }: AppProps) {
           )}
         </nav>
 
+       </div>
       </aside>
-      <Divisor
+      {layout.listaAberta && <Divisor
         rotulo={t("lista.redimensionar")}
         largura={larguraLista}
         min={LIMITES.lista.min}
         max={LIMITES.lista.max}
         mudar={(px) => mudarLayout({ listaFracao: limitar(px, LIMITES.lista.min, LIMITES.lista.max) / janela })}
         redefinir={() => mudarLayout({ listaFracao: LAYOUT_PADRAO.listaFracao })}
-      />
-      </>)}
+      />}
 
       {/* Área principal */}
-      <main className="painel flex min-w-0 flex-1 flex-col overflow-hidden">
+      <main className={`flex min-w-0 flex-1 flex-col ${visao === "obras" && obraAtual ? "" : "painel overflow-hidden"}`}>
         {visao === "lixeira" ? (
           <LixeiraView
             lixeira={lixeira}
@@ -743,7 +756,7 @@ export function App({ api }: AppProps) {
           />
         ) : visao === "arquivo" ? (
           <ArquivoView
-            obras={bootstrap.jobs.filter((o) => arquivada(o, diasArquivo))}
+            obras={obrasSoltas(bootstrap.jobs).filter((o) => arquivada(o, diasArquivo))}
             diasNaLista={diasArquivo}
             idioma={idioma}
             onDesarquivar={async (ids) => {
@@ -767,6 +780,22 @@ export function App({ api }: AppProps) {
         ) : obraAtual ? (
           <ObraDetalhe
             obra={obraAtual}
+            predio={predioAtual}
+            apartamentos={apartamentosAtuais}
+            ordemApartamentos={lerOrdem(bootstrap.config.apartmentOrder?.value)}
+            onOrdemApartamentos={async (ordem) => {
+              const cfg = bootstrap.config;
+              try {
+                const config = await api.salvarConfig({
+                  ...cfg,
+                  apartmentOrder: ordem === "asc" ? null : { value: ordem, updatedAt: new Date().toISOString(), updatedBy: cfg.language.updatedBy, version: (cfg.apartmentOrder?.version ?? 0) + 1 },
+                });
+                setBootstrap((prev) => (prev ? { ...prev, config } : prev));
+              } catch (e) {
+                notificarErro(String(e));
+              }
+            }}
+            onAbrirObra={setObraSelecionadaId}
             idioma={idioma}
             driveConectado={Boolean(bootstrap.googleConnectedEmail)}
             sincronizandoDrive={sincronizandoDrive}
@@ -790,36 +819,36 @@ export function App({ api }: AppProps) {
               .flatMap((o) => o.appliances)
               .filter((e) => !e.deletedAt)
               .reduce<Record<string, number>>((soma, e) => ({ ...soma, [e.category]: (soma[e.category] ?? 0) + 1 }), {})}
-            onEnviarArquivos={async (ctx: ContextoFoto, caminhos: string[], mutar: boolean) => {
-              const res = await api.enviarArquivosObra(obraAtual.id, ctx, caminhos, mutar);
+            onEnviarArquivos={async (ctx: ContextoFoto, caminhos: string[], mutar: boolean, destinoId = obraAtual.id) => {
+              const res = await api.enviarArquivosObra(destinoId, ctx, caminhos, mutar);
               substituirObraLocal(res.job);
               if (res.filesAdded > 0) notificarSucesso(t("toast.arquivos_enviados", { n: res.filesAdded }));
               if (res.warnings.length > 0) notificarAviso(res.warnings.join(" · "));
             }}
-            onEscolherArquivos={async (ctx: ContextoFoto, mutar: boolean) => {
+            onEscolherArquivos={async (ctx: ContextoFoto, mutar: boolean, destinoId = obraAtual.id) => {
               const paths = await api.selecionarArquivosDialogo(true);
               if (paths.length === 0) return;
-              const res = await api.enviarArquivosObra(obraAtual.id, ctx, paths, mutar);
+              const res = await api.enviarArquivosObra(destinoId, ctx, paths, mutar);
               substituirObraLocal(res.job);
               if (res.filesAdded > 0) notificarSucesso(t("toast.arquivos_enviados", { n: res.filesAdded }));
               if (res.warnings.length > 0) notificarAviso(res.warnings.join(" · "));
             }}
-            onLerFotoUrl={(oId, fId, min) => api.lerFotoDataUrl(oId, fId, min)}
+            onLerFotoUrl={(oId, fId, min) => api.lerFotoDataUrl(donoDe(fId, oId), fId, min)}
             onLerVideoUrl={(oId, vId) =>
-              api.lerVideoAcesso ? api.lerVideoAcesso(oId, vId) : Promise.resolve("")
+              api.lerVideoAcesso ? api.lerVideoAcesso(donoDe(vId, oId), vId) : Promise.resolve("")
             }
             onCopiarArquivo={async (tipo, id) => {
               if (!api.copiarArquivoClipboard) return;
-              await api.copiarArquivoClipboard(obraAtual.id, tipo, id);
+              await api.copiarArquivoClipboard(donoDe(id), tipo, id);
               notificarSucesso(t("menu_ctx.copiado"));
             }}
             onCompartilharArquivo={async (tipo, id) => {
               if (!api.compartilharArquivoWindows) return;
-              await api.compartilharArquivoWindows(obraAtual.id, tipo, id);
+              await api.compartilharArquivoWindows(donoDe(id), tipo, id);
             }}
             onImprimirFoto={async (id) => {
               if (!api.imprimirArquivoWindows) return;
-              await api.imprimirArquivoWindows(obraAtual.id, "photo", id);
+              await api.imprimirArquivoWindows(donoDe(id), "photo", id);
             }}
             onCopiarEnderecoDrive={(fileId) => {
               if (!fileId) {
@@ -831,13 +860,13 @@ export function App({ api }: AppProps) {
               notificarAviso(t("menu_ctx.aviso_privado"));
             }}
             onNotificar={(msg) => notificarSucesso(msg)}
-            onLerMiniaturaAnexo={(oId, aId) => api.lerMiniaturaAnexo(oId, aId)}
-            onLerPaginaAnexo={api.lerPaginaAnexo ? (oId, aId, largura) => api.lerPaginaAnexo!(oId, aId, largura) : undefined}
+            onLerMiniaturaAnexo={(oId, aId) => api.lerMiniaturaAnexo(donoDe(aId, oId), aId)}
+            onLerPaginaAnexo={api.lerPaginaAnexo ? (oId, aId, largura) => api.lerPaginaAnexo!(donoDe(aId, oId), aId, largura) : undefined}
             onAbrirAnexo={
               api.abrirAnexo
                 ? async (anexoId) => {
                     try {
-                      await api.abrirAnexo!(obraAtual.id, anexoId);
+                      await api.abrirAnexo!(donoDe(anexoId), anexoId);
                     } catch (e) {
                       notificarErro(String(e));
                     }
@@ -870,9 +899,30 @@ export function App({ api }: AppProps) {
               const pasta = await api.selecionarPastaDialogo();
               if (!pasta) return;
               const exportarVideo = api.exportarVideo;
-              const final = await processando(t("processando.download"), () => exportarVideo(obraAtual.id, videoId, pasta));
+              const final = await processando(t("processando.download"), () => exportarVideo(donoDe(videoId), videoId, pasta));
               notificarSucesso(t("toast.video_baixado", { destino: final }));
             }}
+            onBaixarAnexos={
+              api.baixarAnexos
+                ? async () => {
+                    const pasta = await api.selecionarPastaDialogo();
+                    if (!pasta) return;
+                    try {
+                      const r = await processando(t("processando.download"), () => api.baixarAnexos!(obraAtual.id, pasta));
+                      const pastas = r.foldersFound + r.foldersCreated > 0 && !obraAtual.buildingId
+                        ? ` ${t("toast.pastas_apartamentos", { n: r.foldersFound, m: r.foldersCreated })}`
+                        : "";
+                      if (r.saved > 0) notificarSucesso(t("toast.anexos_baixados", { n: r.saved, destino: pasta }) + pastas);
+                      else if (r.unchanged > 0) notificarSucesso(t("toast.anexos_ja_estavam", { n: r.unchanged }));
+                      else if (r.missing === 0) notificarAviso(t("toast.sem_anexos"));
+                      if (r.missing > 0) notificarAviso(t("toast.anexos_faltando", { n: r.missing }));
+                    } catch (e) {
+                      notificarErro(String(e));
+                    }
+                  }
+                : undefined
+            }
+            onEnviarWhatsApp={api.enviarWhatsApp ? (passo, parte, texto) => api.enviarWhatsApp!(obraAtual.id, passo, parte, texto) : undefined}
             onExportarPastaObra={async () => {
               const pasta = await api.selecionarPastaDialogo();
               if (!pasta) return;
@@ -882,15 +932,18 @@ export function App({ api }: AppProps) {
             onGirarFotos={
               api.girarFotos
                 ? async (fotoIds, graus) => {
-                    const atualizada = await api.girarFotos!(obraAtual.id, fotoIds, graus);
+                    // Na galeria do prédio, a seleção pode juntar fotos de vários apartamentos.
+                    for (const dono of new Set(fotoIds.map((id) => donoDe(id)))) {
+                      const atualizada = await api.girarFotos!(dono, fotoIds.filter((id) => donoDe(id) === dono), graus);
+                      substituirObraLocal(atualizada);
+                    }
                     invalidarCacheObra(obraAtual.id);
-                    substituirObraLocal(atualizada);
                     notificarSucesso(t("toast.fotos_giradas", { n: fotoIds.length }));
                   }
                 : undefined
             }
             onMoverFotoLixeira={async (fotoId) => {
-              const [atualizada, novaLix] = await api.moverFotoLixeira(obraAtual.id, fotoId);
+              const [atualizada, novaLix] = await api.moverFotoLixeira(donoDe(fotoId), fotoId);
               invalidarCacheObra(obraAtual.id);
               substituirObraLocal(atualizada);
               setLixeira(novaLix);
@@ -898,6 +951,7 @@ export function App({ api }: AppProps) {
             }}
             onMoverObraLixeira={async () => {
               await api.moverObraLixeira(obraAtual.id);
+              if (predioAtual) setObraSelecionadaId(predioAtual.id);
               await carregarTudo();
               notificarSucesso(t("toast.obra_lixeira"));
             }}
@@ -950,6 +1004,8 @@ export function App({ api }: AppProps) {
                 const [caminho] = await api.selecionarArquivosDialogo(false, [{ name: "JPG, PNG", extensions: ["jpg", "jpeg", "png"] }]);
                 return caminho ? api.lerFotoEquipamento(caminho) : null;
               },
+              lerQuadro: api.lerQuadroEtiqueta,
+              guardarQuadro: api.guardarQuadroEtiqueta,
               escolherFotos: () => api.selecionarArquivosDialogo(true, [{ name: "JPG, PNG", extensions: ["jpg", "jpeg", "png"] }]),
               anexarPdf: async () => {
                 const caminhos = await api.selecionarArquivosDialogo(true, [{ name: "PDF", extensions: ["pdf"] }]);
@@ -1006,13 +1062,15 @@ export function App({ api }: AppProps) {
               const atualizada = await api.atualizarConferencia(obraAtual.id, conf);
               substituirObraLocal(atualizada);
             }}
-            onAdicionarApartamento={async (nome: string) => {
-              const atualizada = await api.adicionarApartamento(obraAtual.id, nome);
-              substituirObraLocal(atualizada);
+            onAdicionarApartamentos={async (nomes) => {
+              const [predio, ...novos] = await api.adicionarApartamentos(obraAtual.id, nomes);
+              setBootstrap((prev) => (prev ? { ...prev, jobs: [...prev.jobs.map((o) => (o.id === predio.id ? predio : o)), ...novos] } : prev));
+              notificarSucesso(t("predio.adicionados", { n: novos.length }));
             }}
-            onAtualizarModoPredio={async (modo: ModoEquipamentosPredio) => {
-              const atualizada = await api.atualizarModoEquipamentosPredio(obraAtual.id, modo);
+            onMarcarEquipamento={async (equipamentoId, modo) => {
+              const atualizada = await api.marcarEquipamentoApartamento(obraAtual.id, equipamentoId, modo);
               substituirObraLocal(atualizada);
+              return atualizada;
             }}
             onSalvarDesenho={async (payload: NotaDesenhoPayload) => {
               const atualizada = await api.salvarNotaDesenho(payload);
@@ -1142,6 +1200,8 @@ export function App({ api }: AppProps) {
             );
           }
         }}
+        buscarPlanilhas={api.buscarPlanilhasDrive}
+        permitirPlanilhas={api.permitirPlanilhasDrive}
         onEscolherPlanilhaDrive={api.escolherPlanilhaDrive ? () => api.escolherPlanilhaDrive!() : undefined}
         onValidarEVincularPlanilha={
           api.validarEVincularPlanilha

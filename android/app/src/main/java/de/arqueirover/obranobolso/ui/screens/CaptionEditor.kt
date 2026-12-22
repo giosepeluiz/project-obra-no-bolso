@@ -6,12 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FormatBold
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.NorthWest
-import androidx.compose.material.icons.rounded.SouthEast
-import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -29,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.core.Legenda
+import de.arqueirover.obranobolso.ui.common.Icones
 
 /** Texto, canto, fonte, peso e tamanho da legenda de uma foto. */
 @Composable
@@ -47,10 +42,10 @@ fun LegendaEditor(inicial: Legenda, onAplicar: (Legenda) -> Unit, onFechar: () -
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
-                        Triple("se", Icons.Rounded.NorthWest, R.string.legenda_canto_se),
-                        Triple("sd", Icons.Rounded.NorthEast, R.string.legenda_canto_sd),
-                        Triple("ie", Icons.Rounded.SouthWest, R.string.legenda_canto_ie),
-                        Triple("id", Icons.Rounded.SouthEast, R.string.legenda_canto_id),
+                        Triple("se", Icones.No, R.string.legenda_canto_se),
+                        Triple("sd", Icones.Ne, R.string.legenda_canto_sd),
+                        Triple("ie", Icones.So, R.string.legenda_canto_ie),
+                        Triple("id", Icones.Se, R.string.legenda_canto_id),
                     ).forEach { (v, icone, nome) ->
                         FilterChip(
                             selected = l.canto == v,
@@ -75,7 +70,7 @@ fun LegendaEditor(inicial: Legenda, onAplicar: (Legenda) -> Unit, onFechar: () -
                     FilterChip(
                         selected = l.negrito,
                         onClick = { l = l.copy(negrito = !l.negrito) },
-                        label = { Icon(Icons.Rounded.FormatBold, contentDescription = stringResource(R.string.legenda_negrito)) },
+                        label = { Icon(Icones.Negrito, contentDescription = stringResource(R.string.legenda_negrito)) },
                     )
                 }
             }

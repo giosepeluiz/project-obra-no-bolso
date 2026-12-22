@@ -21,14 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -77,6 +69,7 @@ import de.arqueirover.obranobolso.data.CategoriaEquipamentoEntity
 import de.arqueirover.obranobolso.data.ObraEntity
 import de.arqueirover.obranobolso.core.ObraRepository
 import de.arqueirover.obranobolso.core.RegrasLocal
+import de.arqueirover.obranobolso.ui.common.Icones
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -167,11 +160,11 @@ fun GerenciarCategoriasSheet(
                             editGrupo = cat.grupo
                         },
                         modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                    ) { Icon(Icons.Rounded.Edit, contentDescription = stringResource(tituloEditar)) }
+                    ) { Icon(Icones.Lapis, contentDescription = stringResource(tituloEditar)) }
                     IconButton(
                         onClick = { excluirId = cat.id },
                         modifier = Modifier.defaultMinSize(48.dp, 48.dp),
-                    ) { Icon(Icons.Rounded.Delete, contentDescription = stringResource(tituloExcluir)) }
+                    ) { Icon(Icones.Lixo, contentDescription = stringResource(tituloExcluir)) }
                 }
             }
 

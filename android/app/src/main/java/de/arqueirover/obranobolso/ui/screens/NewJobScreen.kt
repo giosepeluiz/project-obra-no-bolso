@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.MenuSuspenso
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
@@ -25,16 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -69,7 +60,9 @@ import de.arqueirover.obranobolso.data.ObraEntity
 import de.arqueirover.obranobolso.data.TecnicoEntity
 import de.arqueirover.obranobolso.core.DadosNovaObra
 import de.arqueirover.obranobolso.core.LeitorPlanilha
+import de.arqueirover.obranobolso.core.ErroPredio
 import de.arqueirover.obranobolso.core.RegrasLocal
+import de.arqueirover.obranobolso.core.RegrasPredio
 import de.arqueirover.obranobolso.core.CodigoObra
 import de.arqueirover.obranobolso.core.RegrasObraNova
 import de.arqueirover.obranobolso.data.PreferenciasStore
@@ -119,7 +112,7 @@ fun CampoEscolha(rotulo: String, valor: String, opcoes: List<Pair<String, String
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Icon(
-                        Icons.Rounded.KeyboardArrowDown,
+                        Icones.VBaixo,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -150,11 +143,15 @@ private fun Texto(
     linhas: Int = 1,
     /** Quando preenchido, vale no lugar do texto do recurso (nome do código escolhido pela pessoa). */
     rotuloTexto: String? = null,
+    /** Num apartamento: o que está no prédio. Diferente disso, a tela avisa; vazio volta a segui-lo. */
+    doPredio: String? = null,
 ) {
+    val difere = doPredio != null && valor.trim() != doPredio.trim()
     OutlinedTextField(
         value = valor,
         onValueChange = { onMudar(it.take(if (linhas == 1) 200 else 2000)) },
         label = { Text(rotuloTexto ?: stringResource(rotulo)) },
+        supportingText = if (difere) { { AvisoDiferente(valor, doPredio, 0.dp) } } else null,
         singleLine = linhas == 1,
         minLines = linhas,
         keyboardOptions = KeyboardOptions(
@@ -163,6 +160,19 @@ private fun Texto(
             capitalization = if (teclado == KeyboardType.Text) KeyboardCapitalization.Words else KeyboardCapitalization.None,
         ),
         modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/** O mesmo aviso dos campos de texto, para os que são de escolher. */
+@Composable
+private fun AvisoDiferente(valor: String, doPredio: String?, recuo: androidx.compose.ui.unit.Dp = 16.dp) {
+    if (doPredio == null || valor.trim() == doPredio.trim()) return
+    Text(
+        (if (valor.isBlank()) "" else stringResource(R.string.predio_diferente) + ". ") +
+            stringResource(R.string.predio_valor_predio).replace("{valor}", doPredio.trim().ifEmpty { "—" }),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = recuo),
     )
 }
 
@@ -190,13 +200,21 @@ fun EditarObraDialog(
     obra: ObraEntity,
     onFechar: () -> Unit,
     onSalvar: (DadosNovaObra) -> Unit,
+    /** Num apartamento: o prédio dele e os nomes já usados pelos outros. */
+    predio: ObraEntity? = null,
+    irmaos: List<String> = emptyList(),
+    /** Prédio com apartamentos não pode deixar de ser prédio. */
+    temApartamentos: Boolean = false,
 ) {
     FormularioObraDialog(
         chaveEstado = "editar_${obra.id}",
         tituloRes = R.string.lista_editar_obra,
-        inicial = obra,
+        inicial = predio?.let { RegrasPredio.obraEfetiva(obra, it) } ?: obra,
         onFechar = onFechar,
         onConfirmar = onSalvar,
+        predio = predio,
+        irmaos = irmaos,
+        temApartamentos = temApartamentos,
     )
 }
 
@@ -208,7 +226,11 @@ private fun FormularioObraDialog(
     inicial: ObraEntity?,
     onFechar: () -> Unit,
     onConfirmar: (DadosNovaObra) -> Unit,
+    predio: ObraEntity? = null,
+    irmaos: List<String> = emptyList(),
+    temApartamentos: Boolean = false,
 ) {
+    val ehApartamento = inicial?.predioId != null
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dao = remember { AppDatabase.obter(context).tecnicoDao() }
@@ -246,16 +268,31 @@ private fun FormularioObraDialog(
     var morada by rememberSaveable(chaveEstado) { mutableStateOf(inicial?.morada.orEmpty()) }
     var coord by rememberSaveable(chaveEstado) { mutableStateOf(inicial?.localizacaoLink.orEmpty()) }
     var observacoes by rememberSaveable(chaveEstado) { mutableStateOf(inicial?.pormenores.orEmpty()) }
+    var nomeApto by rememberSaveable(chaveEstado) { mutableStateOf(inicial?.nome.orEmpty()) }
     var gerenciar by rememberSaveable { mutableStateOf(false) }
     var descartar by rememberSaveable { mutableStateOf(false) }
     val gps = rememberCapturaGps { lat, lon -> coord = RegrasLocal.gerarLinkCanonico(lat, lon) }
 
     val orcLimpo = if (inicial == null && orc.trim() == prefixoOrc) "" else orc
+    val erroNome = if (!ehApartamento || nomeApto.isBlank()) null else try {
+        RegrasPredio.validarNomes(listOf(nomeApto), irmaos)
+        null
+    } catch (e: ErroPredio) {
+        e
+    }
+    // No apartamento, a data em que não se mexeu fica como estava (pode ser a do prédio, escrita de outra forma).
+    val dataFinal = when {
+        !ehApartamento -> data
+        data == dataInicial -> inicial?.dataVisita.orEmpty()
+        predio != null && data == LeitorPlanilha.interpretarDataDiaBloco(predio.dataVisita, LocalDate.now().year)?.toString() -> predio.dataVisita
+        else -> data
+    }
     val dados = DadosNovaObra(
         ehPredio = ehPredio, fo = fo, orc = orcLimpo, cliente = cliente,
         donoDaObra = dono, telefone = telefone, telefoneDono = telefoneDono, material = material,
-        espessura = espessura, frentes = frentes, dataVisita = data, tecnico = tecnico, morada = morada,
+        espessura = espessura, frentes = frentes, dataVisita = dataFinal, tecnico = tecnico, morada = morada,
         coordenada = coord, observacoes = observacoes, rotuloCodigo = rotuloCodigo,
+        nomeApartamento = nomeApto.takeIf { ehApartamento },
     )
 
     val houveAlteracao = if (inicial == null) {
@@ -273,12 +310,13 @@ private fun FormularioObraDialog(
             material = inicial.material,
             espessura = inicial.espessura,
             frentes = inicial.frentes,
-            dataVisita = dataInicial,
+            dataVisita = if (ehApartamento) inicial.dataVisita else dataInicial,
             tecnico = inicial.tecnico,
             morada = inicial.morada,
             coordenada = inicial.localizacaoLink.orEmpty(),
             observacoes = inicial.pormenores,
             rotuloCodigo = rotuloCodigo,
+            nomeApartamento = inicial.nome.takeIf { ehApartamento },
         )
     }
     val fechar = { if (houveAlteracao) descartar = true else onFechar() }
@@ -288,7 +326,7 @@ private fun FormularioObraDialog(
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = fechar) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.comum_fechar))
+                        Icon(Icones.Fechar, contentDescription = stringResource(R.string.comum_fechar))
                     }
                     Text(stringResource(tituloRes), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 }
@@ -296,7 +334,18 @@ private fun FormularioObraDialog(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedTextField(
+                    if (ehApartamento) {
+                        OutlinedTextField(
+                            value = nomeApto,
+                            onValueChange = { nomeApto = it.take(RegrasPredio.MAX_NOME) },
+                            label = { Text(stringResource(R.string.predio_nome_apartamento)) },
+                            isError = nomeApto.isBlank() || erroNome != null,
+                            supportingText = erroNome?.let { e -> { Text(textoErroPredio(e)) } },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        DicaHeranca(R.string.predio_segue)
+                    } else OutlinedTextField(
                         value = dados.nome,
                         onValueChange = {},
                         enabled = false,
@@ -305,27 +354,29 @@ private fun FormularioObraDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Secao(R.string.secao_identificacao)
-                    Text(stringResource(R.string.campo_tipologia), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !ehPredio, onClick = { ehPredio = false }, label = { Text(stringResource(R.string.lista_tipo_obra)) })
+                    if (!ehApartamento) Text(stringResource(R.string.campo_tipologia), style = MaterialTheme.typography.labelLarge)
+                    if (!ehApartamento) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !ehPredio, enabled = !temApartamentos, onClick = { ehPredio = false }, label = { Text(stringResource(R.string.lista_tipo_obra)) })
                         FilterChip(selected = ehPredio, onClick = { ehPredio = true }, label = { Text(stringResource(R.string.campo_predio)) })
                     }
+                    if (ehPredio && !temApartamentos) DicaHeranca(R.string.predio_novo_dica)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Texto(
                             R.string.campo_fo, fo, { fo = RegrasObraNova.limparFo(it, rotuloCodigo) }, Modifier.weight(2f),
                             if (rotuloCodigo == CodigoObra.PADRAO) KeyboardType.Number else KeyboardType.Ascii,
                             rotuloTexto = rotuloCodigo.ifEmpty { stringResource(R.string.campo_codigo) },
+                            doPredio = predio?.fo,
                         )
-                        Texto(R.string.campo_orc, orc, { orc = it }, Modifier.weight(3f), KeyboardType.Ascii)
+                        Texto(R.string.campo_orc, orc, { orc = it }, Modifier.weight(3f), KeyboardType.Ascii, doPredio = predio?.orc)
                     }
                     Secao(R.string.secao_pessoas)
-                    Texto(R.string.campo_cliente, cliente, { cliente = it })
-                    Texto(R.string.campo_telefone, telefone, { telefone = it }, teclado = KeyboardType.Phone)
-                    Texto(R.string.campo_dono_obra, dono, { dono = it })
-                    Texto(R.string.campo_telefone_dono, telefoneDono, { telefoneDono = it }, teclado = KeyboardType.Phone)
+                    Texto(R.string.campo_cliente, cliente, { cliente = it }, doPredio = predio?.cliente)
+                    Texto(R.string.campo_telefone, telefone, { telefone = it }, teclado = KeyboardType.Phone, doPredio = predio?.telefone)
+                    Texto(R.string.campo_dono_obra, dono, { dono = it }, doPredio = predio?.donoDaObra)
+                    Texto(R.string.campo_telefone_dono, telefoneDono, { telefoneDono = it }, teclado = KeyboardType.Phone, doPredio = predio?.telefoneDono)
 
                     Secao(R.string.secao_pedra)
-                    Texto(R.string.campo_material, material, { material = it })
+                    Texto(R.string.campo_material, material, { material = it }, doPredio = predio?.material)
                     // As sugestões somem quando o texto já é um material completo.
                     val sugestoes = RegrasObraNova.sugerirMateriais(materiais, material).filter { it != material }
                     if (sugestoes.isNotEmpty()) {
@@ -346,9 +397,10 @@ private fun FormularioObraDialog(
                             FilterChip(selected = espessura == e, onClick = { espessura = if (espessura == e) "" else e }, label = { Text(e) })
                         }
                     }
+                    AvisoDiferente(espessura, predio?.espessura)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { frentes = RegrasObraNova.passoFrentes(frentes, -0.5) }) {
-                            Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.frentes_menos))
+                            Icon(Icones.Menos, contentDescription = stringResource(R.string.frentes_menos))
                         }
                         OutlinedTextField(
                             value = frentes,
@@ -360,9 +412,10 @@ private fun FormularioObraDialog(
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = { frentes = RegrasObraNova.passoFrentes(frentes, 0.5) }) {
-                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.frentes_mais))
+                            Icon(Icones.Mais, contentDescription = stringResource(R.string.frentes_mais))
                         }
                     }
+                    AvisoDiferente(frentes, predio?.frentes)
 
                     Secao(R.string.secao_visita)
                     val idioma = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
@@ -373,9 +426,10 @@ private fun FormularioObraDialog(
                         },
                         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                     ) {
-                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
+                        Icon(Icones.Calendario, contentDescription = null)
                         Text("  ${stringResource(R.string.campo_data_visita)}: ${DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(idioma).format(dia)}")
                     }
+                    AvisoDiferente(dataFinal, predio?.dataVisita)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CampoEscolha(
                             stringResource(R.string.campo_tecnico),
@@ -385,25 +439,26 @@ private fun FormularioObraDialog(
                             Modifier.weight(1f),
                         )
                         IconButton(onClick = { gerenciar = true }) {
-                            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.tecnicos_gerenciar))
+                            Icon(Icones.Ajustes, contentDescription = stringResource(R.string.tecnicos_gerenciar))
                         }
                     }
+                    AvisoDiferente(tecnico, predio?.tecnico)
 
-                    Texto(R.string.campo_morada, morada, { morada = it })
-                    Texto(R.string.localizacao_colar_link, coord, { coord = it }, teclado = KeyboardType.Uri)
+                    Texto(R.string.campo_morada, morada, { morada = it }, doPredio = predio?.morada)
+                    Texto(R.string.localizacao_colar_link, coord, { coord = it }, teclado = KeyboardType.Uri, doPredio = predio?.let { it.localizacaoLink.orEmpty() })
                     OutlinedButton(enabled = !gps.buscando, onClick = gps.capturar, shape = FormaBotao, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)) {
-                        Icon(Icons.Rounded.MyLocation, contentDescription = null)
+                        Icon(Icones.Mira, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (gps.buscando) R.string.comum_carregando else if (coord.isBlank()) R.string.localizacao_capturar_agora else R.string.localizacao_capturar_novamente))
                     }
                     if (gps.falha) Text(stringResource(R.string.localizacao_falhou), color = MaterialTheme.colorScheme.error)
-                    Texto(R.string.campo_pormenores, observacoes, { observacoes = it }, linhas = 3)
+                    Texto(R.string.campo_pormenores, observacoes, { observacoes = it }, linhas = 3, doPredio = predio?.pormenores)
                 }
                 Surface(tonalElevation = 2.dp) {
                     Column(Modifier.fillMaxWidth()) {
                         HorizontalDivider()
                         Button(
-                            enabled = dados.nome.isNotBlank(),
+                            enabled = dados.nome.isNotBlank() && erroNome == null,
                             shape = FormaBotao,
                             onClick = { onConfirmar(dados) },
                             modifier = Modifier
@@ -464,7 +519,7 @@ internal fun GerenciarTecnicos(
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(enabled = nome.isNotBlank(), onClick = { onNovo(nome.trim()); nome = "" }) {
-                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.comum_adicionar))
+                        Icon(Icones.Mais, contentDescription = stringResource(R.string.comum_adicionar))
                     }
                 }
                 if (tecnicos.isEmpty()) Text(stringResource(R.string.tecnicos_vazio), Modifier.padding(top = 8.dp))
@@ -472,10 +527,10 @@ internal fun GerenciarTecnicos(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(t.nome, Modifier.weight(1f))
                         IconButton(onClick = { editando = t }) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "${stringResource(R.string.comum_editar)} ${t.nome}")
+                            Icon(Icones.Lapis, contentDescription = "${stringResource(R.string.comum_editar)} ${t.nome}")
                         }
                         IconButton(onClick = { confirmar = R.string.tecnicos_confirmar_excluir to t.copy(excluidoEm = RegrasLocal.agoraIsoUtc()) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "${stringResource(R.string.comum_excluir)} ${t.nome}")
+                            Icon(Icones.Lixo, contentDescription = "${stringResource(R.string.comum_excluir)} ${t.nome}")
                         }
                     }
                 }

@@ -3,6 +3,8 @@
 pub mod update;
 pub mod base;
 pub mod lifecycle;
+pub mod building;
+pub mod attachments;
 pub mod commands;
 pub mod state;
 pub mod google;
@@ -44,6 +46,9 @@ pub fn run() {
             commands::copiar_arquivo_clipboard_cmd,
             commands::exportar_video_cmd,
             commands::exportar_anexo_cmd,
+            attachments::enviar_whatsapp_cmd,
+            commands::ler_quadro_etiqueta_cmd,
+            commands::guardar_quadro_etiqueta_cmd,
             commands::abrir_anexo_cmd,
             commands::ler_pagina_anexo_cmd,
             commands::compartilhar_arquivo_windows_cmd,
@@ -79,10 +84,8 @@ pub fn run() {
             commands::restaurar_itens_checklist_cmd,
             commands::enviar_fotos_equipamento_cmd,
             commands::atualizar_conferencia_cmd,
-            commands::adicionar_apartamento_cmd,
-            commands::atualizar_modo_equipamentos_predio_cmd,
-            commands::vincular_equipamento_apartamento_cmd,
-            commands::desvincular_equipamento_apartamento_cmd,
+            building::adicionar_apartamentos_cmd,
+            building::marcar_equipamento_apartamento_cmd,
             commands::salvar_nota_desenho_cmd,
             commands::ler_desenho_data_url_cmd,
             commands::salvar_nota_midia_cmd,
@@ -101,6 +104,7 @@ pub fn run() {
             commands::importar_linha_planilha_cmd,
             commands::listar_agenda_hoje_cmd,
             commands::exportar_pasta_obra_pc_cmd,
+            attachments::baixar_anexos_cmd,
             commands::verificar_atualizacao_local_cmd,
             commands::verificar_atualizacao_remota_cmd,
             commands::baixar_e_aplicar_atualizacao_cmd,
@@ -108,6 +112,7 @@ pub fn run() {
             google::conectar_google_drive_cmd,
             google::desconectar_google_drive_cmd,
             google::buscar_planilhas_drive_cmd,
+            google::permitir_planilhas_drive_cmd,
             google::sincronizar_google_drive_cmd,
             google::escolher_planilha_drive_cmd,
             google::validar_e_vincular_planilha_cmd,

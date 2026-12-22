@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { IcoAviso, IcoCertoCheio, IcoErro, IcoFechar, IcoInfo } from "../icons";
 
 export type TipoToast = "sucesso" | "info" | "aviso" | "erro";
 
@@ -64,28 +64,28 @@ function obterEstilo(tipo: TipoToast) {
   switch (tipo) {
     case "sucesso":
       return {
-        Icone: CheckCircle2,
+        Icone: IcoCertoCheio,
         borda: "border-[var(--status-ok-fg)]/40",
         corIcone: "text-[var(--status-ok-fg)]",
         corBarra: "bg-[var(--status-ok-fg)]",
       };
     case "aviso":
       return {
-        Icone: AlertTriangle,
+        Icone: IcoAviso,
         borda: "border-[var(--status-warn-fg)]/45",
         corIcone: "text-[var(--status-warn-fg)]",
         corBarra: "bg-[var(--status-warn-fg)]",
       };
     case "erro":
       return {
-        Icone: AlertCircle,
+        Icone: IcoErro,
         borda: "border-[var(--status-err-fg)]/45",
         corIcone: "text-[var(--status-err-fg)]",
         corBarra: "bg-[var(--status-err-fg)]",
       };
     default:
       return {
-        Icone: Info,
+        Icone: IcoInfo,
         borda: "border-[var(--color-primary)]/40",
         corIcone: "text-[var(--color-primary)]",
         corBarra: "bg-[var(--color-primary)]",
@@ -155,7 +155,7 @@ function ToastCartao({ item, fecharLabel }: { item: ItemToast; fecharLabel: stri
           onClick={() => fecharToast(item.id)}
           className="-mr-1 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <IcoFechar className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
       <div className="h-1 w-full bg-[var(--color-surface-muted)]">

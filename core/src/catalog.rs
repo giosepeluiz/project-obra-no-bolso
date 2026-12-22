@@ -590,9 +590,73 @@ pub fn reconhecer(lista: &[ItemCatalogo], texto: &str) -> Option<ItemCatalogo> {
     Some(ItemCatalogo { marca: marca.into(), modelo: modelo.into(), ..Default::default() })
 }
 
+/// Equipamento da lista que está escrito na etiqueta, para preencher sem perguntar. Por isso é
+/// mais exigente que [`reconhecer`]: o modelo ou a referência tem de aparecer inteiro numa linha,
+/// e um código curto ou só de letras (ou de números) só vale com a marca também escrita.
+/// Havendo dois equipamentos possíveis, não escolhe. Espelha `Etiqueta` em `core/Catalog.kt`.
+pub fn na_lista(lista: &[ItemCatalogo], texto: &str) -> Option<ItemCatalogo> {
+    const MAX_PALAVRAS: usize = 6;
+    let mut escritos = std::collections::HashSet::new();
+    for linha in texto.lines() {
+        let partes: Vec<String> = linha.split(|c: char| !c.is_alphanumeric()).filter(|p| !p.is_empty()).map(sem_confusoes).collect();
+        for i in 0..partes.len() {
+            let mut junto = String::new();
+            for p in partes[i..].iter().take(MAX_PALAVRAS) {
+                junto.push_str(p);
+                escritos.insert(junto.clone());
+            }
+        }
+    }
+    let mut melhor: Option<((bool, usize), &ItemCatalogo)> = None;
+    let mut empate = false;
+    for item in lista {
+        let marca = sem_confusoes(&item.marca);
+        let com_marca = !marca.is_empty() && escritos.contains(&marca);
+        let vale = |codigo: &str, minimo: usize, so_numeros: bool| {
+            let k = sem_confusoes(codigo);
+            let puro = so_letras_e_numeros(codigo);
+            let numero = puro.chars().any(|c| c.is_ascii_digit());
+            let letra = puro.chars().any(|c| c.is_alphabetic());
+            let forte = k.len() >= minimo && numero && (letra || so_numeros);
+            (k.len() >= 3 && escritos.contains(&k) && (forte || com_marca)).then_some(k.len())
+        };
+        let Some(tamanho) = vale(&item.modelo, 5, false).max(vale(&item.referencia, 7, true)) else { continue };
+        let nota = (com_marca, tamanho);
+        match &melhor {
+            Some((m, _)) if nota < *m => {}
+            Some((m, atual)) if nota == *m => empate |= sem_confusoes(&atual.nome()) != sem_confusoes(&item.nome()),
+            _ => {
+                melhor = Some((nota, item));
+                empate = false;
+            }
+        }
+    }
+    melhor.filter(|_| !empate).map(|(_, i)| i.clone())
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn etiqueta_so_preenche_sozinha_quando_nao_ha_duvida() {
+        let i = |marca: &str, modelo: &str, referencia: &str| ItemCatalogo { marca: marca.into(), modelo: modelo.into(), referencia: referencia.into(), ..Default::default() };
+        let l = [
+            i("Bosch", "PXE651FC1E", ""), i("Teka", "IZC 64", ""), i("Teka", "IZC 64630 MST", "112510019"),
+            i("Franke", "Maris", ""), i("Smeg", "S60", ""), i("Fagor", "AB1234", ""), i("Edesa", "AB1234", ""),
+        ];
+        let acha = |t: &str| na_lista(&l, t).map(|x| x.modelo);
+        assert_eq!(acha("BOSCH\nE-Nr. PXE651FC1E/01 FD 9812").as_deref(), Some("PXE651FC1E"));
+        // O por 0 e I por 1, como o leitor costuma trocar.
+        assert_eq!(acha("E-Nr PXE65IFC1E").as_deref(), Some("PXE651FC1E"));
+        assert_eq!(acha("TEKA\nMod: IZC 64630 MST 7400 W").as_deref(), Some("IZC 64630 MST"));
+        assert_eq!(acha("Code 112510019").as_deref(), Some("IZC 64630 MST"));
+        assert_eq!(acha("Franke\nMaris").as_deref(), Some("Maris"));
+        for nada in ["a serra do maris azul", "S60 220V", "XPXE651FC1E9", "PXE651\nFC1E", "AB1234", "", "220-240V 50Hz"] {
+            assert_eq!(acha(nada), None, "{nada}");
+        }
+        assert_eq!(na_lista(&l, "EDESA AB1234").unwrap().marca, "Edesa");
+    }
 
     #[test]
     fn api_de_encastres_monta_url_e_recusa_erros() {

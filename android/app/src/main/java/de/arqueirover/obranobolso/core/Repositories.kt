@@ -3,7 +3,6 @@ package de.arqueirover.obranobolso.core
 import android.content.Context
 import android.net.Uri
 import de.arqueirover.obranobolso.data.DocumentoEntity
-import de.arqueirover.obranobolso.data.ApartamentoEntity
 import de.arqueirover.obranobolso.data.ItemChecklistEntity
 import de.arqueirover.obranobolso.data.ItensObra
 import de.arqueirover.obranobolso.data.Resposta
@@ -18,7 +17,7 @@ import de.arqueirover.obranobolso.data.ItemLixeiraEntity
 import de.arqueirover.obranobolso.data.NotaEntity
 import de.arqueirover.obranobolso.data.ObraEntity
 import de.arqueirover.obranobolso.data.VideoAcessoEntity
-import kotlinx.coroutines.flow.first
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -133,12 +132,14 @@ class ObraRepository(
 
     /** Edita os metadados da obra a partir da tela principal ou detalhe, promovendo obras de planilha. */
     suspend fun atualizarDadosObra(obra: ObraEntity, dados: DadosNovaObra): ObraEntity {
+        predioDe(obra)?.let { return atualizarDadosApartamento(obra, it, dados) }
         require(dados.nome.isNotBlank()) { "Informe o FO, o cliente ou o dono da obra." }
         require(dados.espessura.isEmpty() || dados.espessura in RegrasObraNova.ESPESSURAS)
         val agora = RegrasLocal.agoraIsoUtc()
         val mudouCoord = dados.coordenada.trim() != obra.localizacaoLink.orEmpty().trim()
         val resCoord = if (mudouCoord && dados.coordenada.isNotBlank()) bridge.interpretarCoordenadas(dados.coordenada) else null
         fun limpo(s: String) = s.trim().take(200)
+        val temApartamentos = db.obraDao().listarApartamentosDoPredio(obra.id).isNotEmpty()
 
         val atualizada = obra.copy(
             nome = dados.nome.take(200),
@@ -151,7 +152,7 @@ class ObraRepository(
             dataVisita = dados.dataVisita,
             tecnico = limpo(dados.tecnico),
             pormenores = dados.observacoes.trim().take(2000),
-            tipo = if (dados.ehPredio) "predio" else "obra",
+            tipo = if (dados.ehPredio || temApartamentos) "predio" else "obra",
             orc = limpo(dados.orc),
             donoDaObra = limpo(dados.donoDaObra),
             telefoneDono = limpo(dados.telefoneDono),
@@ -170,9 +171,59 @@ class ObraRepository(
             atualizadoEm = agora,
             versao = obra.versao + 1L,
         )
-        db.obraDao().salvar(atualizada)
+        return gravarSobreAtual(obra, atualizada)
+    }
+
+    /** A obra pode ter mudado (outro aparelho) com o formulário aberto: grava só o que a pessoa mudou. */
+    private suspend fun gravarSobreAtual(aberta: ObraEntity, editada: ObraEntity): ObraEntity {
+        val nova = db.withTransaction {
+            val atual = db.obraDao().buscarPorId(aberta.id)
+            (if (atual == null) editada else JuncaoDrive.sobreAtual(aberta, editada, atual)).also { db.obraDao().salvar(it) }
+        }
         SincronizadorDrive.agendarAgora(context)
-        return atualizada
+        return nova
+    }
+
+    private suspend fun predioDe(obra: ObraEntity): ObraEntity? = obra.predioId?.let { db.obraDao().buscarPorId(it) }
+
+    /** O que ficar igual ao prédio grava-se vazio, para o apartamento continuar a segui-lo. */
+    private suspend fun atualizarDadosApartamento(apto: ObraEntity, predio: ObraEntity, dados: DadosNovaObra): ObraEntity {
+        val irmaos = db.obraDao().listarApartamentosDoPredio(predio.id).filter { it.id != apto.id && it.excluidoEm == null }
+        val nome = RegrasPredio.validarNomes(listOf(dados.nome), irmaos.map { it.nome }).single()
+        fun p(novo: String, doPredio: String) = RegrasPredio.valorProprio(novo, doPredio).take(200)
+        val espessura = p(dados.espessura, predio.espessura)
+        require(espessura.isEmpty() || espessura == apto.espessura || espessura in RegrasObraNova.ESPESSURAS)
+        val mostrado = RegrasPredio.obraEfetiva(apto, predio)
+        val coord = dados.coordenada.trim()
+        val mudouCoord = coord != mostrado.localizacaoLink.orEmpty().trim()
+        // Limpar a localização, ou pôr a do prédio, é voltar à do prédio.
+        val propria = coord.isNotEmpty() && coord != predio.localizacaoLink.orEmpty().trim()
+        val res = if (mudouCoord && propria) bridge.interpretarCoordenadas(coord) else null
+        val agora = RegrasLocal.agoraIsoUtc()
+        val atualizada = apto.copy(
+            nome = nome,
+            fo = RegrasObraNova.limparFo(p(dados.fo, predio.fo), dados.rotuloCodigo),
+            cliente = p(dados.cliente, predio.cliente),
+            telefone = p(dados.telefone, predio.telefone),
+            material = p(dados.material, predio.material),
+            espessura = espessura,
+            morada = p(dados.morada, predio.morada),
+            dataVisita = p(dados.dataVisita, predio.dataVisita),
+            tecnico = p(dados.tecnico, predio.tecnico),
+            pormenores = RegrasPredio.valorProprio(dados.observacoes, predio.pormenores).take(2000),
+            orc = p(dados.orc, predio.orc),
+            donoDaObra = p(dados.donoDaObra, predio.donoDaObra),
+            telefoneDono = p(dados.telefoneDono, predio.telefoneDono),
+            frentes = p(dados.frentes, predio.frentes).let { if (it.isEmpty()) "" else p(RegrasObraNova.ajustarFrentes(it), predio.frentes) },
+            localizacaoLink = if (!mudouCoord) apto.localizacaoLink else res?.linkCanonico ?: res?.linkCurtoPendente,
+            localizacaoLat = if (!mudouCoord) apto.localizacaoLat else res?.lat,
+            localizacaoLon = if (!mudouCoord) apto.localizacaoLon else res?.lng,
+            localizacaoAviso = if (!mudouCoord) apto.localizacaoAviso else res?.aviso,
+            editadaAposConclusaoEm = if (apto.estado == "concluida") agora else apto.editadaAposConclusaoEm,
+            atualizadoEm = agora,
+            versao = apto.versao + 1L,
+        )
+        return gravarSobreAtual(apto, atualizada)
     }
 
     suspend fun atualizarLocalizacao(obra: ObraEntity, entrada: String): ObraEntity {
@@ -187,9 +238,7 @@ class ObraRepository(
             atualizadoEm = agora,
             versao = obra.versao + 1,
         )
-        db.obraDao().salvar(atualizada)
-        SincronizadorDrive.agendarAgora(context)
-        return atualizada
+        return gravarSobreAtual(obra, atualizada)
     }
 
     suspend fun atualizarLocalizacaoGps(obra: ObraEntity, lat: Double, lng: Double): ObraEntity {
@@ -205,9 +254,7 @@ class ObraRepository(
             atualizadoEm = agora,
             versao = obra.versao + 1,
         )
-        db.obraDao().salvar(atualizada)
-        SincronizadorDrive.agendarAgora(context)
-        return atualizada
+        return gravarSobreAtual(obra, atualizada)
     }
 
     suspend fun limparLocalizacao(obra: ObraEntity): ObraEntity {
@@ -221,9 +268,7 @@ class ObraRepository(
             atualizadoEm = agora,
             versao = obra.versao + 1,
         )
-        db.obraDao().salvar(atualizada)
-        SincronizadorDrive.agendarAgora(context)
-        return atualizada
+        return gravarSobreAtual(obra, atualizada)
     }
 
     /**
@@ -306,6 +351,7 @@ class ObraRepository(
         val comLegenda = foto.copy(legendaJson = legendaJson, equipamentoId = equipamentoId)
         db.obraDao().salvarFoto(comLegenda)
         materializarSePlanilha(obraId)
+        db.obraDao().anotarMedicao(obraId, comLegenda.capturadaEm)
         SincronizadorDrive.agendarAgora(context)
         comLegenda
     }
@@ -352,6 +398,7 @@ class ObraRepository(
         )
         db.obraDao().salvarVideo(entidade)
         materializarSePlanilha(obraId)
+        db.obraDao().anotarMedicao(obraId, entidade.criadoEm)
         SincronizadorDrive.agendarAgora(context)
         return entidade
     }
@@ -436,7 +483,7 @@ class ObraRepository(
     /** Edita o texto de uma nota existente mantendo criação e incrementando versão. */
     suspend fun editarNota(notaId: String, novoTexto: String) {
         val atual = db.obraDao().buscarNota(notaId) ?: return
-        val limpo = novoTexto.trim().take(5000)
+        val limpo = novoTexto.trim().take(TextoRico.MAX_GUARDADO)
         if (limpo.isEmpty() || limpo == atual.texto) return
         db.obraDao().salvarNota(
             atual.copy(
@@ -505,7 +552,16 @@ class ObraRepository(
             )
         )
         materializarSePlanilha(obraId)
+        db.obraDao().anotarMedicao(obraId, agora)
         SincronizadorDrive.agendarAgora(context)
+    }
+
+    /** As 3 versões anteriores ficam ao lado do arquivo (.v1 é a mais recente). Cópia: o original só sai na troca. */
+    private fun guardarVersaoAnterior(arq: File) {
+        if (!arq.isFile) return
+        fun v(n: Int) = File("${arq.path}.v$n")
+        for (n in 2 downTo 1) if (v(n).isFile) v(n).copyTo(v(n + 1), overwrite = true)
+        arq.copyTo(v(1), overwrite = true)
     }
 
     /** Atualiza o desenho e o título de uma nota de desenho existente, gravando o PNG com fsync. */
@@ -515,23 +571,28 @@ class ObraRepository(
         pngBytes: ByteArray,
         quadriculado: Boolean,
     ) = withContext(Dispatchers.IO) {
-        val arq = nota.desenhoCaminhoPng?.let(::File) ?: run {
-            val dirDesenhos = File(File(dirMidia, nota.obraId), "desenhos").apply { mkdirs() }
-            File(dirDesenhos, "desenho_${nota.id}.png")
+        // A linha de agora, não a de quando o editor abriu: a sincronização pode tê-la mudado entretanto.
+        val atual = db.obraDao().buscarNota(nota.id) ?: nota
+        val arq = atual.desenhoCaminhoPng?.let(::File) ?: run {
+            val dirDesenhos = File(File(dirMidia, atual.obraId), "desenhos").apply { mkdirs() }
+            File(dirDesenhos, "desenho_${atual.id}.png")
         }
         arq.parentFile?.mkdirs()
-        FileOutputStream(arq).use {
+        val novo = File(arq.path + ".tmp")
+        FileOutputStream(novo).use {
             it.write(pngBytes)
             it.fd.sync()
         }
+        guardarVersaoAnterior(arq)
+        java.nio.file.Files.move(novo.toPath(), arq.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
         val agora = RegrasLocal.agoraIsoUtc()
         db.obraDao().salvarNota(
-            nota.copy(
-                texto = titulo.trim().ifEmpty { nota.texto },
+            atual.copy(
+                texto = titulo.trim().ifEmpty { atual.texto },
                 desenhoCaminhoPng = arq.absolutePath,
                 desenhoQuadriculado = quadriculado,
                 atualizadoEm = agora,
-                versao = nota.versao + 1L,
+                versao = atual.versao + 1L,
                 driveMidiaFileId = "",
             )
         )
@@ -657,21 +718,29 @@ class ObraRepository(
         notaId: String? = existente.notaId,
     ) {
         val agora = RegrasLocal.agoraIsoUtc()
+        val editado = existente.copy(
+            categoriaId = categoriaId,
+            rotulo = rotulo,
+            marca = marca.trim(),
+            modelo = modelo.trim(),
+            referencia = referencia.trim(),
+            origem = if (fornecido) "fornecido" else "cliente",
+            medidaCorteCm = bridge.normalizarMedidaCm(medidaCorte),
+            observacao = observacao.trim(),
+            instalacao = instalacao.takeIf { it in RegrasObraNova.INSTALACOES || it == existente.instalacao }.orEmpty(),
+            notaId = notaId,
+            atualizadoEm = agora,
+            versao = existente.versao + 1L,
+        )
+        // Chegou uma mudança do outro aparelho com o formulário aberto: junta as duas.
+        val atual = db.obraDao().buscarEquipamento(existente.id)
         db.obraDao().salvarEquipamento(
-            existente.copy(
-                categoriaId = categoriaId,
-                rotulo = rotulo,
-                marca = marca.trim(),
-                modelo = modelo.trim(),
-                referencia = referencia.trim(),
-                origem = if (fornecido) "fornecido" else "cliente",
-                medidaCorteCm = bridge.normalizarMedidaCm(medidaCorte),
-                observacao = observacao.trim(),
-                instalacao = instalacao.takeIf { it in RegrasObraNova.INSTALACOES }.orEmpty(),
-                notaId = notaId,
-                atualizadoEm = agora,
-                versao = existente.versao + 1L,
-            )
+            if (atual == null || atual.versao == existente.versao) {
+                editado.copy(sincronizadaVersao = atual?.sincronizadaVersao ?: existente.sincronizadaVersao, baseJson = atual?.baseJson ?: existente.baseJson)
+            } else {
+                JuncaoDrive.juntarEquipamento(JuncaoDrive.baseDoEquipamento(existente), editado, atual)
+                    .copy(versao = atual.versao + 1L, sincronizadaVersao = atual.sincronizadaVersao, baseJson = atual.baseJson)
+            },
         )
         if (categoriaId == "tomada-bancada") {
             garantirTomadaSelecionadaECategoria(existente.obraId, agora)
@@ -709,17 +778,17 @@ class ObraRepository(
             db.categoriaDao().salvar(cat.copy(excluidoEm = null, atualizadoEm = agora, versao = cat.versao + 1))
         }
         val obra = db.obraDao().buscarPorId(obraId) ?: return
-        val atual = ItensObra(obra.itensJson).resposta("tomada-bancada")
-        if (atual.tem != true) {
-            val json = ItensObra(obra.itensJson).responder("tomada-bancada", atual.copy(tem = true))
-            db.obraDao().salvar(obra.copy(itensJson = json, soPlanilha = false, atualizadoEm = agora, versao = obra.versao + 1))
-        }
+        val vale = predioDe(obra)?.let { RegrasPredio.obraEfetiva(obra, it) } ?: obra
+        val atual = ItensObra(vale.itensJson).resposta("tomada-bancada")
+        if (atual.tem != true) responderItem(obraId, "tomada-bancada", atual.copy(tem = true))
     }
 
     /** Grava a resposta de um item do checklist. */
     suspend fun responderItem(obraId: String, itemId: String, resposta: Resposta) {
         val obra = db.obraDao().buscarPorId(obraId) ?: return
-        val json = ItensObra(obra.itensJson).responder(itemId, resposta)
+        // No apartamento, responder o mesmo que o prédio volta a segui-lo.
+        val propria = predioDe(obra)?.let { RegrasPredio.respostaPropria(resposta, ItensObra(it.itensJson).resposta(itemId)) } ?: resposta
+        val json = ItensObra(obra.itensJson).responder(itemId, propria)
         if (json == obra.itensJson) return
         db.obraDao().salvar(
             obra.copy(itensJson = json, soPlanilha = false, atualizadoEm = RegrasLocal.agoraIsoUtc(), versao = obra.versao + 1)
@@ -811,21 +880,68 @@ class ObraRepository(
         db.categoriaDao().salvarTodas(bridge.categoriasIniciais(agora))
     }
 
-    suspend fun adicionarApartamento(obraId: String, nome: String) {
-        // Não repete apartamento no mesmo prédio.
-        val existentes = db.obraDao().observarApartamentos(obraId).first()
-        if (existentes.any { it.nome.equals(nome.trim(), ignoreCase = true) }) return
+    /** Cria vários apartamentos de uma vez; lança `ErroPredio` sem criar nenhum se um nome não servir. */
+    suspend fun adicionarApartamentos(predioId: String, nomes: List<String>): List<ObraEntity> {
+        val dao = db.obraDao()
+        val predio = requireNotNull(dao.buscarPorId(predioId)?.takeIf { it.excluidoEm == null && it.tipo == "predio" && it.predioId == null }) {
+            "Esta obra não é um prédio."
+        }
+        val existentes = dao.listarApartamentosDoPredio(predioId).filter { it.excluidoEm == null }.map { it.nome }
+        val validos = RegrasPredio.validarNomes(nomes, existentes)
+        // Prédio que só existia na planilha passa a ser obra de verdade: é na pasta dele que ficam os apartamentos.
+        materializarSePlanilha(predio.id)
+        val novos = db.withTransaction { validos.map { novoApartamento(bridge.novoId(), predioId, it).also { a -> dao.salvar(a) } } }
+        SincronizadorDrive.agendarAgora(context)
+        return novos
+    }
+
+    /** Apartamento novo: uma obra sem nada próprio, ou seja, toda igual ao prédio. */
+    private fun novoApartamento(id: String, predioId: String, nome: String, criadoEm: String = RegrasLocal.agoraIsoUtc()) = ObraEntity(
+        id = id, nome = nome, fo = "", cliente = "", telefone = "", contato = "", material = "", espessura = "", morada = "",
+        dataVisita = "", tecnico = "", pormenores = "", tipo = "obra", estado = "em_obra", localizacaoLink = null, localizacaoLat = null,
+        localizacaoLon = null, localizacaoAviso = null, conferenciaRegua = null, conferenciaCentros = null, conferenciaRtForra = null,
+        conferenciaEquipamentos = null, conferenciaAcesso = null, conferenciaSolicitar = null, predioModoEquipamentos = "apartamento",
+        editadaAposConclusaoEm = null, concluidaEm = null, criadoEm = criadoEm, atualizadoEm = criadoEm, versao = 1L, excluidoEm = null,
+        cicloEm = criadoEm, origem = "android", predioId = predioId,
+    )
+
+    /** Até à 0.20 o apartamento era só um nome guardado no prédio: vira obra completa. Pode correr sempre. */
+    suspend fun converterApartamentosAntigos() {
+        val dao = db.obraDao()
+        for (a in dao.listarApartamentosAntigos()) {
+            db.withTransaction {
+                if (dao.buscarPorId(a.id) == null) dao.salvar(novoApartamento(a.id, a.obraId, a.nome, a.criadoEm))
+                // Só depois de existir a obra é que a linha antiga sai de cena (fica marcada, não apagada).
+                dao.salvarApartamento(a.copy(excluidoEm = RegrasLocal.agoraIsoUtc()))
+            }
+        }
+    }
+
+    /** Igual ao prédio, diferente (devolve o id da cópia própria, para editar) ou sem o equipamento. */
+    suspend fun marcarEquipamentoNoApartamento(aptoId: String, equipamentoId: String, modo: EquipamentoNoApartamento): String? {
+        val dao = db.obraDao()
+        val apto = dao.buscarPorId(aptoId) ?: return null
+        val original = dao.buscarEquipamento(equipamentoId)?.takeIf { it.excluidoEm == null && it.obraId == apto.predioId } ?: return null
+        val proprio = dao.listarEquipamentosDaObra(aptoId).firstOrNull { it.substituiId == equipamentoId }
         val agora = RegrasLocal.agoraIsoUtc()
-        db.obraDao().salvarApartamento(
-            ApartamentoEntity(
-                id = bridge.novoId(),
-                obraId = obraId,
-                nome = nome.trim(),
-                criadoEm = agora,
-                atualizadoEm = agora,
-                excluidoEm = null,
-            )
-        )
+        val ocultos = RegrasPredio.ocultos(apto).filter { it != equipamentoId } +
+            if (modo == EquipamentoNoApartamento.SEM_ELE) listOf(equipamentoId) else emptyList()
+        if (modo != EquipamentoNoApartamento.DIFERENTE) proprio?.let { excluirEquipamento(it) }
+        val copia = if (modo == EquipamentoNoApartamento.DIFERENTE && proprio == null) {
+            // Fotos e nota são do equipamento do prédio; o deste apartamento terá as suas.
+            original.copy(
+                id = bridge.novoId(), obraId = aptoId, substituiId = equipamentoId, notaId = null,
+                criadoEm = agora, atualizadoEm = agora, versao = 1L, sincronizadaVersao = 0L,
+            ).also { dao.salvarEquipamento(it) }
+        } else {
+            proprio
+        }
+        // Lê de novo: excluir o próprio já subiu a versão da obra.
+        dao.buscarPorId(aptoId)?.let {
+            dao.salvar(it.copy(equipamentosOcultosJson = org.json.JSONArray(ocultos).toString(), atualizadoEm = agora, versao = it.versao + 1L))
+        }
+        SincronizadorDrive.agendarAgora(context)
+        return copia?.id.takeIf { modo == EquipamentoNoApartamento.DIFERENTE }
     }
 
     suspend fun atualizarLegenda(fotoId: String, legenda: Legenda) {
@@ -842,18 +958,21 @@ class ObraRepository(
             runCatching { File(foto.caminhoLocal).delete() }
             foto.caminhoMiniatura?.let { runCatching { File(it).delete() } }
         }
+        val agora = RegrasLocal.agoraIsoUtc()
         if (foto.driveFileId.isNotBlank()) {
             db.exclusaoDriveDao().inserir(
                 ExclusaoDriveEntity(
                     id = UUID.randomUUID().toString(),
                     driveFileId = foto.driveFileId,
                     obraId = null,
-                    criadoEm = RegrasLocal.agoraIsoUtc(),
+                    criadoEm = agora,
                 )
             )
-            SincronizadorDrive.agendarAgora(context)
         }
-        db.obraDao().removerFotoDefinitiva(foto.id)
+        // Fica só a marca de excluída: sem ela, a foto voltava dos outros aparelhos.
+        db.obraDao().salvarFoto(foto.copy(excluidoEm = agora, atualizadoEm = agora))
+        tocarObra(foto.obraId, agora)
+        SincronizadorDrive.agendarAgora(context)
     }
 
     /** Notas são excluídas diretamente sem passar pela Lixeira. */
@@ -862,30 +981,34 @@ class ObraRepository(
         withContext(Dispatchers.IO) {
             atual.midiaCaminho?.takeIf { it.isNotBlank() }?.let { runCatching { File(it).delete() } }
         }
+        val agora = RegrasLocal.agoraIsoUtc()
         if (atual.driveMidiaFileId.isNotBlank()) {
             db.exclusaoDriveDao().inserir(
                 ExclusaoDriveEntity(
                     id = UUID.randomUUID().toString(),
                     driveFileId = atual.driveMidiaFileId,
                     obraId = null,
-                    criadoEm = RegrasLocal.agoraIsoUtc(),
+                    criadoEm = agora,
                 )
             )
-            SincronizadorDrive.agendarAgora(context)
         }
-        db.obraDao().removerNotaDefinitiva(notaId)
+        // Fica só a marca de excluída: sem ela, a nota voltava dos outros aparelhos.
+        db.obraDao().salvarNota(atual.copy(excluidoEm = agora, atualizadoEm = agora, versao = atual.versao + 1L))
+        tocarObra(atual.obraId, agora)
+        SincronizadorDrive.agendarAgora(context)
     }
 
     suspend fun moverObraParaLixeira(obra: ObraEntity) {
         val agora = RegrasLocal.agoraIsoUtc()
+        val rotulo = predioDe(obra)?.let { "${it.nome} · ${obra.nome}" } ?: obra.nome
         db.obraDao().salvar(obra.copy(excluidoEm = agora, atualizadoEm = agora, versao = obra.versao + 1))
         db.lixeiraDao().salvar(
             ItemLixeiraEntity(
                 itemId = obra.id,
                 tipo = "obra",
                 obraId = obra.id,
-                obraNome = obra.nome,
-                descricao = obra.nome,
+                obraNome = rotulo,
+                descricao = rotulo,
                 movidoEm = agora,
             )
         )
@@ -894,8 +1017,11 @@ class ObraRepository(
     suspend fun restaurarItemLixeira(item: ItemLixeiraEntity) {
         val agora = RegrasLocal.agoraIsoUtc()
         if (item.tipo == "obra") {
-            db.obraDao().buscarPorId(item.obraId)?.let {
-                db.obraDao().salvar(it.copy(excluidoEm = null, atualizadoEm = agora, cicloEm = agora, arquivadaEm = null))
+            val obra = db.obraDao().buscarPorId(item.obraId)
+            // Restaurar um apartamento traz também o prédio, senão ficaria sem lugar.
+            for (o in listOfNotNull(obra?.let { predioDe(it) }?.takeIf { it.excluidoEm != null }, obra)) {
+                db.obraDao().salvar(o.copy(excluidoEm = null, atualizadoEm = agora, cicloEm = agora, arquivadaEm = null))
+                db.lixeiraDao().remover(o.id)
             }
         }
         db.lixeiraDao().remover(item.itemId)
@@ -904,7 +1030,8 @@ class ObraRepository(
     /** Passa para a Lixeira somente obras inteiras que cumpriram o prazo e limpa resíduos não-obra. */
     suspend fun aplicarCiclo(diasNaLista: Long? = RegrasLocal.DIAS_NA_LISTA) {
         db.lixeiraDao().removerNaoObras()
-        db.obraDao().listarAtivas().forEach { obra ->
+        // O apartamento segue o prazo do prédio: nunca é arquivado nem vai para a Lixeira sozinho.
+        RegrasPredio.obrasSoltas(db.obraDao().listarAtivas()).forEach { obra ->
             when {
                 obra.cicloEm == null -> db.obraDao().salvar(obra.copy(cicloEm = RegrasLocal.agoraIsoUtc()))
                 RegrasLocal.vencida(obra.cicloEm, diasNaLista = diasNaLista, arquivadaEm = obra.arquivadaEm) -> moverObraParaLixeira(obra)
@@ -924,7 +1051,8 @@ class ObraRepository(
 
     /** Quanto espaço os itens escolhidos da Lixeira libertam. */
     suspend fun tamanhoNaLixeira(itens: List<ItemLixeiraEntity>): Long = withContext(Dispatchers.IO) {
-        val obrasInteiras = itens.filter { it.tipo == "obra" }.map { it.obraId }.toSet()
+        val obrasInteiras = itens.filter { it.tipo == "obra" }
+            .flatMap { i -> listOf(i.obraId) + db.obraDao().listarApartamentosDoPredio(i.obraId).map { it.id } }.toSet()
         obrasInteiras.sumOf { bytesDe(File(dirMidia, it)) } +
             itens.filter { it.tipo != "obra" && it.obraId !in obrasInteiras }.sumOf { item ->
                 val foto = db.obraDao().buscarFoto(item.itemId)
@@ -940,8 +1068,10 @@ class ObraRepository(
             for (item in itens) {
                 if (item.tipo == "obra") {
                     // Só apaga uma obra que continue na Lixeira.
-                    val alvo = db.obraDao().buscarPorId(item.obraId)
-                    if (alvo?.excluidoEm != null) {
+                    val escolhida = db.obraDao().buscarPorId(item.obraId)
+                    // Num prédio vão também os apartamentos: sem ele, não teriam onde aparecer.
+                    val alvos = if (escolhida?.excluidoEm == null) emptyList() else db.obraDao().listarApartamentosDoPredio(escolhida.id) + escolhida
+                    for (alvo in alvos) {
                         if (!alvo.soPlanilha || alvo.drivePastaId.isNotBlank()) {
                             db.exclusaoDriveDao().inserir(
                                 ExclusaoDriveEntity(
@@ -953,17 +1083,18 @@ class ObraRepository(
                             )
                             agendouDrive = true
                         }
-                        File(dirMidia, item.obraId).deleteRecursively()
+                        File(dirMidia, alvo.id).deleteRecursively()
                         with(db.obraDao()) {
-                            removerFotosDaObra(item.obraId)
-                            removerNotasDaObra(item.obraId)
-                            removerEquipamentosDaObra(item.obraId)
-                            removerVideosDaObra(item.obraId)
-                            removerApartamentosDaObra(item.obraId)
-                            removerDocumentosDaObra(item.obraId)
-                            removerFilaDaObra(item.obraId)
-                            removerDefinitivo(item.obraId)
+                            removerFotosDaObra(alvo.id)
+                            removerNotasDaObra(alvo.id)
+                            removerEquipamentosDaObra(alvo.id)
+                            removerVideosDaObra(alvo.id)
+                            removerApartamentosDaObra(alvo.id)
+                            removerDocumentosDaObra(alvo.id)
+                            removerFilaDaObra(alvo.id)
+                            removerDefinitivo(alvo.id)
                         }
+                        db.lixeiraDao().removerDaObra(alvo.id)
                     }
                     db.lixeiraDao().removerDaObra(item.obraId)
                 } else {

@@ -14,14 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -49,6 +41,7 @@ import de.arqueirover.obranobolso.core.OrganizacaoObras
 import de.arqueirover.obranobolso.core.RegrasLocal
 import de.arqueirover.obranobolso.data.ObraEntity
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.Vazio
 import de.arqueirover.obranobolso.ui.theme.FormaBotao
 
@@ -91,7 +84,7 @@ fun ArquivoScreen(
         Text(stringResource(R.string.arquivo_titulo), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.arquivo_explicacao), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (obras.isEmpty()) {
-            Vazio(Icons.Rounded.Archive, stringResource(R.string.arquivo_vazio), Modifier.weight(1f))
+            Vazio(Icones.Arquivo, stringResource(R.string.arquivo_vazio), Modifier.weight(1f))
             return@Column
         }
         BarraOrganizarObras(
@@ -112,14 +105,14 @@ fun ArquivoScreen(
                     shape = FormaBotao,
                     modifier = Modifier.defaultMinSize(minHeight = 40.dp),
                 ) {
-                    Icon(if (todasMarcadas) Icons.Rounded.Close else Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(if (todasMarcadas) Icones.Fechar else Icones.CertoDuplo, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
                     Text(stringResource(if (todasMarcadas) R.string.fotos_limpar_selecao else R.string.fotos_selecionar_todas))
                 }
                 Spacer(Modifier.weight(1f))
                 if (marcadas.isNotEmpty()) {
                     IconButton(onClick = { pedidoDesarquivar = marcadas }) {
-                        Icon(Icons.Rounded.Unarchive, contentDescription = stringResource(R.string.arquivo_desarquivar_n).replace("{n}", "${marcadas.size}"))
+                        Icon(Icones.ArquivoVolta, contentDescription = stringResource(R.string.arquivo_desarquivar_n).replace("{n}", "${marcadas.size}"))
                     }
                     Button(
                         onClick = { pedidoLixeira = marcadas },
@@ -127,7 +120,7 @@ fun ArquivoScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                         modifier = Modifier.defaultMinSize(minHeight = 40.dp),
                     ) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icones.Lixo, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
                         Text("${marcadas.size}")
                     }
@@ -135,7 +128,7 @@ fun ArquivoScreen(
             }
         }
         if (visiveisIds.isEmpty()) {
-            Vazio(Icons.Rounded.Archive, stringResource(R.string.lista_vazio), Modifier.weight(1f))
+            Vazio(Icones.Arquivo, stringResource(R.string.lista_vazio), Modifier.weight(1f))
             return@Column
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,7 +157,7 @@ fun ArquivoScreen(
                         Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (modoSelecao) {
                                 Icon(
-                                    if (marcada) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                    if (marcada) Icones.CaixaCheia else Icones.Caixa,
                                     contentDescription = null,
                                     tint = if (marcada) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp),
@@ -180,10 +173,10 @@ fun ArquivoScreen(
                             }
                             if (!modoSelecao) {
                                 IconButton(onClick = { pedidoDesarquivar = listOf(obra) }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.Unarchive, contentDescription = stringResource(R.string.arquivo_desarquivar))
+                                    Icon(Icones.ArquivoVolta, contentDescription = stringResource(R.string.arquivo_desarquivar))
                                 }
                                 IconButton(onClick = { pedidoLixeira = listOf(obra) }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.retificacao_mover_lixeira), tint = MaterialTheme.colorScheme.error)
+                                    Icon(Icones.Lixo, contentDescription = stringResource(R.string.retificacao_mover_lixeira), tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }

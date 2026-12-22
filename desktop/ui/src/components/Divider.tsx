@@ -27,6 +27,8 @@ export function Divisor({ rotulo, largura, min, max, mudar, redefinir, lado = "a
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
+        // Enquanto se arrasta, a barra segue o ponteiro sem animação.
+        document.documentElement.dataset.arrastando = "sim";
       }}
       onPointerMove={(e) => {
         if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) return;
@@ -38,6 +40,7 @@ export function Divisor({ rotulo, largura, min, max, mudar, redefinir, lado = "a
           mudar(fim - e.clientX);
         }
       }}
+      onLostPointerCapture={() => { delete document.documentElement.dataset.arrastando; }}
       onDoubleClick={redefinir}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft") mudar(largura - passo);

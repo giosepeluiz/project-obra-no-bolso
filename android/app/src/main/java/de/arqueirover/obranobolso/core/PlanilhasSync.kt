@@ -42,7 +42,7 @@ object PlanilhasSync {
         val token = if (cfg.contaGoogleEmail.isNullOrBlank()) {
             null
         } else {
-            runCatching { GoogleDriveAuth.solicitarAutorizacao(appCtx) }.getOrNull()
+            GoogleDriveAuth.tokenPlanilhas(appCtx, cfg.contaGoogleEmail) ?: runCatching { GoogleDriveAuth.solicitarAutorizacao(appCtx) }.getOrNull()
                 ?.let { it as? GoogleDriveAuth.ResultadoAutorizacao.Sucesso }?.accessToken
         }
         val db = AppDatabase.obter(appCtx)

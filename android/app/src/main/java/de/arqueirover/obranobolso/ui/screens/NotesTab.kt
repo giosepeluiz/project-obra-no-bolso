@@ -1,5 +1,13 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import de.arqueirover.obranobolso.core.TextoRico
+import de.arqueirover.obranobolso.ui.common.MenuSuspenso
+import de.arqueirover.obranobolso.ui.common.ToastBus
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -20,30 +28,12 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.NoteAlt
-import androidx.compose.material.icons.rounded.Notes
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -66,6 +56,7 @@ import de.arqueirover.obranobolso.core.Compartilhar
 import de.arqueirover.obranobolso.core.Midia
 import de.arqueirover.obranobolso.ui.common.BotaoWhatsApp
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.SeloDrive
 import de.arqueirover.obranobolso.ui.common.Vazio
 import de.arqueirover.obranobolso.ui.common.dataLegivel
@@ -79,23 +70,21 @@ fun NotasAba(
     fotos: List<FotoEntity>,
     nomes: Map<String, String>,
     acoes: AcoesGaleria,
-    onEditarTexto: (notaId: String, texto: String) -> Unit = { _, _ -> },
-    onEditarDesenho: (nota: NotaEntity, titulo: String, pngBytes: ByteArray, quadriculado: Boolean) -> Unit = { _, _, _, _ -> },
+    onEditar: (NotaEntity) -> Unit = {},
     onExcluirNotas: (List<NotaEntity>) -> Unit = {},
     onReordenar: (List<String>) -> Unit = {},
 ) {
     if (notas.isEmpty() && fotos.isEmpty()) {
-        Vazio(Icons.Rounded.Notes, stringResource(R.string.notas_vazio))
+        Vazio(Icones.Notas, stringResource(R.string.notas_vazio))
         return
     }
     var selecionando by remember { mutableStateOf(false) }
     val marcadas = remember { mutableStateListOf<String>() }
     var confirmarExclusao by remember { mutableStateOf(false) }
-    var editandoTexto by remember { mutableStateOf<NotaEntity?>(null) }
-    var rascunhoTexto by remember { mutableStateOf("") }
-    var confirmarEdicaoTexto by remember { mutableStateOf(false) }
-    var editandoDesenho by remember { mutableStateOf<NotaEntity?>(null) }
-    var rascunhoDesenho by remember { mutableStateOf<Triple<String, ByteArray, Boolean>?>(null) }
+    var menuDaNota by remember { mutableStateOf<String?>(null) }
+    val copiador = LocalClipboardManager.current
+    val vibrar = LocalHapticFeedback.current
+    val msgCopiado = stringResource(R.string.comum_copiado)
 
     if (notas.isNotEmpty()) {
         Row(
@@ -112,16 +101,16 @@ fun NotasAba(
                 Spacer(Modifier.weight(1f))
                 if (marcadas.isNotEmpty()) {
                     IconButton(onClick = { confirmarExclusao = true }) {
-                        Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.comum_excluir), tint = MaterialTheme.colorScheme.error)
+                        Icon(Icones.Lixo, contentDescription = stringResource(R.string.comum_excluir), tint = MaterialTheme.colorScheme.error)
                     }
                 }
                 IconButton(onClick = { selecionando = false; marcadas.clear() }) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.comum_cancelar))
+                    Icon(Icones.Fechar, contentDescription = stringResource(R.string.comum_cancelar))
                 }
             } else {
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { selecionando = true; marcadas.clear() }) {
-                    Icon(Icons.Rounded.CheckBox, contentDescription = stringResource(R.string.galeria_selecionar))
+                    Icon(Icones.CaixaCheia, contentDescription = stringResource(R.string.galeria_selecionar))
                 }
             }
         }
@@ -160,15 +149,19 @@ fun NotasAba(
                                     }
                                 }
                                 .pointerInput(nota.id, selecionando, ordemLocal.size) {
-                                    if (selecionando || ordemLocal.size <= 1) return@pointerInput
+                                    if (selecionando) return@pointerInput
+                                    var andou = 0f
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = {
+                                            andou = 0f
+                                            vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
                                             arrastandoId = nota.id
                                             deslocamentoArrasto = Offset.Zero
                                             baseCentroArrasto = limitesBlocos[nota.id]?.center ?: Offset.Zero
                                         },
                                         onDrag = { change, dragAmount ->
                                             change.consume()
+                                            andou += dragAmount.getDistance()
                                             deslocamentoArrasto += dragAmount
                                             val pontoAtual = baseCentroArrasto + deslocamentoArrasto
                                             val alvo = limitesBlocos.entries.firstOrNull { (outroId, rect) ->
@@ -191,7 +184,12 @@ fun NotasAba(
                                             val finalIds = ordemLocal.map { it.id }
                                             arrastandoId = null
                                             deslocamentoArrasto = Offset.Zero
-                                            onReordenar(finalIds)
+                                            // Segurar e soltar no mesmo lugar abre o menu; arrastar muda a ordem.
+                                            if (andou < viewConfiguration.touchSlop) {
+                                                if (nota.texto.isNotBlank()) menuDaNota = nota.id
+                                            } else {
+                                                onReordenar(finalIds)
+                                            }
                                         },
                                         onDragCancel = {
                                             arrastandoId = null
@@ -203,13 +201,13 @@ fun NotasAba(
                             onAlternarMarcacao = {
                                 if (marcada) marcadas.remove(nota.id) else marcadas.add(nota.id)
                             },
-                            onEditar = {
-                                if (nota.tipo == "desenho") {
-                                    editandoDesenho = nota
-                                } else {
-                                    rascunhoTexto = nota.texto
-                                    editandoTexto = nota
-                                }
+                            onEditar = { onEditar(nota) },
+                            menuAberto = menuDaNota == nota.id,
+                            onFecharMenu = { menuDaNota = null },
+                            // Copia só o texto; as quebras de linha ficam e o título leva uma linha em branco.
+                            onCopiar = {
+                                copiador.setText(AnnotatedString(TextoRico.semFormato(nota.texto)))
+                                ToastBus.sucesso(msgCopiado)
                             },
                         )
                     }
@@ -231,68 +229,6 @@ fun NotasAba(
             onFechar = { confirmarExclusao = false },
         )
     }
-
-    editandoTexto?.let { alvo ->
-        if (confirmarEdicaoTexto) {
-            DuplaConfirmacao(
-                pergunta = stringResource(R.string.notas_confirmar_editar),
-                onConfirmar = {
-                    confirmarEdicaoTexto = false
-                    onEditarTexto(alvo.id, rascunhoTexto.trim())
-                    editandoTexto = null
-                },
-                onFechar = { confirmarEdicaoTexto = false },
-            )
-        }
-        AlertDialog(
-            onDismissRequest = { editandoTexto = null },
-            title = { Text(stringResource(R.string.comum_editar)) },
-            text = {
-                OutlinedTextField(
-                    value = rascunhoTexto,
-                    onValueChange = { rascunhoTexto = it.take(5000) },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                Button(
-                    shape = FormaBotao,
-                    enabled = rascunhoTexto.isNotBlank(),
-                    onClick = { confirmarEdicaoTexto = true },
-                ) { Text(stringResource(R.string.comum_confirmar)) }
-            },
-            dismissButton = { TextButton(onClick = { editandoTexto = null }) { Text(stringResource(R.string.comum_cancelar)) } },
-        )
-    }
-
-    editandoDesenho?.let { alvo ->
-        val fundo = remember(alvo.desenhoCaminhoPng) { alvo.desenhoCaminhoPng?.let(BitmapFactory::decodeFile) }
-        rascunhoDesenho?.let { (tit, bytes, quad) ->
-            DuplaConfirmacao(
-                pergunta = stringResource(R.string.notas_confirmar_editar),
-                onConfirmar = {
-                    onEditarDesenho(alvo, tit, bytes, quad)
-                    rascunhoDesenho = null
-                    editandoDesenho = null
-                },
-                onFechar = { rascunhoDesenho = null },
-            )
-        }
-        Dialog(onDismissRequest = { editandoDesenho = null }) {
-            Card {
-                Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-                    CanvasDesenhoAndroid(
-                        tituloInicial = alvo.texto,
-                        quadriculadoInicial = alvo.desenhoQuadriculado,
-                        fundoInicial = fundo,
-                        onSalvar = { tit, bytes, quad -> rascunhoDesenho = Triple(tit, bytes, quad) },
-                    )
-                    TextButton(onClick = { editandoDesenho = null }) { Text(stringResource(R.string.comum_cancelar)) }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -305,12 +241,15 @@ private fun BlocoNota(
     modifier: Modifier = Modifier,
     onAlternarMarcacao: () -> Unit,
     onEditar: () -> Unit,
+    menuAberto: Boolean = false,
+    onFecharMenu: () -> Unit = {},
+    onCopiar: () -> Unit = {},
 ) {
     val (icone, tipo) = when {
-        n.tipo == "audio" -> Icons.Rounded.Mic to R.string.notas_gravacao_audio
-        n.tipo == "video" -> Icons.Rounded.Videocam to R.string.notas_gravacao_video
-        n.tipo == "desenho" -> Icons.Rounded.Draw to R.string.notas_tipo_desenho
-        else -> Icons.Rounded.NoteAlt to R.string.notas_tipo_nota
+        n.tipo == "audio" -> Icones.Mic to R.string.notas_gravacao_audio
+        n.tipo == "video" -> Icones.Video to R.string.notas_gravacao_video
+        n.tipo == "desenho" -> Icones.Desenho to R.string.notas_tipo_desenho
+        else -> Icones.Nota to R.string.notas_tipo_nota
     }
     val editavel = n.tipo == "nota" || n.tipo == "alerta" || n.tipo == "solicitar_cliente" || n.tipo == "desenho"
     Card(
@@ -323,6 +262,13 @@ private fun BlocoNota(
             .fillMaxWidth()
             .let { if (selecionando) it.clickable(onClick = onAlternarMarcacao) else it },
     ) {
+        MenuSuspenso(expanded = menuAberto, onDismissRequest = onFecharMenu) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.texto_copiar)) },
+                leadingIcon = { Icon(Icones.Copiar, contentDescription = null) },
+                onClick = { onFecharMenu(); onCopiar() },
+            )
+        }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(icone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -334,17 +280,17 @@ private fun BlocoNota(
                 )
                 if (selecionando) {
                     Icon(
-                        if (marcada) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        if (marcada) Icones.CertoCheio else Icones.Circulo,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 } else if (editavel) {
                     IconButton(onClick = onEditar) {
-                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.comum_editar))
+                        Icon(Icones.Lapis, contentDescription = stringResource(R.string.comum_editar))
                     }
                 }
             }
-            if (n.texto.isNotEmpty()) Text(n.texto, style = MaterialTheme.typography.bodyMedium)
+            if (n.texto.isNotEmpty()) TextoFormatado(n.texto)
             n.desenhoCaminhoPng?.let { caminho ->
                 var ampliado by remember(caminho) { mutableStateOf(false) }
                 val imagem = remember(caminho, n.atualizadoEm) { BitmapFactory.decodeFile(caminho)?.asImageBitmap() }
@@ -387,7 +333,7 @@ private fun BlocoNota(
                     SeloDrive(estadoDriveDeNota(n.sincronizadaVersao, n.versao, temArquivo, n.driveMidiaFileId))
                 }
                 if (!selecionando) {
-                    BotaoWhatsApp(texto = n.texto) { contexto ->
+                    BotaoWhatsApp(texto = TextoRico.semFormato(n.texto)) { contexto ->
                         val anexo = n.midiaCaminho ?: n.desenhoCaminhoPng
                         listOfNotNull(anexo?.let { Compartilhar.copiaDeArquivo(contexto, it, Midia.nomeBase("", "Nota", n.criadaEm)) })
                     }

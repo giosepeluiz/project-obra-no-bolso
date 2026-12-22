@@ -730,7 +730,8 @@ object LeitorPlanilha {
 
         val linhas = abasLidas.flatMap { extrairObrasDaAba(it) }
         val filtradas = filtrarLinhasAgenda(linhas, hoje, tecnicoLimpo, anoPadrao)
-        val existentes = db.obraDao().listarAtivas()
+        // Os apartamentos ficam de fora: a linha da planilha é do prédio.
+        val existentes = db.obraDao().listarAtivas().filter { it.predioId == null }
         var importadas = 0
 
         for (linha in filtradas) {

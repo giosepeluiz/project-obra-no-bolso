@@ -210,3 +210,16 @@ main > * {
 /* Rolagem sem barra visível (as abas da obra usam setas e a roda do mouse). */
 .sem-barra { scrollbar-width: none; }
 .sem-barra::-webkit-scrollbar { display: none; }
+
+/* Nota escrita: título, subtítulo, parágrafos e listas, iguais ao ler e ao editar. */
+.texto-rico > div { min-height: 1.5em; line-height: 1.5; }
+.texto-rico > [data-e="T"] { font-size: 1.6em; font-weight: 700; line-height: 1.25; margin-bottom: 0.3em; }
+.texto-rico > [data-e="S"] { font-size: 1.25em; font-weight: 600; line-height: 1.3; margin-bottom: 0.2em; }
+.texto-rico > [data-lista] { padding-left: 1.9em; text-indent: -1.4em; }
+
+/* Painel de ferramentas: abre a partir do botão. */
+.painel-dock { animation: surgir 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Barras laterais: abrem e recolhem deslizando (a opção "desativar animações" deixa a seco). */
+.barra-lateral { transition: width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), margin 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease; }
+[data-arrastando] .barra-lateral { transition: none; }

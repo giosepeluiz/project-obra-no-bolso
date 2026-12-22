@@ -1,20 +1,24 @@
 // Relatório da obra: só leitura. O que está vazio não aparece.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { FileDown, Printer } from "lucide-react";
+import { IcoDocumentoBaixa, IcoImprimir } from "../icons";
 import type { CategoriaEquipamento, IdiomaApp, ItemChecklist, ItemConferenciaConfig, Obra } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { nomeDoItem } from "../checklist";
 import { SECOES, secaoDe } from "./applianceGroups";
 import { INSTALACOES, chaveInstalacao } from "./jobFields";
 import { nomeEquipamento } from "./applianceName";
+import { diferencas } from "../data/building";
 import { legendaAssinaturaCliente } from "./ReviewPanel";
 import { itensConferenciaVisiveis } from "../reviewItems";
 import { nomeDoCampo, useRotuloCodigo } from "../jobLabel";
+import { TextoFormatado } from "./RichText";
 import { botaoPrimario } from "./ui";
 
 interface Props {
   obra: Obra;
+  /** Num prédio: os apartamentos e o que cada um tem de diferente. */
+  apartamentos?: Obra[];
   idioma: IdiomaApp;
   categorias: CategoriaEquipamento[];
   itens: ItemChecklist[];
@@ -84,7 +88,7 @@ export function Relatorio(p: Props) {
   const confNovosPreenchidos = itensNovaConf.filter(([id]) => confMapa[id] !== undefined);
   const conferencia = CONFERENCIAS.filter(([chave]) => obra.review[chave]);
   const assinaturaUrl = obra.review.clientSignature ?? null;
-  const chave = [...fotos.map((f) => f.id), ...notas.map((n) => n.drawing?.png ?? "")].join();
+  const chave = [...fotos.map((f) => f.id), ...notas.map((n) => (n.drawing ? n.drawing.png + n.updatedAt : ""))].join();
 
   useEffect(() => {
     let atual = true;
@@ -207,6 +211,19 @@ export function Relatorio(p: Props) {
       {itensRespondidos("bancada")}
       {itensRespondidos("logistica")}
 
+      {p.apartamentos && p.apartamentos.length > 0 && (
+        <Secao titulo={t("aba.predio")}>
+          <ul className="space-y-1">
+            {p.apartamentos.map((a) => (
+              <li key={a.id} className="flex break-inside-avoid gap-4 border-b border-[#E7EAEE] pb-1 text-[13px]">
+                <span className="w-32 shrink-0 font-semibold break-words">{a.details.name.value}</span>
+                <span className="min-w-0 break-words">{diferencas(a, obra, p.itens, t).join(" · ") || t("predio.igual")}</span>
+              </li>
+            ))}
+          </ul>
+        </Secao>
+      )}
+
       {(confNovosPreenchidos.length > 0 || conferencia.length > 0 || assinaturaUrl) && (
         <Secao titulo={t("conferencia.titulo")}>
           {confNovosPreenchidos.length > 0 ? (
@@ -246,11 +263,11 @@ export function Relatorio(p: Props) {
         <Secao titulo={t("notas.titulo")}>
           {notas.map((n) => (
             <div key={n.id} className="break-inside-avoid border-b border-[#E7EAEE] pb-2">
-              <p className="text-[13px] whitespace-pre-line">
+              <div className="text-[13px]" style={{ "--color-foreground": "#15191E" } as CSSProperties}>
                 {n.type === "alert" && <strong>{t("notas.tipo_alerta")}: </strong>}
                 {n.type === "request_client" && <strong>{t("notas.tipo_solicitar")}: </strong>}
-                {n.text || (n.media ? t(n.type === "audio" ? "notas.gravacao_audio" : "notas.gravacao_video") : n.type === "drawing" ? t("notas.tipo_desenho") : "")}
-              </p>
+                <TextoFormatado texto={n.text || (n.media ? t(n.type === "audio" ? "notas.gravacao_audio" : "notas.gravacao_video") : n.type === "drawing" ? t("notas.tipo_desenho") : "")} />
+              </div>
               {n.drawing && imagens[n.drawing.png] && <img src={imagens[n.drawing.png]} alt={n.text} className="mt-1 max-h-80 rounded border border-[#D6DAE0]" />}
               <p className="text-[10px] text-[#5B6675]">{formatarDataHora(n.createdAt, idioma)}</p>
             </div>
@@ -280,7 +297,7 @@ export function Relatorio(p: Props) {
       <div className="flex flex-wrap items-center justify-end gap-2">
         {aviso && <p role="status" className="mr-auto text-xs text-[var(--color-muted-foreground)]">{aviso}</p>}
         <button type="button" disabled={!pronto} onClick={() => window.print()} className={botao}>
-          <Printer className="h-4 w-4" aria-hidden="true" />
+          <IcoImprimir className="h-4 w-4" aria-hidden="true" />
           {t("relatorio.imprimir")}
         </button>
         <button
@@ -292,7 +309,7 @@ export function Relatorio(p: Props) {
           }}
           className={botao}
         >
-          <FileDown className="h-4 w-4" aria-hidden="true" />
+          <IcoDocumentoBaixa className="h-4 w-4" aria-hidden="true" />
           {t("relatorio.exportar_pdf")}
         </button>
       </div>

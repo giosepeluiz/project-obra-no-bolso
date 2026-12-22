@@ -4,9 +4,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::model::{
-    agora_utc_iso, parse_utc, Anexo, CampoVersionado, ChaveConfig, ConfigSincronizada,
-    ContagensObra, DadosObra, Equipamento, EquipamentoSnapshot, Foto, IndiceGeral, Localizacao,
-    MotivoHistorico, Nota, Obra, ResumoObraIndice, VideoAcesso, ESQUEMA_ATUAL,
+    EstadoObra, agora_utc_iso, parse_utc, Anexo, CampoVersionado, ChaveConfig, ConfigSincronizada,
+    ContagensObra, DadosObra, Equipamento, EntradaHistorico, EquipamentoSnapshot, Foto, IndiceGeral, Localizacao,
+    MotivoHistorico, Nota, Obra, ResumoObraIndice, TipoNota, VideoAcesso, ESQUEMA_ATUAL,
 };
 use crate::rules::job::{atualizar_equipamento_com_historico, editar_nota_com_historico};
 
@@ -61,7 +61,7 @@ pub fn merge_campo_texto(
         if !ja_no_historico {
             vencedor.historico.insert(
                 0,
-                crate::model::EntradaHistorico {
+                EntradaHistorico {
                     versao: perdedor.versao,
                     valor: perdedor.valor,
                     atualizado_em: perdedor.atualizado_em,
@@ -71,11 +71,135 @@ pub fn merge_campo_texto(
             );
             vencedor.historico.truncate(3);
         }
+    } else {
+        unir_historico(&mut vencedor.historico, &perdedor.historico);
     }
     vencedor
 }
 
+/// Junta dois textos escritos ao mesmo tempo, como o git: o que só um mudou vale; se os dois mudaram,
+/// fica o texto de quem vence e, no fim, as linhas novas do outro. `base` é o texto antes das mudanças.
+pub fn juntar_texto(base: &str, vence: &str, outro: &str) -> String {
+    if vence == outro || outro == base || vence.contains(outro) {
+        return vence.to_string();
+    }
+    if vence == base || outro.contains(vence) {
+        return outro.to_string();
+    }
+    let linhas = |t: &str| t.lines().map(|l| l.trim().to_string()).collect::<Vec<_>>();
+    let (na_base, no_vence) = (linhas(base), linhas(vence));
+    let mut fim = vence.trim_end().to_string();
+    for l in linhas(outro) {
+        if !l.is_empty() && !na_base.contains(&l) && !no_vence.contains(&l) {
+            fim.push('\n');
+            fim.push_str(&l);
+        }
+    }
+    fim
+}
+
+/// Junta dois históricos e fica com as 3 versões mais novas.
+fn unir_historico<T: Clone + PartialEq>(meu: &mut Vec<EntradaHistorico<T>>, outro: &[EntradaHistorico<T>]) {
+    for h in outro {
+        if !meu.contains(h) {
+            meu.push(h.clone());
+        }
+    }
+    meu.sort_by(|a, b| (b.versao, &b.atualizado_em).cmp(&(a.versao, &a.atualizado_em)));
+    meu.truncate(3);
+}
+
+/// Como [`merge_campo_texto`], para texto livre: se os dois lados mudaram a partir do mesmo texto, junta-os.
+fn merge_campo_livre(local: &CampoVersionado<String>, remoto: &CampoVersionado<String>) -> CampoVersionado<String> {
+    let mut m = merge_campo_texto(local, remoto);
+    let igual = |h: &EntradaHistorico<String>, versao: u64, valor: &str, em: &str| h.versao == versao && h.valor == valor && h.atualizado_em == em;
+    let descende = |a: &CampoVersionado<String>, b: &CampoVersionado<String>| {
+        a.historico.iter().any(|h| igual(h, b.versao, &b.valor, &b.atualizado_em))
+    };
+    if local.valor == remoto.valor || descende(local, remoto) || descende(remoto, local) {
+        return m;
+    }
+    let base = local.historico.iter().find(|h| remoto.historico.iter().any(|r| igual(r, h.versao, &h.valor, &h.atualizado_em)));
+    if let Some(base) = base {
+        let outro = if m.valor == local.valor { &remoto.valor } else { &local.valor };
+        let junto = juntar_texto(&base.valor, &m.valor, outro);
+        if junto != m.valor {
+            m.historico.insert(0, EntradaHistorico {
+                versao: m.versao,
+                valor: std::mem::replace(&mut m.valor, junto),
+                atualizado_em: m.atualizado_em.clone(),
+                atualizado_por: m.atualizado_por.clone(),
+                motivo: MotivoHistorico::Conflito,
+            });
+            m.historico.truncate(3);
+            m.versao += 1;
+        }
+    }
+    m
+}
+
+/// Como estava na última sincronização. Sem nada no histórico desde então, o conteúdo não mudou aqui
+/// (a versão também sobe ao trocar a ordem das notas). Nunca sincronizado não tem base.
+fn base_comum<T: Clone>(historico: &[EntradaHistorico<T>], sincronizada: u64, atual: &T) -> Option<T> {
+    match historico.iter().find(|h| h.versao == sincronizada) {
+        Some(h) => Some(h.valor.clone()),
+        None => (sincronizada > 0 && historico.iter().all(|h| h.versao < sincronizada)).then(|| atual.clone()),
+    }
+}
+
+/// Os dois lados mudaram depois da última sincronização daqui?
+fn mudaram_os_dois(versao_local: u64, sincronizada: u64, versao_remota: u64) -> bool {
+    versao_local > sincronizada && versao_remota > sincronizada
+}
+
+/// Os campos de um equipamento que a pessoa edita.
+pub fn retrato(e: &Equipamento) -> EquipamentoSnapshot {
+    EquipamentoSnapshot {
+        categoria: e.categoria.clone(),
+        rotulo: e.rotulo.clone(),
+        marca: e.marca.clone(),
+        modelo: e.modelo.clone(),
+        referencia: e.referencia.clone(),
+        instalacao: e.instalacao.clone(),
+        origem: e.origem,
+        medida_corte: e.medida_corte.clone(),
+        observacao: e.observacao.clone(),
+    }
+}
+
+/// Junta um equipamento mudado nos dois lados. O produto (tipo, marca, modelo, referência e medida)
+/// vai inteiro de um lado só, para nunca misturar a medida de um com o modelo do outro. Se os dois
+/// trocaram o produto, o que não ficou aparece na observação, com "≠": a pedra é cortada por essa medida.
+pub fn juntar_equipamento(base: &EquipamentoSnapshot, vence: &EquipamentoSnapshot, outro: &EquipamentoSnapshot) -> EquipamentoSnapshot {
+    fn produto(e: &EquipamentoSnapshot) -> [&String; 6] {
+        [&e.categoria, &e.rotulo, &e.marca, &e.modelo, &e.referencia, &e.medida_corte]
+    }
+    let mut m = if produto(vence) == produto(base) { outro.clone() } else { vence.clone() };
+    m.instalacao = if vence.instalacao == base.instalacao { outro.instalacao.clone() } else { vence.instalacao.clone() };
+    m.origem = if vence.origem == base.origem { outro.origem } else { vence.origem };
+    m.observacao = juntar_texto(&base.observacao, &vence.observacao, &outro.observacao);
+    if produto(vence) != produto(base) && produto(outro) != produto(base) && produto(vence) != produto(outro) {
+        let nome = [&outro.marca, &outro.modelo, &outro.referencia, &outro.medida_corte];
+        let nome = nome.into_iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(" ");
+        if !nome.is_empty() {
+            m.observacao = format!("{}\n≠ {nome}", m.observacao).trim().to_string();
+        }
+    }
+    m
+}
+
 /// Merge determinístico e comutativo de uma lista de notas com marcas de exclusão (`T-025`, `T-026`, `T-050`).
+pub fn nota_remota_vence(local: &Nota, remota: &Nota) -> bool {
+    candidato_vence(
+        remota.versao,
+        &remota.atualizado_em,
+        &remota.atualizado_por,
+        local.versao,
+        &local.atualizado_em,
+        &local.atualizado_por,
+    )
+}
+
 pub fn merge_notas(local: &[Nota], remoto: &[Nota]) -> Vec<Nota> {
     let mut mapa: HashMap<String, Nota> = HashMap::new();
     for n in local {
@@ -113,7 +237,20 @@ pub fn merge_notas(local: &[Nota], remoto: &[Nota]) -> Vec<Nota> {
                     vencedor.excluido_em = exclusao;
                 }
 
-                if vencedor.texto != perdedor.texto {
+                let base = base_comum(&l.historico, l.sincronizada_versao, &l.texto);
+                let escrita = matches!(l.tipo, TipoNota::Nota | TipoNota::SolicitarCliente | TipoNota::Alerta);
+                unir_historico(&mut vencedor.historico, &perdedor.historico);
+                if let Some(base) = base.filter(|_| {
+                    escrita && vencedor.excluido_em.is_none() && mudaram_os_dois(l.versao, l.sincronizada_versao, r.versao)
+                }) {
+                    let junto = juntar_texto(&base, &vencedor.texto, &perdedor.texto);
+                    if junto != vencedor.texto {
+                        let em = l.atualizado_em.clone().max(r.atualizado_em.clone());
+                        let por = vencedor.atualizado_por.clone();
+                        vencedor.versao = l.versao.max(r.versao);
+                        editar_nota_com_historico(&mut vencedor, junto, &por, &em, MotivoHistorico::Conflito);
+                    }
+                } else if vencedor.texto != perdedor.texto {
                     let ja = vencedor.historico.iter().any(|h| {
                         h.valor == perdedor.texto && h.atualizado_por == perdedor.atualizado_por
                     });
@@ -184,6 +321,8 @@ pub fn merge_equipamentos(local: &[Equipamento], remoto: &[Equipamento]) -> Vec<
                     vencedor.excluido_em = l.excluido_em.clone().or_else(|| r.excluido_em.clone());
                 }
 
+                vencedor.substitui_id = l.substitui_id.clone().or_else(|| r.substitui_id.clone());
+
                 // Une fotos sem perder nenhuma captura
                 for f in &perdedor.fotos {
                     if !vencedor.fotos.contains(f) {
@@ -192,28 +331,26 @@ pub fn merge_equipamentos(local: &[Equipamento], remoto: &[Equipamento]) -> Vec<
                 }
                 vencedor.fotos.sort();
 
-                if vencedor.marca != perdedor.marca || vencedor.modelo != perdedor.modelo {
-                    let snap_vencedor = EquipamentoSnapshot {
-                        categoria: vencedor.categoria.clone(),
-                        rotulo: vencedor.rotulo.clone(),
-                        marca: vencedor.marca.clone(),
-                        modelo: vencedor.modelo.clone(),
-                        referencia: vencedor.referencia.clone(),
-                        instalacao: vencedor.instalacao.clone(),
-                        origem: vencedor.origem,
-                        medida_corte: vencedor.medida_corte.clone(),
-                        observacao: vencedor.observacao.clone(),
+                unir_historico(&mut vencedor.historico, &perdedor.historico);
+                let (rv, rp) = (retrato(&vencedor), retrato(&perdedor));
+                if rv != rp {
+                    let conflito = mudaram_os_dois(l.versao, l.sincronizada_versao, r.versao);
+                    let base = base_comum(&l.historico, l.sincronizada_versao, &retrato(l));
+                    let perdida = EntradaHistorico {
+                        versao: perdedor.versao,
+                        valor: rp.clone(),
+                        atualizado_em: perdedor.atualizado_em.clone(),
+                        atualizado_por: perdedor.atualizado_por.clone(),
+                        motivo: if conflito { MotivoHistorico::Conflito } else { MotivoHistorico::Edicao },
                     };
-                    vencedor.marca = perdedor.marca.clone();
-                    vencedor.modelo = perdedor.modelo.clone();
-                    atualizar_equipamento_com_historico(
-                        &mut vencedor,
-                        snap_vencedor,
-                        &perdedor.atualizado_por,
-                        &perdedor.atualizado_em,
-                        MotivoHistorico::Conflito,
-                    );
-                    vencedor.versao = l.versao.max(r.versao);
+                    unir_historico(&mut vencedor.historico, &[perdida]);
+                    let junto = base.filter(|_| conflito && vencedor.excluido_em.is_none()).map(|b| juntar_equipamento(&b, &rv, &rp));
+                    if let Some(junto) = junto.filter(|j| *j != rv) {
+                        let em = l.atualizado_em.clone().max(r.atualizado_em.clone());
+                        let por = vencedor.atualizado_por.clone();
+                        vencedor.versao = l.versao.max(r.versao);
+                        atualizar_equipamento_com_historico(&mut vencedor, junto, &por, &em, MotivoHistorico::Conflito);
+                    }
                 }
 
                 mapa.insert(vencedor.id.clone(), vencedor);
@@ -278,6 +415,7 @@ pub fn merge_config(local: &ConfigSincronizada, remoto: &ConfigSincronizada) -> 
         ),
         intervalo_base_min: merge_opcional(&local.intervalo_base_min, &remoto.intervalo_base_min),
         dias_arquivo: merge_opcional(&local.dias_arquivo, &remoto.dias_arquivo),
+        ordem_apartamentos: merge_opcional(&local.ordem_apartamentos, &remoto.ordem_apartamentos),
         categorias_equipamento: merge_chave_config(
             &local.categorias_equipamento,
             &remoto.categorias_equipamento,
@@ -455,7 +593,7 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
         espessura: merge_campo_texto(&local.dados.espessura, &remoto.dados.espessura),
         frentes: merge_campo_texto(&local.dados.frentes, &remoto.dados.frentes),
         instalacao: merge_campo_texto(&local.dados.instalacao, &remoto.dados.instalacao),
-        pormenores: merge_campo_texto(&local.dados.pormenores, &remoto.dados.pormenores),
+        pormenores: merge_campo_livre(&local.dados.pormenores, &remoto.dados.pormenores),
         data_visita: merge_campo_texto(&local.dados.data_visita, &remoto.dados.data_visita),
         tecnico: merge_campo_texto(&local.dados.tecnico, &remoto.dados.tecnico),
         morada: merge_campo_texto(&local.dados.morada, &remoto.dados.morada),
@@ -481,13 +619,16 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
     for n in &mut notas {
         let l_match = local.notas.iter().find(|x| x.id == n.id);
         let r_match = remoto.notas.iter().find(|x| x.id == n.id);
-        n.drive_midia_file_id = l_match
+        // O arquivo e o estado de envio vêm do lado cuja nota ficou (um desenho editado é outro arquivo).
+        let (fica, outra) = match (l_match, r_match) {
+            (Some(l), Some(r)) if nota_remota_vence(l, r) => (Some(r), Some(l)),
+            (None, r) => (r, None),
+            (l, r) => (l, r),
+        };
+        n.drive_midia_file_id = fica
             .and_then(|x| x.drive_midia_file_id.clone())
-            .or_else(|| r_match.and_then(|x| x.drive_midia_file_id.clone()));
-        n.sincronizada_versao = l_match
-            .map(|x| x.sincronizada_versao)
-            .unwrap_or(0)
-            .max(r_match.map(|x| x.sincronizada_versao).unwrap_or(0));
+            .or_else(|| outra.and_then(|x| x.drive_midia_file_id.clone()));
+        n.sincronizada_versao = fica.map_or(0, |x| x.sincronizada_versao);
     }
 
     let mut equipamentos = merge_equipamentos(&local.equipamentos, &remoto.equipamentos);
@@ -512,9 +653,29 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
     }
 
     let mut itens = local.itens.clone();
+    // Resposta retirada (voltar ao do prédio) não pode reaparecer pela cópia antiga do outro lado.
+    let local_ja_viu_remoto = local.sincronizada_versao >= remoto.versao;
+    let local_sem_edicao = local.versao <= local.sincronizada_versao;
+    if remoto_mais_novo && local_sem_edicao {
+        itens.respostas.clone_from(&remoto.itens.respostas);
+    }
     for (k, v) in &remoto.itens.respostas {
-        if !itens.respostas.contains_key(k) || remoto_mais_novo {
+        if (!itens.respostas.contains_key(k) && !local_ja_viu_remoto) || remoto_mais_novo {
             itens.respostas.insert(k.clone(), v.clone());
+        }
+    }
+    // Item a item, quando se sabe a hora: a resposta (ou a retirada dela) mais nova vale.
+    let horas: std::collections::BTreeSet<_> = local.itens.respondido_em.keys().chain(remoto.itens.respondido_em.keys()).collect();
+    for k in horas {
+        let (l, r) = (local.itens.respondido_em.get(k), remoto.itens.respondido_em.get(k));
+        // No mesmo segundo, decide a obra mais nova.
+        let vence = if r > l || (r == l && remoto_mais_novo) { &remoto.itens } else { &local.itens };
+        match vence.respostas.get(k) {
+            Some(v) => itens.respostas.insert(k.clone(), v.clone()),
+            None => itens.respostas.remove(k),
+        };
+        if let Some(em) = l.max(r) {
+            itens.respondido_em.insert(k.clone(), em.clone());
         }
     }
 
@@ -536,8 +697,13 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
     Obra {
         esquema: local.esquema.max(remoto.esquema),
         id: local.id.clone(),
-        tipo: local.tipo,
-        estado: if remoto_mais_novo { remoto.estado } else { local.estado },
+        // Obra que virou prédio no outro aparelho.
+        tipo: if remoto_mais_novo { remoto.tipo } else { local.tipo },
+        // Uma obra só anda para a frente: concluída num aparelho não volta por uma mudança feita noutro.
+        estado: [EstadoObra::Concluida, EstadoObra::EmObra]
+            .into_iter()
+            .find(|e| local.estado == *e || remoto.estado == *e)
+            .unwrap_or(local.estado),
         origem: local.origem.clone(),
         criado_em: if local.criado_em <= remoto.criado_em { local.criado_em.clone() } else { remoto.criado_em.clone() },
         atualizado_em,
@@ -552,12 +718,24 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
         acesso_nota_ids,
         conferencia,
         itens,
-        predio: local.predio.clone().or_else(|| remoto.predio.clone()),
+        // Lista antiga de apartamentos ainda por converter do outro lado: não se perde.
+        predio: match (&local.predio, &remoto.predio) {
+            (Some(l), Some(r)) if l.apartamentos.is_empty() => {
+                Some(crate::model::Predio { apartamentos: r.apartamentos.clone(), ..l.clone() })
+            }
+            (l, r) => l.clone().or_else(|| r.clone()),
+        },
         anexos: merge_anexos(&local.anexos, &remoto.anexos),
-        conclusao: if remoto_mais_novo && remoto.conclusao.concluida_em.is_some() {
-            remoto.conclusao.clone()
-        } else {
-            local.conclusao.clone()
+        conclusao: {
+            let (l, r) = (&local.conclusao, &remoto.conclusao);
+            let (fica, outra) = if r.concluida_em.is_some() && (remoto_mais_novo || l.concluida_em.is_none()) { (r, l) } else { (l, r) };
+            let mut c = fica.clone();
+            // O celular não envia as pendências: não se perdem por isso.
+            if c.pendencias_na_conclusao.is_empty() && c.concluida_em == outra.concluida_em {
+                c.pendencias_na_conclusao.clone_from(&outra.pendencias_na_conclusao);
+            }
+            c.editada_apos_conclusao_em = c.editada_apos_conclusao_em.max(outra.editada_apos_conclusao_em.clone());
+            c
         },
         planilha: local.planilha.clone().or_else(|| remoto.planilha.clone()),
         link_pasta_planilha: if remoto_mais_novo {
@@ -570,10 +748,18 @@ pub fn merge_obra(local: &Obra, remoto: &Obra) -> Obra {
         // (desarquivar/restaurar mexe no ciclo; arquivar, na data de arquivo).
         ciclo_em: ciclo_vencedor.ciclo_em.clone().or_else(|| local.ciclo_em.clone()).or_else(|| remoto.ciclo_em.clone()),
         arquivada_em: ciclo_vencedor.arquivada_em.clone(),
+        medida_em: crate::rules::job::mais_antiga(local.medida_em.as_deref().into_iter().chain(remoto.medida_em.as_deref())),
         drive_pasta_id: local.drive_pasta_id.clone().or_else(|| remoto.drive_pasta_id.clone()),
         drive_obra_json_id: local.drive_obra_json_id.clone().or_else(|| remoto.drive_obra_json_id.clone()),
         sincronizada_versao: local.sincronizada_versao.max(remoto.sincronizada_versao),
         so_planilha: local.so_planilha && remoto.so_planilha,
         spreadsheet_key: local.spreadsheet_key.clone().or_else(|| remoto.spreadsheet_key.clone()),
+        // Um app antigo regrava a obra sem estes campos: ausente nunca apaga o que já se sabe.
+        predio_id: local.predio_id.clone().or_else(|| remoto.predio_id.clone()),
+        equipamentos_ocultos: if remoto_mais_novo {
+            remoto.equipamentos_ocultos.clone().or_else(|| local.equipamentos_ocultos.clone())
+        } else {
+            local.equipamentos_ocultos.clone().or_else(|| remoto.equipamentos_ocultos.clone())
+        },
     }
 }

@@ -93,4 +93,31 @@ class CameraRecursosTest {
         assertEquals(0, CameraRecursos.rotacaoDoAparelho(310, atual = 0))
         assertEquals(1, CameraRecursos.rotacaoDoAparelho(300, atual = 0))
     }
+
+    @Test
+    fun textoFicaNoMesmoCantoDaFotoComOCelularVirado() {
+        // Em pé nada muda; topo para a esquerda (rotação 1): o superior esquerdo da foto é o superior direito da tela.
+        assertEquals(0, CameraRecursos.quartosNaTela(0, 0))
+        assertEquals("se", CameraRecursos.cantoNaTela("se", 0))
+        assertEquals("sd", CameraRecursos.cantoNaTela("se", CameraRecursos.quartosNaTela(1, 0)))
+        assertEquals("id", CameraRecursos.cantoNaTela("se", CameraRecursos.quartosNaTela(2, 0)))
+        assertEquals("ie", CameraRecursos.cantoNaTela("se", CameraRecursos.quartosNaTela(3, 0)))
+        // Com a rotação automática a tela já virou junto: não gira duas vezes.
+        assertEquals(0, CameraRecursos.quartosNaTela(1, 1))
+        assertEquals(3, CameraRecursos.quartosNaTela(0, 1))
+        // Canto estranho no JSON cai no padrão (inferior esquerdo).
+        assertEquals("ie", CameraRecursos.cantoNaTela("xx", 0))
+    }
+
+    @Test
+    fun tratamentoDoFabricanteNaoTiraRecursos() {
+        val normal = CapacidadesCamera(0.6f, 8f, exposicao = true, focoAoTocar = true)
+        assertEquals(true, CameraRecursos.tratamentoServe(normal, normal.copy(zoomMax = 4f)))
+        assertEquals(false, CameraRecursos.tratamentoServe(normal, normal.copy(zoomMin = 1f)))
+        assertEquals(false, CameraRecursos.tratamentoServe(normal, normal.copy(zoomMax = 1f)))
+        assertEquals(false, CameraRecursos.tratamentoServe(normal, normal.copy(exposicao = false)))
+        assertEquals(false, CameraRecursos.tratamentoServe(normal, normal.copy(focoAoTocar = false)))
+        val simples = CapacidadesCamera(1f, 1f, exposicao = false, focoAoTocar = false)
+        assertEquals(true, CameraRecursos.tratamentoServe(simples, simples))
+    }
 }

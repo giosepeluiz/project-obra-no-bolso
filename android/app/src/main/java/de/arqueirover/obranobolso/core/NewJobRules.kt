@@ -89,9 +89,11 @@ data class DadosNovaObra(
     val observacoes: String = "",
     /** Nome do código escolhido em Personalizar (padrão FO). */
     val rotuloCodigo: String = CodigoObra.PADRAO,
+    /** Só nos apartamentos: o nome é escrito pela pessoa, nunca o automático. */
+    val nomeApartamento: String? = null,
 ) {
     /** Nome da obra segundo o nome do código escolhido (padrão FO). */
     fun nomeCom(rotulo: String) = RegrasObraNova.nomeAutomatico(fo, cliente, donoDaObra, rotulo)
 
-    val nome get() = nomeCom(rotuloCodigo)
+    val nome get() = nomeApartamento?.let(RegrasPredio::limparNome) ?: nomeCom(rotuloCodigo)
 }

@@ -106,6 +106,7 @@ function Formulario({ idioma, tecnicos, onFechar, onInterpretarCoordenadas, onCr
               {tipologia(false, t("lista.tipo_obra"))}
               {tipologia(true, t("campo.predio"))}
             </div>
+            {v.isBuilding && <p className="mt-1.5 max-w-52 text-xs text-[var(--color-muted-foreground)]">{t("predio.novo_dica")}</p>}
           </fieldset>
         </div>
 

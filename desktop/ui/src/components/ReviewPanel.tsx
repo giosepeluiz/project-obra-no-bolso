@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Eraser, Info, PenTool, RotateCcw } from "lucide-react";
+import { ICONES_PASSO, type Icone, IcoBorracha, IcoCerto, IcoCertoCirc, IcoGirarEsq, IcoInfo, IcoPena } from "../icons";
 import type { Conferencia, EstadoConferencia, IdiomaApp, ItemConferenciaConfig, Obra } from "../types";
 import { ROTULO_PADRAO, codigoComRotulo, useRotuloCodigo } from "../jobLabel";
 import { gruposDaConferencia, rotuloCentroConferencia } from "../reviewItems";
@@ -35,12 +35,14 @@ function estadoItem(conf: Conferencia, id: string): boolean {
 
 function LinhaCheckVerde({
   rotulo,
+  icone: IconeItem,
   marcado,
   desabilitado = false,
   onAlternar,
   extra,
 }: {
   rotulo: string;
+  icone?: Icone;
   marcado: boolean;
   desabilitado?: boolean;
   onAlternar: (novo: boolean) => void;
@@ -66,8 +68,9 @@ function LinhaCheckVerde({
               : "border-[var(--color-border-strong)] bg-[var(--color-surface)] text-transparent"
           }`}
         >
-          <Check className="h-4 w-4 stroke-[3]" />
+          <IcoCerto className="h-4 w-4 stroke-[3]" />
         </span>
+        {IconeItem && <IconeItem className="h-5 w-5 shrink-0 text-[var(--color-muted-foreground)]" />}
         <span className={marcado ? "font-medium text-[var(--color-foreground)]" : "text-[var(--color-foreground)]"}>
           {rotulo}
         </span>
@@ -158,7 +161,7 @@ export function ConferenciaPainel({ obra, idioma, onAtualizar, itensConfig }: Pr
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--status-info-bg)] px-4 py-3 text-xs text-[var(--status-info-fg)]">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <IcoInfo className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p className="leading-relaxed">{t("conferencia.aviso_checklist")}</p>
       </div>
 
@@ -172,6 +175,7 @@ export function ConferenciaPainel({ obra, idioma, onAtualizar, itensConfig }: Pr
               <LinhaCheckVerde
                 key={item.id}
                 rotulo={item.rotulo}
+                icone={ICONES_PASSO[item.id] ?? IcoCertoCirc}
                 marcado={estadoItem(conf, item.id)}
                 onAlternar={(v) => atualizarItem(item.id, v)}
               />
@@ -209,7 +213,7 @@ export function ConferenciaPainel({ obra, idioma, onAtualizar, itensConfig }: Pr
                       : "border-[var(--color-border)] bg-[var(--color-surface-muted)] text-[var(--color-primary)] hover:border-[var(--color-primary)]"
                   }`}
                 >
-                  <PenTool className="h-4 w-4" aria-hidden="true" />
+                  <IcoPena className="h-4 w-4" aria-hidden="true" />
                   {temAssinatura && <span>{t("conferencia.assinatura_confirmada")}</span>}
                 </button>
               ) : undefined
@@ -251,7 +255,7 @@ export function ConferenciaPainel({ obra, idioma, onAtualizar, itensConfig }: Pr
                   }
                   className={botaoSecundario}
                 >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <IcoGirarEsq className="h-4 w-4" aria-hidden="true" />
                   {t("conferencia.assinatura_refazer")}
                 </button>
                 <button type="button" onClick={() => setAssinando(false)} className={botaoPrimario}>
@@ -307,7 +311,7 @@ export function ConferenciaPainel({ obra, idioma, onAtualizar, itensConfig }: Pr
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button type="button" onClick={limparCanvas} className={botaoSecundario}>
-                  <Eraser className="h-4 w-4" aria-hidden="true" />
+                  <IcoBorracha className="h-4 w-4" aria-hidden="true" />
                   {t("conferencia.assinatura_limpar")}
                 </button>
                 <div className="flex gap-2">

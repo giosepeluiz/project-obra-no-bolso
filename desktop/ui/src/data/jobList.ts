@@ -127,6 +127,8 @@ export function organizarObras(
     hojeIso: string;
     idioma: string;
     rotulos: RotulosLista;
+    /** Mais texto onde procurar (num prédio, os apartamentos). */
+    textoExtra?: (o: Obra) => string;
   },
 ): GrupoObras[] {
   const q = opts.busca.trim().toLowerCase();
@@ -147,6 +149,7 @@ export function organizarObras(
       o.details.client.value,
       o.details.address.value,
       o.details.technician.value,
+      opts.textoExtra?.(o) ?? "",
     ]
       .join(" ")
       .toLowerCase();

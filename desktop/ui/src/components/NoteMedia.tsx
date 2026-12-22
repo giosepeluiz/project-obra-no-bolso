@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Play, Square, Video } from "lucide-react";
+import { IcoParar, IcoTocar, IcoVideo } from "../icons";
 import type { IdiomaApp } from "../types";
 import { traduzir } from "../i18n";
 
@@ -98,7 +98,7 @@ export function GravadorNota({ idioma, pedido, onPedidoAtendido, onGravado }: Gr
       {gravando && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={parar} className={botao}>
-            <Square className="h-3.5 w-3.5 text-[var(--status-err-fg)]" />
+            <IcoParar className="h-3.5 w-3.5 text-[var(--status-err-fg)]" />
             {t("notas.parar")}
           </button>
           <span role="status" className="text-xs">{t("notas.gravando")} {tempo}</span>
@@ -179,7 +179,7 @@ export function TocadorNota({ idioma, tipo, carregar }: { idioma: IdiomaApp; tip
             })}
           </svg>
           <span className="absolute flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow">
-            {tocando ? <Square className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 translate-x-0.5 fill-current" />}
+            {tocando ? <IcoParar className="h-4 w-4 fill-current" /> : <IcoTocar className="h-4 w-4 translate-x-0.5 fill-current" />}
           </span>
         </button>
         {erro && <p role="alert" className="text-xs text-[var(--status-err-fg)]">{erro}</p>}
@@ -197,9 +197,9 @@ export function TocadorNota({ idioma, tipo, carregar }: { idioma: IdiomaApp; tip
         title={rotuloVideo}
         className="relative flex aspect-video w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-[var(--color-border)] bg-[#15191E]"
       >
-        <Video className="h-8 w-8 text-white/30" aria-hidden="true" />
+        <IcoVideo className="h-8 w-8 text-white/30" aria-hidden="true" />
         <span className="absolute flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-white shadow">
-          <Play className="h-5 w-5 translate-x-0.5 fill-current" />
+          <IcoTocar className="h-5 w-5 translate-x-0.5 fill-current" />
         </span>
       </button>
       {erro && <p role="alert" className="text-xs text-[var(--status-err-fg)]">{erro}</p>}

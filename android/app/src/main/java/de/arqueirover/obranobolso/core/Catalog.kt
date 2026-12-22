@@ -202,10 +202,10 @@ object Catalogo {
         return ItemCatalogo(marca, modelo)
     }
 
-    private fun letrasENumeros(s: String) = s.filter { it.isLetterOrDigit() }.uppercase()
+    internal fun letrasENumeros(s: String) = s.filter { it.isLetterOrDigit() }.uppercase()
 
     /** O OCR troca O por 0 e I ou L por 1; na comparação com o catálogo contam como iguais. */
-    private fun semConfusoes(s: String) = letrasENumeros(s).replace('O', '0').replace('I', '1').replace('L', '1')
+    internal fun semConfusoes(s: String) = letrasENumeros(s).replace('O', '0').replace('I', '1').replace('L', '1')
 
     fun sugerir(lista: List<ItemCatalogo>, consulta: String, limite: Int = 6): List<ItemCatalogo> {
         val palavras = consulta.split(Regex("\\s+")).map(::letrasENumeros).filter { it.isNotEmpty() }
@@ -251,5 +251,88 @@ object Catalogo {
             .firstOrNull { m -> palavras.any { it.equals(m, ignoreCase = true) } }
             .orEmpty()
         return ItemCatalogo(marca, modelo)
+    }
+}
+
+/** Uma palavra da etiqueta e onde está na imagem (0 a 1). */
+data class PalavraLida(val texto: String, val x: Float, val y: Float, val w: Float, val h: Float)
+
+/**
+ * Equipamento da lista que está escrito na etiqueta, para preencher sem perguntar. É mais exigente que
+ * [Catalogo.reconhecer]: o modelo ou a referência tem de aparecer inteiro numa linha, e um código curto ou
+ * só de letras (ou de números) só vale com a marca também escrita. Havendo dois possíveis, não escolhe.
+ * Espelha `na_lista` em `core/src/catalog.rs`.
+ */
+class Etiqueta(lista: List<ItemCatalogo>) {
+    private class Codigo(texto: String, minimo: Int, soNumeros: Boolean) {
+        val chave = Catalogo.semConfusoes(texto)
+        val forte = Catalogo.letrasENumeros(texto).let { p ->
+            chave.length >= minimo && p.any { it in '0'..'9' } && (soNumeros || p.any { it.isLetter() })
+        }
+
+        fun valor(escritos: Set<String>, comMarca: Boolean) = if (chave.length >= 3 && (forte || comMarca) && chave in escritos) chave.length else 0
+    }
+
+    private class Entrada(val item: ItemCatalogo) {
+        val marca = Catalogo.semConfusoes(item.marca)
+        val modelo = Codigo(item.modelo, 5, false)
+        val referencia = Codigo(item.referencia, 7, true)
+        val nome = Catalogo.semConfusoes(item.nome)
+    }
+
+    // As chaves calculam-se uma vez só: a procura corre a cada quadro da câmera.
+    private val entradas = lista.map(::Entrada)
+
+    fun achar(texto: String): ItemCatalogo? {
+        val escritos = HashSet<String>()
+        for (linha in texto.lines()) {
+            val partes = linha.split(SEPARADOR).filter { it.isNotEmpty() }.map(Catalogo::semConfusoes)
+            for (i in partes.indices) {
+                var junto = ""
+                for (p in partes.subList(i, minOf(partes.size, i + MAX_PALAVRAS))) {
+                    junto += p
+                    escritos += junto
+                }
+            }
+        }
+        var melhor: Entrada? = null
+        var nota = 0
+        var empate = false
+        for (e in entradas) {
+            val comMarca = e.marca.isNotEmpty() && e.marca in escritos
+            val tamanho = maxOf(e.modelo.valor(escritos, comMarca), e.referencia.valor(escritos, comMarca))
+            if (tamanho == 0) continue
+            // Com a marca escrita vale sempre mais do que sem ela.
+            val n = tamanho + if (comMarca) 100_000 else 0
+            if (n > nota) {
+                melhor = e
+                nota = n
+                empate = false
+            } else if (n == nota && e.nome != melhor?.nome) {
+                empate = true
+            }
+        }
+        return melhor?.item.takeIf { !empate }
+    }
+
+    companion object {
+        private const val MAX_PALAVRAS = 6
+        private val SEPARADOR = Regex("[^\\p{L}\\p{N}]+")
+
+        /** A palavra sob o ponto, ou a mais próxima até [folga]; -1 se não houver. */
+        fun palavraEm(palavras: List<PalavraLida>, x: Float, y: Float, folga: Float): Int {
+            var melhor = -1
+            var menor = folga * folga
+            palavras.forEachIndexed { i, p ->
+                val dx = maxOf(p.x - x, 0f, x - p.x - p.w)
+                val dy = maxOf(p.y - y, 0f, y - p.y - p.h)
+                val d = dx * dx + dy * dy * 4
+                if (d < menor) {
+                    menor = d
+                    melhor = i
+                }
+            }
+            return melhor
+        }
     }
 }

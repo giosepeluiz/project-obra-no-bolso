@@ -189,7 +189,14 @@ impl BancoLocal {
     }
 
     pub fn salvar_obra(&self, obra: &Obra, head_revision_id: Option<&str>) -> Result<(), ErroBanco> {
-        let json = serde_json::to_string(obra).map_err(|e| ErroBanco::Sqlite(e.to_string()))?;
+        // Toda gravação passa por aqui: é onde a data da medição fica anotada.
+        let medida_em = crate::rules::job::quando_medida(obra);
+        let json = if medida_em == obra.medida_em {
+            serde_json::to_string(obra)
+        } else {
+            serde_json::to_string(&Obra { medida_em, ..obra.clone() })
+        }
+        .map_err(|e| ErroBanco::Sqlite(e.to_string()))?;
         self.conn
             .execute(
                 "INSERT INTO obra_cache (obra_id, json, head_revision_id, atualizado_em)

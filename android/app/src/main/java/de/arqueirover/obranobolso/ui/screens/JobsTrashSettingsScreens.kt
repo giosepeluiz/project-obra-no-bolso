@@ -1,12 +1,12 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.MenuSuspenso
 import de.arqueirover.obranobolso.ui.common.BotaoSegurar
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.rounded.DeleteForever
 import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -28,23 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.RestoreFromTrash
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -96,7 +79,6 @@ import de.arqueirover.obranobolso.ui.theme.AzulJeans
 import de.arqueirover.obranobolso.ui.theme.SpaceGroteskFamily
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.rounded.HomeWork
 import de.arqueirover.obranobolso.ui.common.SeloDrive
 import de.arqueirover.obranobolso.ui.common.Vazio
 import de.arqueirover.obranobolso.ui.common.dataLegivel
@@ -114,6 +96,8 @@ fun ListaObrasScreen(
     onAbrirObra: (String) -> Unit,
     onEditarObra: (ObraEntity) -> Unit = {},
     onExcluirObras: (List<ObraEntity>) -> Unit = {},
+    /** Apartamentos de cada prédio (chave = id do prédio): ficam dentro dele, não soltos na lista. */
+    apartamentos: Map<String, List<ObraEntity>> = emptyMap(),
 ) {
     val driveLigado = !config.contaGoogleEmail.isNullOrBlank()
     var busca by remember { mutableStateOf("") }
@@ -126,7 +110,7 @@ fun ListaObrasScreen(
 
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val rotulosOrg = rotulosOrganizacaoObras()
-    val grupos = remember(obras, busca, filtro, agrupamento, ordem, locale, rotulosOrg) {
+    val grupos = remember(obras, apartamentos, busca, filtro, agrupamento, ordem, locale, rotulosOrg) {
         OrganizacaoObras.organizar(
             obras = obras,
             busca = busca,
@@ -135,6 +119,7 @@ fun ListaObrasScreen(
             ordem = ordem,
             locale = locale,
             rotulos = rotulosOrg,
+            textoExtra = { o -> apartamentos[o.id].orEmpty().joinToString(" ") { "${it.nome} ${it.cliente} ${it.fo}" } },
         )
     }
 
@@ -176,7 +161,7 @@ fun ListaObrasScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Storage,
+                        imageVector = Icones.Disco,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -201,7 +186,7 @@ fun ListaObrasScreen(
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
                         Icon(
-                            imageVector = Icons.Rounded.Sync,
+                            imageVector = Icones.Sincronizar,
                             contentDescription = stringResource(R.string.drive_sincronizar_agora),
                         )
                     }
@@ -221,7 +206,7 @@ fun ListaObrasScreen(
             value = busca,
             onValueChange = { busca = it },
             placeholder = { Text(stringResource(R.string.lista_buscar_placeholder)) },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            leadingIcon = { Icon(Icones.Busca, contentDescription = null) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -259,7 +244,7 @@ fun ListaObrasScreen(
                     modifier = Modifier.defaultMinSize(minHeight = 40.dp),
                 ) {
                     Icon(
-                        imageVector = if (todasSelecionadas) Icons.Rounded.Close else Icons.Rounded.DoneAll,
+                        imageVector = if (todasSelecionadas) Icones.Fechar else Icones.CertoDuplo,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
@@ -278,7 +263,7 @@ fun ListaObrasScreen(
                         modifier = Modifier.defaultMinSize(minHeight = 40.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Delete,
+                            imageVector = Icones.Lixo,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -290,7 +275,7 @@ fun ListaObrasScreen(
         }
 
         if (grupos.isEmpty()) {
-            Vazio(Icons.Rounded.HomeWork, stringResource(R.string.lista_vazio), Modifier.weight(1f))
+            Vazio(Icones.CasaPredio, stringResource(R.string.lista_vazio), Modifier.weight(1f))
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -321,6 +306,7 @@ fun ListaObrasScreen(
                         }
                     }
                     items(grupo.itens, key = { it.id }) { obra ->
+                        val aptos = apartamentos[obra.id].orEmpty()
                         val selecionada = modoSelecao && obra.id in selecionadasIds
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -351,7 +337,7 @@ fun ListaObrasScreen(
                                 ) {
                                     if (modoSelecao) {
                                         Icon(
-                                            imageVector = if (selecionada) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                            imageVector = if (selecionada) Icones.CaixaCheia else Icones.Caixa,
                                             contentDescription = null,
                                             tint = if (selecionada) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(22.dp),
@@ -369,8 +355,9 @@ fun ListaObrasScreen(
                                                 driveObraJsonId = obra.driveObraJsonId,
                                                 sincronizadaVersao = obra.sincronizadaVersao,
                                                 versao = obra.versao,
-                                                temPendenciaMidia = obra.id in obrasComPendencia,
-                                                enviandoAgora = obra.id in obrasEnviando,
+                                                temPendenciaMidia = obra.id in obrasComPendencia ||
+                                                    aptos.any { it.id in obrasComPendencia || it.sincronizadaVersao < it.versao },
+                                                enviandoAgora = obra.id in obrasEnviando || aptos.any { it.id in obrasEnviando },
                                                 soPlanilha = obra.soPlanilha,
                                             ),
                                         )
@@ -381,7 +368,7 @@ fun ListaObrasScreen(
                                             modifier = Modifier.size(40.dp),
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Edit,
+                                                imageVector = Icones.Lapis,
                                                 contentDescription = stringResource(R.string.lista_editar_obra),
                                                 modifier = Modifier.size(18.dp),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -400,6 +387,26 @@ fun ListaObrasScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                if (obra.tipo == "predio") {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    ) {
+                                        Icon(Icones.Predio, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            text = when (aptos.size) {
+                                                0 -> stringResource(R.string.campo_predio)
+                                                1 -> stringResource(R.string.predio_um_apartamento)
+                                                else -> stringResource(R.string.predio_n_apartamentos).replace("{n}", "${aptos.size}")
+                                            } + if (aptos.isEmpty()) "" else " · " + stringResource(R.string.predio_progresso)
+                                                .replace("{n}", "${aptos.count { it.estado == "concluida" }}").replace("{total}", "${aptos.size}"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -411,7 +418,7 @@ fun ListaObrasScreen(
     confirmarExcluirLote?.let { alvo ->
         DuplaConfirmacao(
             pergunta = if (alvo.size == 1) {
-                stringResource(R.string.retificacao_confirmar_lixeira)
+                stringResource(if (apartamentos[alvo[0].id].isNullOrEmpty()) R.string.retificacao_confirmar_lixeira else R.string.predio_confirmar_lixeira)
             } else {
                 "${stringResource(R.string.retificacao_confirmar_lixeira)} (${alvo.size})"
             },
@@ -458,7 +465,7 @@ internal fun BarraOrganizarObras(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.FilterList,
+                        imageVector = Icones.Filtrar,
                         contentDescription = stringResource(R.string.lista_filtrar),
                         tint = if (filtroAtivo) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -479,7 +486,7 @@ internal fun BarraOrganizarObras(
                     DropdownMenuItem(
                         text = { Text(stringResource(resId)) },
                         trailingIcon = if (filtro == op) {
-                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            { Icon(Icones.Certo, contentDescription = null, modifier = Modifier.size(18.dp)) }
                         } else null,
                         onClick = { onFiltro(op); menuFiltro = false },
                     )
@@ -496,7 +503,7 @@ internal fun BarraOrganizarObras(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.ViewAgenda,
+                        imageVector = Icones.Fileiras,
                         contentDescription = stringResource(R.string.lista_agrupar),
                         tint = if (agruparAtivo) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -512,7 +519,7 @@ internal fun BarraOrganizarObras(
                     DropdownMenuItem(
                         text = { Text(stringResource(resId)) },
                         trailingIcon = if (agrupamento == op) {
-                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            { Icon(Icones.Certo, contentDescription = null, modifier = Modifier.size(18.dp)) }
                         } else null,
                         onClick = { onAgrupamento(op); menuAgrupar = false },
                     )
@@ -529,7 +536,7 @@ internal fun BarraOrganizarObras(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Sort,
+                        imageVector = Icones.Ordenar,
                         contentDescription = stringResource(R.string.lista_ordenar),
                         tint = if (ordemAtiva) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -547,7 +554,7 @@ internal fun BarraOrganizarObras(
                     DropdownMenuItem(
                         text = { Text(stringResource(resId)) },
                         trailingIcon = if (ordem == op) {
-                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            { Icon(Icones.Certo, contentDescription = null, modifier = Modifier.size(18.dp)) }
                         } else null,
                         onClick = { onOrdem(op); menuOrdem = false },
                     )
@@ -563,7 +570,7 @@ internal fun BarraOrganizarObras(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Rounded.Checklist,
+                    imageVector = Icones.ListaCerta,
                     contentDescription = stringResource(R.string.galeria_selecionar),
                     tint = if (modoSelecao) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
@@ -644,7 +651,7 @@ fun LixeiraScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
-                Icon(Icons.Rounded.Delete, contentDescription = null)
+                Icon(Icones.Lixo, contentDescription = null)
                 Text(" ${stringResource(R.string.lixeira_limpar)}")
             }
         }
@@ -661,10 +668,10 @@ fun LixeiraScreen(
                 )
                 Text(stringResource(R.string.lixeira_selecionar_todos), Modifier.weight(1f))
                 IconButton(enabled = escolhidos.isNotEmpty(), onClick = { restaurar = escolhidos }) {
-                    Icon(Icons.Rounded.RestoreFromTrash, contentDescription = stringResource(R.string.lixeira_restaurar_selecionados))
+                    Icon(Icones.LixoVolta, contentDescription = stringResource(R.string.lixeira_restaurar_selecionados))
                 }
                 IconButton(enabled = escolhidos.isNotEmpty(), onClick = { pedirApagar(escolhidos) }) {
-                    Icon(Icons.Rounded.DeleteForever, contentDescription = stringResource(R.string.lixeira_apagar_selecionados))
+                    Icon(Icones.LixoX, contentDescription = stringResource(R.string.lixeira_apagar_selecionados))
                 }
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -684,10 +691,10 @@ fun LixeiraScreen(
                                 )
                             }
                             IconButton(onClick = { restaurar = listOf(item) }) {
-                                Icon(Icons.Rounded.RestoreFromTrash, contentDescription = stringResource(R.string.comum_restaurar))
+                                Icon(Icones.LixoVolta, contentDescription = stringResource(R.string.comum_restaurar))
                             }
                             IconButton(onClick = { pedirApagar(listOf(item)) }) {
-                                Icon(Icons.Rounded.DeleteForever, contentDescription = stringResource(R.string.lixeira_apagar), tint = MaterialTheme.colorScheme.error)
+                                Icon(Icones.LixoX, contentDescription = stringResource(R.string.lixeira_apagar), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -713,7 +720,7 @@ fun LixeiraScreen(
     if (modalLimpar) {
         AlertDialog(
             onDismissRequest = { modalLimpar = false },
-            icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+            icon = { Icon(Icones.Lixo, contentDescription = null) },
             title = { Text(stringResource(R.string.lixeira_limpar)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -740,7 +747,7 @@ fun LixeiraScreen(
 
 /** Estado da obra no idioma escolhido. */
 @Composable
-private fun estadoLegivel(estado: String): String = stringResource(
+internal fun estadoLegivel(estado: String): String = stringResource(
     when (estado) {
         "concluida" -> R.string.retificacao_estado_concluida
         "em_obra" -> R.string.retificacao_estado_em_obra

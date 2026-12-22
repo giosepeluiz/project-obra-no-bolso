@@ -1,6 +1,6 @@
 // Lista suspensa com desenho em cada opção.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { IcoVBaixo } from "../icons";
 
 export function Escolha<T extends string | number>({ rotulo, valor, opcoes, onEscolher, botao }: {
   rotulo: string;
@@ -30,7 +30,7 @@ export function Escolha<T extends string | number>({ rotulo, valor, opcoes, onEs
         className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-semibold"
       >
         {botao}
-        <ChevronDown className="h-3 w-3" aria-hidden="true" />
+        <IcoVBaixo className="h-3 w-3" aria-hidden="true" />
       </button>
       {aberta && (
         <ul role="listbox" aria-label={rotulo} className="absolute left-0 top-full z-20 mt-1 min-w-44 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-lg">

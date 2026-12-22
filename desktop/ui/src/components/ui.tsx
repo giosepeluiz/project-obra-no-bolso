@@ -1,6 +1,9 @@
 // Peças de interface usadas em várias telas.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, PanelRightClose, PanelRightOpen, Trash2, X, type LucideIcon } from "lucide-react";
+import {
+  IcoFechar, IcoLixo, IcoBarraDirExpandir, IcoBarraDirRecolher, IcoBarraEsqExpandir, IcoBarraEsqRecolher, IcoVDir, IcoVEsq,
+  type Icone as TipoIcone,
+} from "../icons";
 import { notificarAviso } from "./Toast";
 import type { Equipamento, Foto, Nota, Obra, VideoAcesso } from "../types";
 
@@ -19,7 +22,7 @@ export const botaoPerigo =
 /** Botão só com ícone; o rótulo vai para leitores de tela e para a dica do mouse. */
 export function BotaoIcone({ rotulo, icone: Icone, onClick, ativo, perigo, contorno, suave, disabled }: {
   rotulo: string;
-  icone: LucideIcon;
+  icone: TipoIcone;
   onClick: () => void;
   ativo?: boolean;
   perigo?: boolean;
@@ -54,7 +57,7 @@ export function BotaoIcone({ rotulo, icone: Icone, onClick, ativo, perigo, conto
   );
 }
 
-export function Vazio({ icone: Icone, texto }: { icone: LucideIcon; texto: string }) {
+export function Vazio({ icone: Icone, texto }: { icone: TipoIcone; texto: string }) {
   return (
     <div className="flex min-h-56 flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-[var(--color-muted-foreground)]">
       <Icone className="h-10 w-10 opacity-60" aria-hidden="true" />
@@ -80,7 +83,7 @@ export function Modal({ titulo, fechar, onFechar, largo, children }: {
       <div className={`flex max-h-[90vh] w-full flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xl ${largo ? "max-w-4xl" : "max-w-md"}`}>
         <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-2">
           <h2 className="text-sm font-bold">{titulo}</h2>
-          <BotaoIcone rotulo={fechar} icone={X} onClick={onFechar} />
+          <BotaoIcone rotulo={fechar} icone={IcoFechar} onClick={onFechar} />
         </div>
         <div className="min-h-0 space-y-3 overflow-y-auto p-4">{children}</div>
       </div>
@@ -157,7 +160,7 @@ export function BotaoSegurar({ rotulo, aviso, onCompleto }: { rotulo: string; av
         className="absolute inset-y-0 left-0 bg-[var(--status-err-fg)]"
         style={{ width: segurando ? "100%" : "0%", transition: segurando ? `width ${tempoSegurar.ms}ms linear` : "width 150ms ease-out" }}
       />
-      <Trash2 aria-hidden="true" className={`relative h-4 w-4 ${segurando ? "text-[var(--color-surface)]" : ""}`} />
+      <IcoLixo aria-hidden="true" className={`relative h-4 w-4 ${segurando ? "text-[var(--color-surface)]" : ""}`} />
     </button>
   );
 }
@@ -189,8 +192,9 @@ export function DuplaConfirmacao({ pedido, t, onFechar }: {
   );
 }
 
-export function Interruptor({ rotulo, ligado, onMudar, extra }: {
+export function Interruptor({ rotulo, icone: IconeItem, ligado, onMudar, extra }: {
   rotulo: string;
+  icone?: TipoIcone;
   ligado: boolean;
   onMudar: (v: boolean) => void;
   extra?: ReactNode;
@@ -198,6 +202,7 @@ export function Interruptor({ rotulo, ligado, onMudar, extra }: {
   return (
     // A linha toda liga e desliga; o botão continua a ser o controle para o teclado.
     <div onClick={() => onMudar(!ligado)} className="-mx-2 flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-[var(--color-surface-muted)]">
+      {IconeItem && <IconeItem className={`h-5 w-5 shrink-0 ${ligado ? "text-[var(--color-primary)]" : "text-[var(--color-muted-foreground)]"}`} />}
       <span className="min-w-0 flex-1 text-sm select-none">{rotulo}</span>
       {extra && <span onClick={(e) => e.stopPropagation()}>{extra}</span>}
       <button
@@ -220,13 +225,15 @@ export function Interruptor({ rotulo, ligado, onMudar, extra }: {
 }
 
 /** Botão principal do canto superior, com um pequeno menu de opções. */
-export function MenuAcao({ rotulo, icone: Icone, itens, estreito, desabilitado = false }: {
+export function MenuAcao({ rotulo, icone: Icone, itens, estreito, paraBaixo, semBorda, desabilitado = false }: {
   rotulo: string;
-  icone: LucideIcon;
+  icone: TipoIcone;
   /** Só o ícone, sem cor de destaque, com o menu a abrir para cima. */
   estreito?: boolean;
+  paraBaixo?: boolean;
+  semBorda?: boolean;
   desabilitado?: boolean;
-  itens: { rotulo: string; icone: LucideIcon; agir: () => void }[];
+  itens: { rotulo: string; icone: TipoIcone; agir: () => void }[];
 }) {
   const [aberto, setAberto] = useState(false);
   useEffect(() => {
@@ -237,14 +244,14 @@ export function MenuAcao({ rotulo, icone: Icone, itens, estreito, desabilitado =
   }, [aberto]);
   return (
     <div className="relative">
-      <button type="button" disabled={desabilitado} aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto((v) => !v)} aria-label={rotulo} title={estreito ? rotulo : undefined} className={`relative z-20 ${estreito ? "inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)]" : botaoPrimario}`}>
+      <button type="button" disabled={desabilitado} aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto((v) => !v)} aria-label={rotulo} title={estreito ? rotulo : undefined} className={`relative z-20 ${estreito ? "inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)]" + (semBorda ? "" : " border border-[var(--color-border)] bg-[var(--color-surface)]") : botaoPrimario}`}>
         <Icone className="h-4 w-4" aria-hidden="true" />
         {!estreito && rotulo}
       </button>
       {aberto && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setAberto(false)} />
-          <ul role="menu" className={`absolute right-0 z-30 w-52 ${estreito ? "bottom-full mb-1" : "top-full mt-1"} rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-lg`}>
+          <ul role="menu" className={`absolute right-0 z-30 w-52 ${estreito && !paraBaixo ? "bottom-full mb-1" : "top-full mt-1"} rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-lg`}>
             {itens.map((i) => (
               <li key={i.rotulo} role="none">
                 <button
@@ -269,7 +276,7 @@ export function MenuAcao({ rotulo, icone: Icone, itens, estreito, desabilitado =
 }
 
 /** Abas no topo da área de trabalho. */
-export interface ItemAba { id: string; rotulo: string; icone: LucideIcon; selo?: number }
+export interface ItemAba { id: string; rotulo: string; icone: TipoIcone; selo?: number }
 
 /**
  * Abas da obra no topo: uma linha só, sem barra de rolagem. Quando não cabem, aparecem setas
@@ -333,7 +340,7 @@ export function Abas({ nome, itens, ativo, onIr, rotuloAnterior, rotuloSeguinte 
           : "right-0 bg-[var(--color-surface)] shadow-[-6px_0_8px_-6px_rgb(0_0_0_/_0.3)]"
       }`}
     >
-      {dir < 0 ? <ChevronLeft className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+      {dir < 0 ? <IcoVEsq className="h-4 w-4" aria-hidden="true" /> : <IcoVDir className="h-4 w-4" aria-hidden="true" />}
     </button>
   );
 
@@ -369,6 +376,23 @@ export function Abas({ nome, itens, ativo, onIr, rotuloAnterior, rotuloSeguinte 
  * Abas da obra numa barra à direita. Aberta mostra ícone e nome; recolhida, só os ícones
  * (o nome aparece ao passar o mouse e é lido pelo leitor de tela).
  */
+/** Recolhe ou expande uma barra lateral: o mesmo botão, no mesmo lugar, nos dois estados. */
+export function BotaoBarra({ lado, aberta, rotulo, onClick, className = "" }: { lado: "esq" | "dir"; aberta: boolean; rotulo: string; onClick: () => void; className?: string }) {
+  const Icone = lado === "esq" ? (aberta ? IcoBarraEsqRecolher : IcoBarraEsqExpandir) : aberta ? IcoBarraDirRecolher : IcoBarraDirExpandir;
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      title={rotulo}
+      aria-expanded={aberta}
+      onClick={onClick}
+      className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)] ${className}`}
+    >
+      <Icone className="h-5 w-5" aria-hidden="true" />
+    </button>
+  );
+}
+
 export function AbasLaterais({ nome, itens, ativo, onIr, aberta, largura, onAlternar, rotuloAlternar }: {
   nome: string;
   itens: ItemAba[];
@@ -382,21 +406,11 @@ export function AbasLaterais({ nome, itens, ativo, onIr, aberta, largura, onAlte
   return (
     <aside
       style={{ width: aberta ? largura : 60 }}
-      className="flex shrink-0 flex-col border-l border-[var(--color-border)] bg-[var(--color-surface)]"
+      className="painel barra-lateral flex shrink-0 flex-col overflow-hidden"
     >
-      <div className={`flex p-2 ${aberta ? "justify-end" : "justify-center"}`}>
-        <button
-          type="button"
-          aria-label={rotuloAlternar}
-          title={rotuloAlternar}
-          aria-expanded={aberta}
-          onClick={onAlternar}
-          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
-        >
-          {aberta ? <PanelRightClose className="h-4 w-4" aria-hidden="true" /> : <PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
-        </button>
-      </div>
-      <div role="tablist" aria-label={nome} aria-orientation="vertical" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-3">
+      {/* Tudo encostado à esquerda: a barra encolhe e os ícones ficam na mesma coluna. */}
+      <BotaoBarra lado="dir" aberta={aberta} rotulo={rotuloAlternar} onClick={onAlternar} className="m-[7px]" />
+      <div role="tablist" aria-label={nome} aria-orientation="vertical" className="sem-barra flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-2 pb-3">
         {itens.map((i) => {
           const sel = ativo === i.id;
           return (
@@ -408,16 +422,14 @@ export function AbasLaterais({ nome, itens, ativo, onIr, aberta, largura, onAlte
               aria-label={aberta ? undefined : i.rotulo}
               title={aberta ? undefined : i.rotulo}
               onClick={() => onIr(i.id)}
-              className={`relative flex min-h-10 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg text-left text-[13px] font-semibold ${
-                aberta ? "px-3" : "justify-center"
-              } ${
+              className={`relative flex min-h-10 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-[13px] text-left text-[13px] font-semibold ${
                 sel
                   ? "bg-[var(--color-surface-muted)] text-[var(--color-primary)] shadow-[inset_3px_0_0_var(--color-primary)]"
                   : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-foreground)]"
               }`}
             >
               <i.icone className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {aberta && <span className="min-w-0 flex-1 truncate">{i.rotulo}</span>}
+              <span aria-hidden={!aberta} className={`min-w-0 flex-1 truncate transition-opacity duration-200 ${aberta ? "" : "opacity-0"}`}>{i.rotulo}</span>
               {!!i.selo &&
                 (aberta ? (
                   <span className="rounded-full bg-[var(--color-background)] px-1.5 text-[10px] leading-4">{i.selo}</span>

@@ -9,6 +9,8 @@ export type OrigemNota = "job" | "access";
 export type ContextoFoto = "job" | "facade" | "draft" | "appliance" | "access" | "note" | "technical_drawing";
 export type EstadoConferencia = "yes" | "missing" | "na";
 export type ModoEquipamentosPredio = "building" | "apartment";
+/** Como um equipamento do prédio vale num apartamento. */
+export type EquipamentoNoApartamento = "same" | "different" | "none";
 
 export interface EntradaHistorico<T> {
   version: number;
@@ -144,6 +146,8 @@ export interface Equipamento {
   photos: string[];
   noteId?: string | null;
   linkedFrom?: { apartmentId: string; applianceId: string } | null;
+  /** Num apartamento: equipamento do prédio que este substitui. */
+  replacesApplianceId?: string | null;
   createdAt: string;
   updatedAt: string;
   updatedBy: string;
@@ -241,10 +245,16 @@ export interface InfoBase {
 }
 
 export interface LeituraFoto {
+  /** Vazio num quadro da câmera ainda não guardado. */
   path: string;
-  text: string;
-  suggestion: ItemCatalogo | null;
+  words: PalavraLida[];
+  /** Equipamento da lista de encastres escrito na etiqueta, sem dúvida. */
+  match: ItemCatalogo | null;
+  image: string;
 }
+
+/** Palavra lida e onde está na imagem (0 a 1). */
+export interface PalavraLida { text: string; line: number; x: number; y: number; w: number; h: number }
 
 export interface ItemChecklist {
   id: string;
@@ -256,10 +266,16 @@ export interface ItemChecklist {
 }
 
 export interface Obra {
+  /** Num apartamento: a obra do prédio (ver data/building.ts). */
+  buildingId?: string | null;
+  /** Num apartamento: equipamentos do prédio que ele não tem. */
+  hiddenAppliances?: string[] | null;
   items?: ItensObra;
   cycleAt?: string | null;
   /** Arquivada à mão (vale mesmo com "nunca arquivar"). */
   archivedAt?: string | null;
+  /** Primeira foto, vídeo ou desenho (uso interno: ordem de medição). */
+  measuredAt?: string | null;
   driveFolderId?: string | null;
   driveJobJsonId?: string | null;
   syncedVersion?: number;
@@ -342,6 +358,8 @@ export interface ConfigSincronizada {
   baseRefreshMinutes?: ChaveConfig<number> | null;
   /** Dias até a obra ir sozinha para o Arquivo: ausente = 2; 0 = nunca. */
   archiveAfterDays?: ChaveConfig<number> | null;
+  /** Ordem dos apartamentos: ausente = crescente; "desc", "measured" ou "pending". */
+  apartmentOrder?: ChaveConfig<string> | null;
 }
 
 export interface ItemConferenciaConfig {
@@ -383,6 +401,12 @@ export interface StatusGoogleDrive {
 export interface PlanilhaDrive {
   id: string;
   name: string;
+}
+
+/** `all` falso: só as planilhas já escolhidas; a leitura das outras não foi permitida. */
+export interface ListaPlanilhas {
+  all: boolean;
+  files: PlanilhaDrive[];
 }
 
 export interface ResumoSincroniaDrive {

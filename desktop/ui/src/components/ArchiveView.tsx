@@ -1,7 +1,7 @@
 // Obras arquivadas: ficam 15 dias antes de irem para a Lixeira.
 // Tem os mesmos filtrar, agrupar, ordenar e selecionar da lista principal, com Ctrl e Shift como no Windows.
 import { useMemo, useState } from "react";
-import { Archive, ArchiveRestore, CheckCheck, CheckSquare, Square, Trash2 } from "lucide-react";
+import { IcoArquivo, IcoArquivoVolta, IcoCaixa, IcoCaixaCerta, IcoCertoDuplo, IcoLixo } from "../icons";
 import type { IdiomaApp, Obra } from "../types";
 import { traduzir } from "../i18n";
 import { diasAteLixeira } from "../lifecycle";
@@ -91,7 +91,7 @@ export function ArquivoView({
       <h1 className="text-2xl font-bold">{t("nav.arquivo")}</h1>
       <p className="text-sm text-[var(--color-muted-foreground)]">{t("arquivo.explicacao")}</p>
       {obras.length === 0 ? (
-        <Vazio icone={Archive} texto={t("arquivo.vazio")} />
+        <Vazio icone={IcoArquivo} texto={t("arquivo.vazio")} />
       ) : (
         <>
           <div className="sticky top-0 z-20 -mx-1 space-y-2 bg-[var(--color-surface)] px-1 pb-1">
@@ -113,7 +113,7 @@ export function ArquivoView({
                   onClick={() => setSelecionadas(todasMarcadas ? [] : visiveis)}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold hover:bg-[var(--color-surface)]"
                 >
-                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <IcoCertoDuplo className="h-3.5 w-3.5" aria-hidden="true" />
                   {todasMarcadas ? t("fotos.limpar_selecao") : t("fotos.selecionar_todas")}
                 </button>
                 {marcadas.length > 0 && (
@@ -123,7 +123,7 @@ export function ArquivoView({
                       onClick={() => pedirDesarquivar(marcadas)}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-xs font-semibold hover:bg-[var(--color-surface-muted)]"
                     >
-                      <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                      <IcoArquivoVolta className="h-3.5 w-3.5" aria-hidden="true" />
                       {t("arquivo.desarquivar_n", { n: marcadas.length })}
                     </button>
                     <button
@@ -131,7 +131,7 @@ export function ArquivoView({
                       onClick={() => pedirLixeira(marcadas)}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[var(--status-err-fg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-surface)] hover:opacity-90"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <IcoLixo className="h-3.5 w-3.5" aria-hidden="true" />
                       {t("arquivo.lixeira_n", { n: marcadas.length })}
                     </button>
                   </div>
@@ -141,7 +141,7 @@ export function ArquivoView({
           </div>
 
           {visiveis.length === 0 ? (
-            <Vazio icone={Archive} texto={t("lista.vazio")} />
+            <Vazio icone={IcoArquivo} texto={t("lista.vazio")} />
           ) : (
             <div className="space-y-3">
               {grupos.map((grupo) => (
@@ -177,9 +177,9 @@ export function ArquivoView({
                           <div className="flex min-w-0 items-center gap-2">
                             {modoSelecao &&
                               (marcada ? (
-                                <CheckSquare className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+                                <IcoCaixaCerta className="h-4 w-4 shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
                               ) : (
-                                <Square className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" aria-hidden="true" />
+                                <IcoCaixa className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" aria-hidden="true" />
                               ))}
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold">{o.details.name.value}</p>
@@ -198,7 +198,7 @@ export function ArquivoView({
                                 }}
                                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold hover:bg-[var(--color-surface-muted)]"
                               >
-                                <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+                                <IcoArquivoVolta className="h-4 w-4" aria-hidden="true" />
                                 {t("arquivo.desarquivar")}
                               </button>
                               <button
@@ -211,7 +211,7 @@ export function ArquivoView({
                                 }}
                                 className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--status-err-fg)] hover:bg-[var(--color-surface-muted)]"
                               >
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                <IcoLixo className="h-4 w-4" aria-hidden="true" />
                               </button>
                             </div>
                           )}

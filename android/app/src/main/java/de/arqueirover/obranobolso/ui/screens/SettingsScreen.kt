@@ -4,18 +4,12 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.rounded.Accessibility
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import de.arqueirover.obranobolso.BuildConfig
 import de.arqueirover.obranobolso.data.AppDatabase
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.runtime.LaunchedEffect
 import de.arqueirover.obranobolso.core.AtualizadorApp
 import de.arqueirover.obranobolso.core.InfoAtualizacaoAndroid
@@ -26,6 +20,7 @@ import de.arqueirover.obranobolso.core.ObraRepository
 import de.arqueirover.obranobolso.core.PlanilhasSync
 import de.arqueirover.obranobolso.core.SincronizadorDrive
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.ToastBus
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -41,22 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.FormatSize
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -100,8 +79,6 @@ import de.arqueirover.obranobolso.ui.common.LinhaInterruptor
 import de.arqueirover.obranobolso.ui.common.SecaoLogotipo
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.rounded.Business
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -159,8 +136,7 @@ fun ConfiguracoesScreen(
     var resumoPlanilha by remember { mutableStateOf<String?>(null) }
     var lendoPlanilha by remember { mutableStateOf(false) }
     var tokenPickerAberto by remember { mutableStateOf<String?>(null) }
-    // Lista nativa de planilhas já liberadas (com o token usado para lê-las).
-    var listaPlanilhasAberta by remember { mutableStateOf<Pair<String, List<GoogleDriveAuth.PlanilhaDriveAndroid>>?>(null) }
+    var listaPlanilhasAberta by remember { mutableStateOf<ListaPlanilhasAberta?>(null) }
     var planilhaManualPendente by remember { mutableStateOf<String?>(null) }
     var conectandoGoogle by remember { mutableStateOf(false) }
     var confirmarDesconectar by remember { mutableStateOf(false) }
@@ -294,25 +270,24 @@ fun ConfiguracoesScreen(
             runCatching {
                 when (acaoAposToken) {
                     "planilhas" -> {
-                        // Primeiro a janela do app com as planilhas já liberadas; sem nenhuma, vai direto ao seletor.
-                        val conhecidas = runCatching { GoogleDriveAuth.listarPlanilhas(token) }.getOrDefault(emptyList())
-                        if (conhecidas.isNotEmpty()) {
-                            listaPlanilhasAberta = token to conhecidas
-                        } else if (GoogleDrivePicker.possuiChavePicker()) {
-                            tokenPickerAberto = token
-                        } else {
-                            erroPlanilha = semChavePickerTexto
-                        }
+                        val leitura = GoogleDriveAuth.tokenPlanilhas(contexto, config.contaGoogleEmail)
+                        listaPlanilhasAberta = ListaPlanilhasAberta(token, leitura, GoogleDriveAuth.listarPlanilhas(leitura ?: token))
+                    }
+                    "permitir_planilhas" -> {
+                        listaPlanilhasAberta = listaPlanilhasAberta?.copy(
+                            tokenLeitura = token,
+                            planilhas = GoogleDriveAuth.listarPlanilhas(token),
+                        )
                     }
                     "validar_manual" -> {
                         val pendente = planilhaManualPendente
                         planilhaManualPendente = null
                         if (!pendente.isNullOrBlank()) {
-                            validarEImportarComToken(token, pendente)
+                            validarEImportarComToken(GoogleDriveAuth.tokenPlanilhas(contexto, config.contaGoogleEmail) ?: token, pendente)
                         }
                     }
                     "ler_planilhas" -> {
-                        sincronizarTodasPlanilhasComToken(token)
+                        sincronizarTodasPlanilhasComToken(GoogleDriveAuth.tokenPlanilhas(contexto, config.contaGoogleEmail) ?: token)
                     }
                     else -> {
                         val res = GoogleDriveAuth.conectarEAssociarPasta(token, config.pastaRaizDrive)
@@ -330,7 +305,11 @@ fun ConfiguracoesScreen(
             conectandoGoogle = false
             return@rememberLauncherForActivityResult
         }
-        val token = runCatching { GoogleDriveAuth.extrairTokenRetorno(contexto, res.data) }.getOrNull()
+        val soLeitura = acaoAposToken == "permitir_planilhas"
+        val token = runCatching {
+            if (soLeitura) GoogleDriveAuth.extrairTokenPlanilhas(contexto, res.data) else GoogleDriveAuth.extrairTokenRetorno(contexto, res.data)
+        }.getOrNull()
+        if (soLeitura && token == null) erroPlanilha = contexto.getString(R.string.planilha_permitir_incompleta)
         if (!token.isNullOrBlank()) {
             processarToken(token)
         } else {
@@ -340,6 +319,7 @@ fun ConfiguracoesScreen(
 
     fun iniciarFluxoGoogle(acao: String) {
         erroGoogle = null
+        erroPlanilha = null
         if (!BuildConfig.GOOGLE_CONFIGURADO) {
             erroGoogle = naoConfiguradoTexto
             return
@@ -347,7 +327,13 @@ fun ConfiguracoesScreen(
         acaoAposToken = acao
         conectandoGoogle = true
         scope.launch {
-            runCatching { GoogleDriveAuth.solicitarAutorizacao(contexto) }
+            runCatching {
+                if (acao == "permitir_planilhas") {
+                    GoogleDriveAuth.solicitarPlanilhas(contexto, config.contaGoogleEmail.orEmpty())
+                } else {
+                    GoogleDriveAuth.solicitarAutorizacao(contexto)
+                }
+            }
                 .onSuccess { res ->
                     when (res) {
                         is GoogleDriveAuth.ResultadoAutorizacao.Sucesso -> processarToken(res.accessToken)
@@ -367,11 +353,11 @@ fun ConfiguracoesScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = aba) {
             listOf(
-                Icons.Rounded.Palette to R.string.config_aparencia,
-                Icons.Rounded.Edit to R.string.config_aba_personalizar,
-                Icons.Rounded.Tune to R.string.config_opcoes_app,
-                Icons.Rounded.PrivacyTip to R.string.config_privacidade,
-                Icons.Rounded.Info to R.string.config_sobre,
+                Icones.Paleta to R.string.config_aparencia,
+                Icones.Lapis to R.string.config_aba_personalizar,
+                Icones.Controles to R.string.config_opcoes_app,
+                Icones.Escudo to R.string.config_privacidade,
+                Icones.Info to R.string.config_sobre,
             ).forEachIndexed { i, (icone, nome) ->
                 // Só o ícone na barra; o nome da aba fica para o leitor de tela.
                 Tab(
@@ -394,11 +380,11 @@ fun ConfiguracoesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (aba == 0) {
-                Titulo(Icons.Rounded.Palette, stringResource(R.string.config_tema))
+                Titulo(Icones.Paleta, stringResource(R.string.config_tema))
                 val temas = mapOf(
-                    "sistema" to Icons.Rounded.BrightnessAuto,
-                    "claro" to Icons.Rounded.LightMode,
-                    "escuro" to Icons.Rounded.DarkMode,
+                    "sistema" to Icones.TemaAuto,
+                    "claro" to Icones.Sol,
+                    "escuro" to Icones.Lua,
                 )
                 Segmentos(
                     listOf(
@@ -418,7 +404,7 @@ fun ConfiguracoesScreen(
                 Spacer(Modifier.height(4.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(4.dp))
-                Titulo(Icons.Rounded.FormatSize, stringResource(R.string.config_fonte))
+                Titulo(Icones.Fonte, stringResource(R.string.config_fonte))
                 val tamanhos = mapOf("pequeno" to 12.sp, "medio" to 15.sp, "grande" to 18.sp, "muito_grande" to 22.sp)
                 Segmentos(
                     listOf(
@@ -439,13 +425,13 @@ fun ConfiguracoesScreen(
                 Spacer(Modifier.height(4.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(4.dp))
-                Titulo(Icons.Rounded.Accessibility, stringResource(R.string.config_acessibilidade))
+                Titulo(Icones.PessoaAcess, stringResource(R.string.config_acessibilidade))
                 LinhaInterruptor(stringResource(R.string.config_animacoes), config.animacoes, { v -> scope.launch { prefs.atualizarAnimacoes(v) } })
 
                 Spacer(Modifier.height(4.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(4.dp))
-                Titulo(Icons.Rounded.Language, stringResource(R.string.config_idioma))
+                Titulo(Icones.Globo, stringResource(R.string.config_idioma))
                 // Cada idioma escrito na própria língua, um por linha.
                 Column(Modifier.selectableGroup()) {
                     listOf(
@@ -474,12 +460,12 @@ fun ConfiguracoesScreen(
             }
 
             if (aba == 2) {
-                Titulo(Icons.Rounded.Storage, stringResource(R.string.espaco_titulo))
+                Titulo(Icones.Disco, stringResource(R.string.espaco_titulo))
                 EspacoEmDisco()
                 Spacer(Modifier.height(4.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(4.dp))
-                Titulo(Icons.Rounded.Storage, stringResource(R.string.base_titulo))
+                Titulo(Icones.Base, stringResource(R.string.base_titulo))
                 BaseDeDados()
                 Spacer(Modifier.height(4.dp))
                 HorizontalDivider()
@@ -501,7 +487,7 @@ fun ConfiguracoesScreen(
                 HorizontalDivider()
                 val conectadoEmail = config.contaGoogleEmail?.takeIf { it.isNotBlank() }
                 Titulo(
-                    if (conectadoEmail != null) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
+                    if (conectadoEmail != null) Icones.NuvemCerta else Icones.NuvemNao,
                     stringResource(R.string.config_conta_google_opcional),
                 )
                 Text(
@@ -543,7 +529,7 @@ fun ConfiguracoesScreen(
                             shape = FormaBotao,
                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         ) {
-                            Icon(Icons.Rounded.Sync, contentDescription = null)
+                            Icon(Icones.Sincronizar, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 stringResource(
@@ -612,7 +598,7 @@ fun ConfiguracoesScreen(
                     )
                     IconButton(onClick = { gerenciarTecnicos = true }) {
                         Icon(
-                            Icons.Rounded.Settings,
+                            Icones.Ajustes,
                             contentDescription = stringResource(R.string.tecnicos_gerenciar),
                         )
                     }
@@ -640,14 +626,14 @@ fun ConfiguracoesScreen(
                                     validarEImportarComToken(null, entrada)
                                 }
                             },
-                        ) { Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.comum_adicionar)) }
+                        ) { Icon(Icones.Mais, contentDescription = stringResource(R.string.comum_adicionar)) }
                         if (conectadoEmail != null) {
                             IconButton(
                                 enabled = !conectandoGoogle && !lendoPlanilha,
                                 onClick = { iniciarFluxoGoogle("planilhas") },
                             ) {
                                 Icon(
-                                    Icons.Rounded.Search,
+                                    Icones.Busca,
                                     contentDescription = stringResource(R.string.config_google_buscar_planilhas),
                                 )
                             }
@@ -688,7 +674,7 @@ fun ConfiguracoesScreen(
                                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                     } else {
                                         Icon(
-                                            Icons.Rounded.Refresh,
+                                            Icones.GirarDir,
                                             contentDescription = stringResource(R.string.planilha_ler_agora),
                                         )
                                     }
@@ -705,7 +691,7 @@ fun ConfiguracoesScreen(
                                         scope.launch { prefs.atualizarPlanilhas(arr.toString()) }
                                     },
                                 ) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.comum_excluir))
+                                    Icon(Icones.Lixo, contentDescription = stringResource(R.string.comum_excluir))
                                 }
                             }
                         }
@@ -762,16 +748,19 @@ fun ConfiguracoesScreen(
                     )
                 }
 
-                listaPlanilhasAberta?.let { (tok, lista) ->
+                listaPlanilhasAberta?.let { lista ->
                     DialogoListaPlanilhas(
-                        planilhas = lista,
+                        lista = lista,
+                        ocupado = conectandoGoogle,
+                        erro = erroPlanilha ?: erroGoogle,
                         onEscolher = { escolhida ->
                             listaPlanilhasAberta = null
-                            validarEImportarComToken(tok, escolhida.id, escolhida.nome)
+                            validarEImportarComToken(lista.tokenLeitura ?: lista.tokenApp, escolhida.id, escolhida.nome)
                         },
+                        onPermitir = { iniciarFluxoGoogle("permitir_planilhas") },
                         onProcurarOutra = {
                             listaPlanilhasAberta = null
-                            if (GoogleDrivePicker.possuiChavePicker()) tokenPickerAberto = tok else erroPlanilha = semChavePickerTexto
+                            if (GoogleDrivePicker.possuiChavePicker()) tokenPickerAberto = lista.tokenApp else erroPlanilha = semChavePickerTexto
                         },
                         onFechar = { listaPlanilhasAberta = null },
                     )
@@ -800,7 +789,7 @@ fun ConfiguracoesScreen(
                     shape = FormaBotao,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Icon(Icons.Rounded.Tune, contentDescription = null)
+                    Icon(Icones.Controles, contentDescription = null)
                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.equipamentos_gerenciar_categorias))
                 }
@@ -816,7 +805,7 @@ fun ConfiguracoesScreen(
 /** Política de privacidade em blocos curtos, do mais importante para o detalhe. */
 @Composable
 private fun SecaoPrivacidade() {
-    Titulo(Icons.Rounded.PrivacyTip, stringResource(R.string.config_privacidade))
+    Titulo(Icones.Escudo, stringResource(R.string.config_privacidade))
     Text(stringResource(R.string.priv_intro), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
     val blocos = listOf(
         R.string.priv_nada_titulo to listOf(R.string.priv_nada_texto),
@@ -900,7 +889,7 @@ private fun SecaoAtualizacoesAndroid(
         }
     }
 
-    Titulo(Icons.Rounded.SystemUpdate, stringResource(R.string.config_atualizacoes))
+    Titulo(Icones.CelularBaixa, stringResource(R.string.config_atualizacoes))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = FormaBotao,
@@ -943,7 +932,7 @@ private fun SecaoAtualizacoesAndroid(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.atualizacao_verificando))
                 } else {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null)
+                    Icon(Icones.GirarDir, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.atualizacao_verificar))
                 }
@@ -996,7 +985,7 @@ private fun SecaoAtualizacoesAndroid(
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.atualizacao_baixando))
                         } else {
-                            Icon(Icons.Rounded.Download, contentDescription = null)
+                            Icon(Icones.Baixar, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.atualizacao_baixar_instalar))
                         }

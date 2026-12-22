@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso.ui.screens
 
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.MenuSuspenso
 import android.Manifest
 import android.content.pm.PackageManager
@@ -30,18 +31,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -113,6 +102,37 @@ private fun Miniatura(foto: FotoEntity, modifier: Modifier) {
     }
 }
 
+/** Campo que abre um menu com as [opcoes] (chave e texto). O [rotulo] diz o que se está a escolher. */
+@Composable
+fun SeletorSuspenso(atual: String, opcoes: List<Pair<String, String>>, modifier: Modifier = Modifier, rotulo: String? = null, onEscolher: (String) -> Unit) {
+    var aberto by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth()) {
+        Surface(
+            shape = FormaBotao,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth().clickable { aberto = true },
+        ) {
+            Row(
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    rotulo?.let {
+                        Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(atual, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                }
+                Icon(Icones.Caret, contentDescription = null)
+            }
+        }
+        MenuSuspenso(expanded = aberto, onDismissRequest = { aberto = false }) {
+            opcoes.forEach { (chave, rotulo) ->
+                DropdownMenuItem(text = { Text(rotulo) }, onClick = { aberto = false; onEscolher(chave) })
+            }
+        }
+    }
+}
+
 /**
  * Galeria de fotos com três modos de ver, seleção de várias, download e Lixeira.
  * Não rola sozinha: quem a usa decide a rolagem.
@@ -129,11 +149,14 @@ fun Galeria(
     filtroInicial: String = "todas",
     onFiltroMudou: (String) -> Unit = {},
     mostrarFiltro: Boolean = false,
+    /** Texto curto sobre a miniatura (de que apartamento é a foto). */
+    etiquetas: Map<String, String> = emptyMap(),
+    /** Outro filtro, na mesma linha e à esquerda do tipo de foto (apartamento). */
+    outroFiltro: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var filtroAtual by rememberSaveable(filtroInicial) { mutableStateOf(filtroInicial) }
-    var menuFiltroAberto by remember { mutableStateOf(false) }
 
     LaunchedEffect(filtroInicial) {
         if (filtroInicial != filtroAtual) filtroAtual = filtroInicial
@@ -230,69 +253,45 @@ fun Galeria(
                 else -> custom ?: chave
             }
             val atualPar = opcoesFiltro.firstOrNull { it.first == filtroAtual } ?: opcoesFiltro.first()
-            Box(Modifier.fillMaxWidth()) {
-                Surface(
-                    shape = FormaBotao,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth().clickable { menuFiltroAberto = true },
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            rotuloDoFiltro(atualPar.first, atualPar.second),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
-                    }
-                }
-                MenuSuspenso(
-                    expanded = menuFiltroAberto,
-                    onDismissRequest = { menuFiltroAberto = false },
-                ) {
-                    opcoesFiltro.forEach { (chave, rotuloCustom) ->
-                        DropdownMenuItem(
-                            text = { Text(rotuloDoFiltro(chave, rotuloCustom)) },
-                            onClick = {
-                                filtroAtual = chave
-                                onFiltroMudou(chave)
-                                menuFiltroAberto = false
-                            },
-                        )
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                outroFiltro?.invoke(Modifier.weight(1f))
+                SeletorSuspenso(
+                    atual = rotuloDoFiltro(atualPar.first, atualPar.second),
+                    opcoes = opcoesFiltro.map { (chave, custom) -> chave to rotuloDoFiltro(chave, custom) },
+                    modifier = Modifier.weight(1f),
+                    rotulo = if (outroFiltro != null) stringResource(R.string.galeria_tipo) else null,
+                ) { chave ->
+                    filtroAtual = chave
+                    onFiltroMudou(chave)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (selecionando) {
                 IconButton(onClick = { sair() }) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.fotos_limpar_selecao))
+                    Icon(Icones.Fechar, contentDescription = stringResource(R.string.fotos_limpar_selecao))
                 }
                 Text(stringResource(R.string.fotos_selecionadas_n).replace("{n}", "${selecao.size}"), Modifier.weight(1f))
                 IconButton(onClick = { marcadas = fotosFiltradas.map { it.id } }) {
-                    Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.fotos_selecionar_todas))
+                    Icon(Icones.Tudo, contentDescription = stringResource(R.string.fotos_selecionar_todas))
                 }
                 if (selecao.isNotEmpty()) BotaoWhatsApp { Compartilhar.copiasDeFotos(it, selecao, nomes) }
                 IconButton(enabled = selecao.isNotEmpty(), onClick = { baixar(selecao) }) {
-                    Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.comum_baixar))
+                    Icon(Icones.Baixar, contentDescription = stringResource(R.string.comum_baixar))
                 }
                 IconButton(enabled = selecao.isNotEmpty(), onClick = { excluir = selecao }) {
-                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.fotos_mover_lixeira))
+                    Icon(Icones.Lixo, contentDescription = stringResource(R.string.fotos_mover_lixeira))
                 }
             } else {
                 TextButton(onClick = { escolhendo = true }, enabled = fotosFiltradas.isNotEmpty()) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                    Icon(Icones.CertoCheio, contentDescription = null)
                     Text(" ${stringResource(R.string.galeria_selecionar)}")
                 }
                 Box(Modifier.weight(1f))
                 listOf(
-                    Triple("miniaturas", Icons.Rounded.GridView, R.string.galeria_miniaturas),
-                    Triple("detalhes", Icons.Rounded.ViewAgenda, R.string.galeria_detalhes),
-                    Triple("lista", Icons.Rounded.ViewList, R.string.galeria_lista),
+                    Triple("miniaturas", Icones.Cartoes, R.string.galeria_miniaturas),
+                    Triple("detalhes", Icones.Fileiras, R.string.galeria_detalhes),
+                    Triple("lista", Icones.Lista, R.string.galeria_lista),
                 ).forEach { (v, icone, nome) ->
                     IconButton(onClick = { acoes.onVisao(v) }) {
                         Icon(
@@ -345,6 +344,19 @@ fun Galeria(
                         ) {
                             Miniatura(f, Modifier.fillMaxSize())
                             if (selecionando) Marca(f.id in marcadas, Modifier.align(Alignment.TopEnd))
+                            etiquetas[f.id]?.let {
+                                Text(
+                                    it,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.align(Alignment.BottomStart)
+                                        .padding(start = 4.dp, bottom = 4.dp, end = if (acoes.driveLigado) 32.dp else 4.dp)
+                                        .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
                             if (acoes.driveLigado) {
                                 SeloDrive(
                                     estado = estadoDrivePorStatus(f.estadoEnvio),
@@ -426,7 +438,7 @@ fun Galeria(
 @Composable
 private fun Marca(marcada: Boolean, modifier: Modifier) {
     Icon(
-        if (marcada) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+        if (marcada) Icones.CertoCheio else Icones.Circulo,
         contentDescription = null,
         tint = if (marcada) MaterialTheme.colorScheme.primary else Color.White,
         modifier = modifier.padding(4.dp).size(24.dp),
@@ -460,7 +472,7 @@ private fun VisorPager(
         Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onFechar) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.comum_fechar), tint = Color.White)
+                    Icon(Icones.Fechar, contentDescription = stringResource(R.string.comum_fechar), tint = Color.White)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(nomeAtual, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -473,14 +485,14 @@ private fun VisorPager(
                     }
                 }
                 IconButton(onClick = { editar = true }) {
-                    Icon(Icons.Rounded.TextFields, contentDescription = stringResource(R.string.legenda_titulo), tint = Color.White)
+                    Icon(Icones.Texto, contentDescription = stringResource(R.string.legenda_titulo), tint = Color.White)
                 }
                 BotaoWhatsApp(cor = Color.White) { Compartilhar.copiasDeFotos(it, listOf(fotoAtual), mapOf(fotoAtual.id to nomeAtual)) }
                 IconButton(onClick = { onBaixar(fotoAtual) }) {
-                    Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.comum_baixar), tint = Color.White)
+                    Icon(Icones.Baixar, contentDescription = stringResource(R.string.comum_baixar), tint = Color.White)
                 }
                 IconButton(onClick = { onExcluir(fotoAtual) }) {
-                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.comum_excluir), tint = Color.White)
+                    Icon(Icones.Lixo, contentDescription = stringResource(R.string.comum_excluir), tint = Color.White)
                 }
             }
             HorizontalPager(

@@ -61,6 +61,8 @@ object Compartilhar {
                 "mp4" -> "video/mp4"
                 "m4a" -> "audio/mp4"
                 "pdf" -> "application/pdf"
+                "eml" -> "message/rfc822"
+                "txt" -> "text/plain"
                 else -> "*/*"
             }
         }.distinct()

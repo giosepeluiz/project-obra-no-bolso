@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,6 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.core.Catalogo
 import de.arqueirover.obranobolso.core.ItemCatalogo
+import de.arqueirover.obranobolso.ui.common.Icones
 
 /** Lista curta de sugestões por baixo do campo que se está a escrever. */
 @Composable
@@ -82,7 +81,7 @@ fun JanelaCatalogo(
             Column(Modifier.systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.catalogo_titulo), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = onFechar) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.comum_cancelar)) }
+                    IconButton(onClick = onFechar) { Icon(Icones.Fechar, contentDescription = stringResource(R.string.comum_cancelar)) }
                 }
                 OutlinedTextField(value = consulta, onValueChange = { consulta = it.take(120) }, singleLine = true, label = { Text(stringResource(R.string.catalogo_pesquisar)) }, modifier = Modifier.fillMaxWidth())
                 CampoEscolha(

@@ -1,5 +1,6 @@
 package de.arqueirover.obranobolso
 
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.entrada
 import de.arqueirover.obranobolso.ui.common.EscalaMovimento
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
@@ -20,12 +21,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import de.arqueirover.obranobolso.ui.screens.ArquivoScreen
 import de.arqueirover.obranobolso.core.RegrasLocal
+import de.arqueirover.obranobolso.core.RegrasPredio
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Archive
 import de.arqueirover.obranobolso.ui.common.AcaoCentral
 import de.arqueirover.obranobolso.ui.common.BandejaInferior
 import de.arqueirover.obranobolso.ui.common.BotaoFlutuante
@@ -39,10 +39,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.HomeWork
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -130,6 +126,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 runCatching { repository.garantirCategoriasIniciais() }
+                runCatching { repository.converterApartamentosAntigos() }
             }
 
             // Intervalo escolhido em Personalizar: ausente = automático (o de sempre), 0 = só manual,
@@ -224,6 +221,7 @@ class MainActivity : ComponentActivity() {
             }
             var cameraContexto by remember { mutableStateOf<String?>(null) }
             var cameraEquipamentoId by remember { mutableStateOf<String?>(null) }
+            var cameraObraId by remember { mutableStateOf<String?>(null) }
             var mostrarNovaObra by remember { mutableStateOf(false) }
             var obraEditando by remember { mutableStateOf<de.arqueirover.obranobolso.data.ObraEntity?>(null) }
             var gerirCategorias by remember { mutableStateOf(false) }
@@ -238,7 +236,7 @@ class MainActivity : ComponentActivity() {
 
                     if (camCtx != null && obraIdAtual != null) {
                         CameraSequenciaScreen(
-                            obraId = obraIdAtual,
+                            obraId = cameraObraId ?: obraIdAtual,
                             contextoFoto = camCtx,
                             equipamentoId = cameraEquipamentoId,
                             usarJxl = config.usarJpegXl,
@@ -246,19 +244,31 @@ class MainActivity : ComponentActivity() {
                             onVoltar = {
                                 cameraContexto = null
                                 cameraEquipamentoId = null
+                                cameraObraId = null
                             },
                         )
                     } else if (obraIdAtual != null) {
+                        // Voltar de um apartamento leva ao prédio dele.
+                        val predioId = obras.firstOrNull { it.id == obraIdAtual }?.predioId?.takeIf { id -> obras.any { it.id == id } }
                         estadoTelas.SaveableStateProvider(obraIdAtual) {
                             DetalheObraScreen(
                                 obraId = obraIdAtual,
                                 bandeja = config.bandeja,
+                                ordemApartamentos = config.ordemApartamentos,
+                                onOrdemApartamentos = { scope.launch { prefs.atualizarOrdemApartamentos(it) } },
                                 db = db,
                                 repository = repository,
-                                onVoltar = { obraAbertaId = null },
+                                onVoltar = { obraAbertaId = predioId },
+                                onInicio = { obraAbertaId = null },
+                                onAbrirObra = { obraAbertaId = it },
+                                onEditarObra = { obraEditando = it },
                                 onAbrirCamera = { ctx, eqId ->
                                     cameraEquipamentoId = eqId
                                     cameraContexto = ctx
+                                },
+                                onAbrirCameraDe = { id ->
+                                    cameraObraId = id
+                                    cameraContexto = "obra"
                                 },
                                 usarJxl = config.usarJpegXl,
                                 visaoGaleria = config.visaoGaleria,
@@ -272,8 +282,9 @@ class MainActivity : ComponentActivity() {
                         BackHandler(enabled = abaPrincipal != 0) { abaPrincipal = 0 }
                         val (arquivadas, naLista) = remember(obras, relogio, config.diasArquivo) {
                             val dias = RegrasLocal.diasNaLista(config.diasArquivo)
-                            obras.partition { RegrasLocal.arquivada(it.cicloEm, diasNaLista = dias, arquivadaEm = it.arquivadaEm) }
+                            RegrasPredio.obrasSoltas(obras).partition { RegrasLocal.arquivada(it.cicloEm, diasNaLista = dias, arquivadaEm = it.arquivadaEm) }
                         }
+                        val apartamentos = remember(obras) { obras.filter { it.predioId != null }.groupBy { it.predioId!! } }
                         val camadaRadial = rememberCamadaRadial()
                         Box(Modifier.fillMaxSize()) {
                             Scaffold(
@@ -281,7 +292,7 @@ class MainActivity : ComponentActivity() {
                                 // Nova obra no botão flutuante (só na lista); a bandeja leva às 4 áreas do app.
                                 floatingActionButton = {
                                     if (abaPrincipal == 0) {
-                                        BotaoFlutuante(AcaoCentral(Icons.Rounded.Add, stringResource(R.string.lista_adicionar_retificacao)) {
+                                        BotaoFlutuante(AcaoCentral(Icones.Mais, stringResource(R.string.lista_adicionar_retificacao)) {
                                             mostrarNovaObra = true
                                         }, camadaRadial)
                                     }
@@ -291,10 +302,10 @@ class MainActivity : ComponentActivity() {
                                         ItemBandeja(id, icone, rotulo, abaPrincipal == i, contador) { abaPrincipal = i }
                                     BandejaInferior(
                                         itens = listOf(
-                                            destino(0, "obras", Icons.Rounded.HomeWork, stringResource(R.string.lista_titulo)),
-                                            destino(1, "arquivo", Icons.Rounded.Archive, stringResource(R.string.arquivo_titulo), arquivadas.size),
-                                            destino(2, "lixeira", Icons.Rounded.Delete, stringResource(R.string.lixeira_titulo), lixeira.size),
-                                            destino(3, "ajustes", Icons.Rounded.Settings, stringResource(R.string.config_titulo_curto)),
+                                            destino(0, "obras", Icones.CasaPredio, stringResource(R.string.lista_titulo)),
+                                            destino(1, "arquivo", Icones.Arquivo, stringResource(R.string.arquivo_titulo), arquivadas.size),
+                                            destino(2, "lixeira", Icones.Lixo, stringResource(R.string.lixeira_titulo), lixeira.size),
+                                            destino(3, "ajustes", Icones.Ajustes, stringResource(R.string.config_titulo_curto)),
                                         ),
                                         umaLinha = false,
                                         chaveEstado = "bandeja-inicio",
@@ -305,6 +316,7 @@ class MainActivity : ComponentActivity() {
                                     when (abaPrincipal) {
                                         0 -> ListaObrasScreen(
                                             obras = naLista,
+                                            apartamentos = apartamentos,
                                             config = config,
                                             obrasComPendencia = obrasComPendencia,
                                             obrasEnviando = estadoSyncDrive.obrasEnviando,
@@ -428,6 +440,9 @@ class MainActivity : ComponentActivity() {
                     obraEditando?.let { alvo ->
                         EditarObraDialog(
                             obra = alvo,
+                            predio = RegrasPredio.predioDe(alvo, obras),
+                            irmaos = alvo.predioId?.let { id -> RegrasPredio.apartamentosDe(obras, id) }.orEmpty().filter { it.id != alvo.id }.map { it.nome },
+                            temApartamentos = obras.any { it.predioId == alvo.id },
                             onFechar = { obraEditando = null },
                             onSalvar = { dados ->
                                 obraEditando = null

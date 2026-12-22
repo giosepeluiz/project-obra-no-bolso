@@ -1,6 +1,6 @@
 // Botões de filtrar, agrupar, ordenar e selecionar das listas de obras (lista principal e Arquivo).
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ArrowUpDown, Check, Filter, Layers, ListChecks } from "lucide-react";
+import { IcoCamadas, IcoCerto, IcoFiltrar, IcoListaCerta, IcoOrdenar } from "../icons";
 import type { AgrupamentoLista, FiltroLista, OrdemLista } from "../data/jobList";
 import { BotaoIcone } from "./ui";
 
@@ -94,9 +94,9 @@ export function ControlesLista({
         <div className="flex items-center gap-1.5">
           {(
             [
-              ["filtro", t("lista.filtrar"), Filter, filtro !== "todas"],
-              ["agrupar", t("lista.agrupar"), Layers, agrupamento !== "data"],
-              ["ordenar", t("lista.ordenar"), ArrowUpDown, ordem !== "data_asc"],
+              ["filtro", t("lista.filtrar"), IcoFiltrar, filtro !== "todas"],
+              ["agrupar", t("lista.agrupar"), IcoCamadas, agrupamento !== "data"],
+              ["ordenar", t("lista.ordenar"), IcoOrdenar, ordem !== "data_asc"],
             ] as const
           ).map(([id, rotulo, Icone, alterado]) => (
             <BotaoIcone
@@ -112,7 +112,7 @@ export function ControlesLista({
         </div>
         <BotaoIcone
           rotulo={t("galeria.selecionar")}
-          icone={ListChecks}
+          icone={IcoListaCerta}
           contorno
           ativo={modoSelecao}
           onClick={() => {
@@ -145,7 +145,7 @@ export function ControlesLista({
               }`}
             >
               <span className="truncate">{op.rot}</span>
-              {op.sel && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+              {op.sel && <IcoCerto className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             </button>
           ))}
         </div>

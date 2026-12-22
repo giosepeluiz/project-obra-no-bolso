@@ -38,13 +38,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.CloudQueue
-import androidx.compose.material.icons.rounded.CloudUpload
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -433,7 +427,7 @@ fun DuplaConfirmacao(
     onConfirmar: () -> Unit,
     onFechar: () -> Unit,
     /** Lixeira para apagar; outro ícone (ex.: lápis) quando é só alterar. */
-    icone: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.Delete,
+    icone: androidx.compose.ui.graphics.vector.ImageVector = Icones.Lixo,
 ) {
     AlertDialog(
         onDismissRequest = onFechar,
@@ -459,7 +453,7 @@ fun DuplaConfirmacao(
 fun BotaoSegurar(
     descricao: String,
     duracaoMs: Int = 1200,
-    icone: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.Delete,
+    icone: androidx.compose.ui.graphics.vector.ImageVector = Icones.Lixo,
     onCompleto: () -> Unit,
 ) {
     val progresso = remember { Animatable(0f) }
@@ -661,22 +655,22 @@ fun SeloDrive(estado: EstadoSeloDrive, emMiniatura: Boolean = false, modifier: M
 
     val (icone, cor, descRes) = when (estado) {
         EstadoSeloDrive.ENVIADO -> Triple(
-            Icons.Rounded.CloudDone,
+            Icones.NuvemCerta,
             if (emMiniatura) Color(0xFF4ADE80) else Color(0xFF16A34A),
             R.string.drive_status_enviado,
         )
         EstadoSeloDrive.ENVIANDO -> Triple(
-            Icons.Rounded.CloudUpload,
+            Icones.NuvemSobe,
             if (emMiniatura) Color(0xFF60A5FA) else MaterialTheme.colorScheme.primary,
             R.string.drive_status_enviando,
         )
         EstadoSeloDrive.PENDENTE -> Triple(
-            Icons.Rounded.CloudQueue,
+            Icones.Nuvem,
             if (emMiniatura) Color(0xFFFBBF24) else Color(0xFFD97706),
             R.string.drive_status_pendente,
         )
         EstadoSeloDrive.PLANILHA -> Triple(
-            Icons.Rounded.CloudQueue,
+            Icones.Nuvem,
             Color(0xFF64748B),
             R.string.drive_status_planilha,
         )

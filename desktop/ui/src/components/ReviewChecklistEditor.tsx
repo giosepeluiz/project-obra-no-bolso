@@ -1,6 +1,6 @@
 // Editor do checklist de conferência: renomear, ocultar, reordenar e adicionar itens.
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { IcoBaixo, IcoCima, IcoGirarEsq, IcoLixo, IcoMais, IcoOlho, IcoOlhoNao } from "../icons";
 import type { IdiomaApp, ItemConferenciaConfig } from "../types";
 import { traduzir } from "../i18n";
 import { itensConferenciaPadrao, tituloGrupoConferencia } from "../reviewItems";
@@ -74,15 +74,15 @@ export function ChecklistConferenciaEditor({ idioma, itens, onFechar, onSalvar }
                   {oculto ? ` · ${t("personalizar.check_oculto")}` : ""}
                 </p>
               </div>
-              <BotaoIcone rotulo={t("personalizar.check_subir")} icone={ArrowUp} disabled={i === 0} onClick={() => mover(i, -1)} />
-              <BotaoIcone rotulo={t("personalizar.check_descer")} icone={ArrowDown} disabled={i === lista.length - 1} onClick={() => mover(i, 1)} />
+              <BotaoIcone rotulo={t("personalizar.check_subir")} icone={IcoCima} disabled={i === 0} onClick={() => mover(i, -1)} />
+              <BotaoIcone rotulo={t("personalizar.check_descer")} icone={IcoBaixo} disabled={i === lista.length - 1} onClick={() => mover(i, 1)} />
               <BotaoIcone
                 rotulo={oculto ? t("personalizar.check_mostrar") : t("personalizar.check_ocultar")}
-                icone={oculto ? Eye : EyeOff}
+                icone={oculto ? IcoOlho : IcoOlhoNao}
                 onClick={() => mudar(it.id, { deletedAt: oculto ? null : new Date().toISOString() })}
               />
               {!it.builtIn && (
-                <BotaoIcone rotulo={t("comum.excluir")} icone={Trash2} perigo onClick={() => setLista((l) => renumerar(l.filter((x) => x.id !== it.id)))} />
+                <BotaoIcone rotulo={t("comum.excluir")} icone={IcoLixo} perigo onClick={() => setLista((l) => renumerar(l.filter((x) => x.id !== it.id)))} />
               )}
             </li>
           );
@@ -105,7 +105,7 @@ export function ChecklistConferenciaEditor({ idioma, itens, onFechar, onSalvar }
           </div>
           <input aria-label={t("personalizar.check_grupo")} value={grupoLivre} maxLength={MAX_GRUPO} placeholder={`+ ${t("personalizar.check_grupo")}`} onChange={(e) => setGrupoLivre(e.target.value)} className={`${campo} !w-40`} />
           <button type="button" disabled={!novoTexto.trim() || lista.length >= MAX_ITENS} onClick={adicionar} className={botaoSecundario}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <IcoMais className="h-4 w-4" aria-hidden="true" />
             {t("personalizar.check_adicionar")}
           </button>
         </div>
@@ -117,7 +117,7 @@ export function ChecklistConferenciaEditor({ idioma, itens, onFechar, onSalvar }
           onClick={() => setPedido({ pergunta: t("personalizar.check_restaurar_confirmar"), agir: () => setLista(renumerar(itensConferenciaPadrao())) })}
           className={botaoSecundario}
         >
-          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          <IcoGirarEsq className="h-4 w-4" aria-hidden="true" />
           {t("personalizar.check_restaurar")}
         </button>
         <div className="flex gap-2">

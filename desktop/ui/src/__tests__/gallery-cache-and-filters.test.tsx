@@ -128,7 +128,7 @@ describe("Galeria v0.14: cache, filtros, vídeos e menu de contexto", () => {
       />
     );
 
-    const select = screen.getByLabelText("Todas");
+    const select = screen.getByLabelText("Tipo de foto");
     expect(select).toHaveValue("todas");
     await user.selectOptions(select, "eq:lava-loica");
     expect(screen.queryByText("acesso.mp4")).not.toBeInTheDocument();

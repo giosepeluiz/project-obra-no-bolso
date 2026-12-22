@@ -144,6 +144,7 @@ fn t027_t028_t029_predio_apartamentos_e_vinculos() {
         fotos: vec!["f1".into()],
         nota_id: None,
         vinculo_de: None,
+        substitui_id: None,
         criado_em: "2026-12-12T09:00:00Z".into(),
         atualizado_em: "2026-12-12T09:00:00Z".into(),
         atualizado_por: "cel1".into(),

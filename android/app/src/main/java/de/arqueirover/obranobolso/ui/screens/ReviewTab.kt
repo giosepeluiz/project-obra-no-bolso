@@ -24,12 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -80,6 +74,7 @@ import de.arqueirover.obranobolso.core.RegrasLocal
 import de.arqueirover.obranobolso.data.ConfigUsuario
 import de.arqueirover.obranobolso.data.PreferenciasStore
 import de.arqueirover.obranobolso.ui.common.DuplaConfirmacao
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.dataLegivel
 import de.arqueirover.obranobolso.ui.theme.FormaBotao
 import java.io.ByteArrayOutputStream
@@ -207,6 +202,8 @@ private fun rotuloItemConferencia(item: ItemConferenciaCfg, centroEquipamentos: 
 fun ConferenciaAba(
     obra: ObraEntity,
     equipamentos: List<EquipamentoEntity>,
+    /** Para a legenda da assinatura: no apartamento, com o que vem do prédio. Nunca é gravada. */
+    paraLegenda: ObraEntity = obra,
     onSalvar: (ObraEntity) -> Unit,
 ) {
     val conf = remember(obra.conferenciaJson) { ConferenciaObra(obra.conferenciaJson) }
@@ -280,7 +277,7 @@ fun ConferenciaAba(
                     if (aprovou) {
                         IconButton(onClick = { abrindoAssinatura = true }) {
                             Icon(
-                                Icons.Rounded.Draw,
+                                Icones.Desenho,
                                 contentDescription = stringResource(R.string.conferencia_assinar_cliente),
                                 tint = if (temAssinatura) VERDE_CHECK else MaterialTheme.colorScheme.primary,
                             )
@@ -299,7 +296,7 @@ fun ConferenciaAba(
 
     if (abrindoAssinatura) {
         DialogoAssinaturaCliente(
-            obra = obra,
+            obra = paraLegenda,
             assinaturaAtual = conf.assinaturaCliente,
             assinaturaEm = conf.assinaturaEm,
             onFechar = { abrindoAssinatura = false },
@@ -348,7 +345,7 @@ private fun LinhaCheckVerde(
             ) {
                 if (marcado) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icones.Certo, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -433,7 +430,7 @@ private fun DialogoAssinaturaCliente(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         OutlinedButton(onClick = { confirmarRefazer = true }, shape = FormaBotao) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icones.GirarDir, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.conferencia_assinatura_refazer))
                         }
@@ -519,7 +516,7 @@ private fun DialogoAssinaturaCliente(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { tracos.clear(); emCurso = emptyList() }) {
-                            Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icones.LixoVarrer, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(stringResource(R.string.conferencia_assinatura_limpar))
                         }

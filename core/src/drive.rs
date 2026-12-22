@@ -24,6 +24,14 @@ pub const ESCOPOS_MINIMOS: &[&str] = &[
     "https://www.googleapis.com/auth/drive.file",
 ];
 
+/// Permissão à parte, só de leitura e só se a pessoa a pedir: ver a lista das suas planilhas e lê-las.
+/// Fica num token próprio. O da sincronização continua a ver apenas o que o app criou, por isso nada
+/// fora da pasta do app pode ser gravado nem confundido com a pasta dele.
+pub const ESCOPOS_PLANILHAS: &[&str] = &[
+    "https://www.googleapis.com/auth/drive.metadata.readonly",
+    "https://www.googleapis.com/auth/spreadsheets.readonly",
+];
+
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ErroDrive {
     #[error("O acesso ao Drive foi retirado. Entre de novo com o Google.")]
@@ -85,10 +93,12 @@ pub fn construir_url_autorizacao(
     client_id: &str,
     redirect_uri: &str,
     pkce: &ParPkce,
+    escopos: &[&str],
+    conta: Option<&str>,
 ) -> Result<String, ErroDrive> {
     let mut url = Url::parse(auth_endpoint)
         .map_err(|e| ErroDrive::Validacao(format!("URL inválida: {e}")))?;
-    let scope = ESCOPOS_MINIMOS.join(" ");
+    let scope = escopos.join(" ");
     url.query_pairs_mut()
         .append_pair("client_id", client_id)
         .append_pair("redirect_uri", redirect_uri)
@@ -99,6 +109,9 @@ pub fn construir_url_autorizacao(
         .append_pair("state", &pkce.state)
         .append_pair("access_type", "offline")
         .append_pair("prompt", "consent");
+    if let Some(email) = conta {
+        url.query_pairs_mut().append_pair("login_hint", email);
+    }
     Ok(url.to_string())
 }
 
@@ -236,6 +249,9 @@ pub struct RespostaToken {
     pub expires_in: u64,
     #[serde(default)]
     pub token_type: String,
+    /// O que a pessoa aceitou de verdade: ela pode desmarcar permissões na tela do Google.
+    #[serde(default)]
+    pub scope: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -546,49 +562,48 @@ impl ClienteDrive {
         Err(ErroDrive::NaoAutorizado)
     }
 
-    /// Lista planilhas Google acessíveis pelo escopo `drive.file` na conta conectada.
+    /// Planilhas Google que o token deixa ver, da mais recente à mais antiga: com `drive.file`, só as já
+    /// escolhidas; com [`ESCOPOS_PLANILHAS`], todas. O filtro é feito no Google: outros arquivos nem chegam aqui.
     pub async fn listar_planilhas(&mut self, cofre: &dyn CofreCredenciais) -> Result<Vec<PlanilhaDrive>, ErroDrive> {
+        const MAX_PAGINAS: usize = 10;
         let url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
-        for tentativa in 0..2 {
-            let resp = self
-                .http
-                .get(&url)
-                .bearer_auth(&self.access_token)
-                .query(&[
-                    ("q", "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false"),
-                    ("fields", "files(id,name)"),
-                    ("orderBy", "modifiedTime desc"),
-                    ("pageSize", "50"),
-                ])
-                .send()
-                .await
-                .map_err(|e| ErroDrive::Rede(e.to_string()))?;
+        let mut lista = Vec::new();
+        let mut pagina: Option<String> = None;
+        let mut renovou = false;
+        for _ in 0..=MAX_PAGINAS {
+            let mut pedido = self.http.get(&url).bearer_auth(&self.access_token).query(&[
+                ("q", "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false"),
+                ("fields", "nextPageToken,files(id,name)"),
+                ("orderBy", "modifiedTime desc"),
+                ("pageSize", "200"),
+                ("supportsAllDrives", "true"),
+                ("includeItemsFromAllDrives", "true"),
+            ]);
+            if let Some(p) = &pagina {
+                pedido = pedido.query(&[("pageToken", p)]);
+            }
+            let resp = pedido.send().await.map_err(|e| ErroDrive::Rede(e.to_string()))?;
             match mapear_erro_drive(resp).await {
                 Ok(json) => {
-                    let lista = json
-                        .get("files")
-                        .and_then(|v| v.as_array())
-                        .map(|arr| {
-                            arr.iter()
-                                .filter_map(|item| {
-                                    Some(PlanilhaDrive {
-                                        id: item.get("id")?.as_str()?.to_string(),
-                                        nome: item.get("name")?.as_str()?.to_string(),
-                                    })
-                                })
-                                .collect()
+                    lista.extend(json.get("files").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|item| {
+                        Some(PlanilhaDrive {
+                            id: item.get("id")?.as_str()?.to_string(),
+                            nome: item.get("name")?.as_str()?.to_string(),
                         })
-                        .unwrap_or_default();
-                    return Ok(lista);
+                    }));
+                    pagina = json.get("nextPageToken").and_then(|v| v.as_str()).map(ToString::to_string);
+                    if pagina.is_none() {
+                        break;
+                    }
                 }
-                Err(ErroDrive::NaoAutorizado) if tentativa == 0 => {
+                Err(ErroDrive::NaoAutorizado) if !renovou => {
+                    renovou = true;
                     self.renovar_token(cofre).await?;
-                    continue;
                 }
                 Err(e) => return Err(e),
             }
         }
-        Err(ErroDrive::NaoAutorizado)
+        Ok(lista)
     }
 
     /// Garante uma pasta dentro de `pai_id` identificando primeiro por `id_conhecido` ou `appProperties`.
@@ -602,10 +617,14 @@ impl ClienteDrive {
     ) -> Result<String, ErroDrive> {
         if let Some(id_ant) = id_conhecido.filter(|s| !s.is_empty()) {
             if let Ok(Some(meta)) = self
-                .consultar_arquivo_meta(id_ant, "id,name,trashed", cofre)
+                .consultar_arquivo_meta(id_ant, "id,name,trashed,appProperties", cofre)
                 .await
             {
-                if !meta.get("trashed").and_then(|v| v.as_bool()).unwrap_or(false) {
+                // Até à 0.20 duas obras com o mesmo nome podiam partilhar a pasta: fica com ela só a dona.
+                let de_outra = prop_chave.is_some_and(|(k, v)| {
+                    meta.pointer(&format!("/appProperties/{k}")).and_then(|x| x.as_str()).is_some_and(|x| x != v)
+                });
+                if !de_outra && !meta.get("trashed").and_then(|v| v.as_bool()).unwrap_or(false) {
                     if meta.get("name").and_then(|v| v.as_str()) != Some(nome) {
                         let _ = self.renomear_arquivo(id_ant, nome, cofre).await;
                     }
@@ -637,9 +656,15 @@ impl ClienteDrive {
             pai_id,
             nome.replace('\'', "\\'")
         );
-        if let Some(arq) = self.buscar_primeiro_arquivo(&files_url, &q_nome, "files(id,name)", cofre).await? {
-            if let Some(id) = arq.get("id").and_then(|v| v.as_str()) {
-                return Ok(id.to_string());
+        // Uma obra nunca ocupa uma pasta só por ter o mesmo nome (pode ser de outra obra), nem uma
+        // subpasta ocupa a de um apartamento: só se aproveita pasta que não seja de ninguém.
+        let de_obra = prop_chave.is_some_and(|(k, _)| k == "obraId");
+        if !de_obra {
+            if let Some(arq) = self.buscar_primeiro_arquivo(&files_url, &q_nome, "files(id,name,appProperties)", cofre).await? {
+                let livre = ["obraId", "subpastaObra"].iter().all(|k| arq.pointer(&format!("/appProperties/{k}")).is_none());
+                if let Some(id) = arq.get("id").and_then(|v| v.as_str()).filter(|_| livre) {
+                    return Ok(id.to_string());
+                }
             }
         }
 
@@ -989,9 +1014,11 @@ impl ClienteDrive {
     }
 
     /// Lista subpastas de `pai_id` no Drive ignorando `_CONFIG` e `_LIXEIRA`.
+    /// `so_obras`: só as marcadas com `obraId` (os apartamentos dentro da pasta do prédio).
     pub async fn listar_pastas_filhas(
         &mut self,
         pai_id: &str,
+        so_obras: bool,
         cofre: &dyn CofreCredenciais,
     ) -> Result<Vec<(String, String)>, ErroDrive> {
         let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
@@ -1010,7 +1037,7 @@ impl ClienteDrive {
                     .bearer_auth(&self.access_token)
                     .query(&[
                         ("q", q.as_str()),
-                        ("fields", "nextPageToken,files(id,name)"),
+                        ("fields", "nextPageToken,files(id,name,appProperties)"),
                         ("pageSize", "200"),
                     ]);
                 if let Some(pt) = page_token.as_deref() {
@@ -1033,7 +1060,8 @@ impl ClienteDrive {
                 for item in arr {
                     let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
                     let nome = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                    if !id.is_empty() && !nome.is_empty() && nome != "_CONFIG" && nome != "_LIXEIRA" {
+                    let serve = !so_obras || item.pointer("/appProperties/obraId").is_some();
+                    if serve && !id.is_empty() && !nome.is_empty() && nome != "_CONFIG" && nome != "_LIXEIRA" {
                         saida.push((id.to_string(), nome.to_string()));
                     }
                 }
@@ -1219,16 +1247,15 @@ impl ClienteDrive {
         Err(ErroDrive::NaoAutorizado)
     }
 
+    /// Procura em todo o Drive da app (o id da obra é único): a pasta pode estar dentro da de um prédio.
     pub async fn buscar_pasta_por_obra_id(
         &mut self,
-        raiz_id: &str,
         obra_id: &str,
         cofre: &dyn CofreCredenciais,
     ) -> Result<Option<String>, ErroDrive> {
         let files_url = format!("{}/files", self.drive_base_url.trim_end_matches('/'));
         let q = format!(
-            "'{}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has {{ key='obraId' and value='{}' }}",
-            raiz_id.replace('\'', "\\'"),
+            "mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has {{ key='obraId' and value='{}' }}",
             obra_id.replace('\'', "\\'")
         );
         let encontrado = self

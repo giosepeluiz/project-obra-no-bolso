@@ -25,10 +25,13 @@ object Midia {
     private val PROIBIDOS = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
     private val CARIMBO = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")
 
+    /** Sem os caracteres proibidos em arquivos. */
+    fun nomeArquivo(nome: String) = nome.replace(PROIBIDOS, " ").replace(Regex("\\s+"), " ").trim(' ', '.').take(80)
+
     /** "Nome da obra (ou cliente)_2026-12-13_22-39-05", sem caracteres proibidos em arquivos. */
     fun nomeBase(obraNome: String, cliente: String, capturadaEm: String, fuso: ZoneId = ZoneId.systemDefault()): String {
         val origem = obraNome.ifBlank { cliente }.ifBlank { "Obra" }
-        val limpo = origem.replace(PROIBIDOS, " ").replace(Regex("\\s+"), " ").trim(' ', '.').take(60).ifBlank { "Obra" }
+        val limpo = nomeArquivo(origem).take(60).ifBlank { "Obra" }
         val quando = runCatching { CARIMBO.withZone(fuso).format(Instant.parse(capturadaEm)) }.getOrDefault("sem-data")
         return "${limpo}_$quando"
     }
@@ -102,7 +105,8 @@ object Midia {
     fun desenharLegenda(bmp: Bitmap, legenda: Legenda): Bitmap {
         val copia = bmp.copy(Bitmap.Config.ARGB_8888, true)
         val tela = Canvas(copia)
-        val tamanho = copia.width * Legenda.ESCALAS[legenda.tamanho.coerceIn(0, 2)]
+        // Pelo lado menor: o texto sai do mesmo tamanho em pé e deitado.
+        val tamanho = minOf(copia.width, copia.height) * Legenda.ESCALAS[legenda.tamanho.coerceIn(0, 2)]
         val tinta = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = tamanho

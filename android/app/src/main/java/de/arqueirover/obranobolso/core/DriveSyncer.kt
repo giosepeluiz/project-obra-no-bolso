@@ -158,10 +158,11 @@ object SincronizadorDrive {
                     prefs.atualizarContaGoogle(cfg.contaGoogleEmail, raizId)
                 }
 
-                processarExclusoesPendentes(token, raizId, db)
+                processarExclusoesPendentes(token, db)
                 puxarObrasDoDrive(appCtx, token, raizId, db)
 
-                val obrasAtivas = db.obraDao().listarAtivas().filter { !it.soPlanilha }
+                // Prédios primeiro: a pasta do apartamento é criada dentro da do prédio.
+                val obrasAtivas = db.obraDao().listarAtivas().filter { !it.soPlanilha }.sortedBy { it.predioId != null }
                 // Um problema numa obra não trava as outras: segue em frente e avisa no fim.
                 var falhaObra: String? = null
                 for (obra in obrasAtivas) {
@@ -212,6 +213,8 @@ object SincronizadorDrive {
         }
     }
 
+    private val TIPOS_DE_TEXTO = setOf("nota", "alerta", "solicitar_cliente")
+
     internal fun deveAtualizarLocal(
         versaoLocal: Long,
         atualizadoLocal: String,
@@ -240,18 +243,28 @@ object SincronizadorDrive {
             temEquipPendente ||
             temDocPendente
 
+    /** Nomes dos campos de `details` em inglês e nos arquivos antigos. */
+    private val CAMPOS_DETALHES = listOf(
+        "name" to "nome", "fo" to "fo", "quote" to "orc", "client" to "cliente", "owner" to "donoDaObra", "phone" to "telefone",
+        "ownerPhone" to "telefoneDono", "contact" to "contato", "material" to "material", "thickness" to "espessura",
+        "edges" to "frentes", "installation" to "instalacao", "details" to "pormenores", "visitDate" to "dataVisita",
+        "technician" to "tecnico", "address" to "morada",
+    )
+
     private suspend fun puxarObrasDoDrive(
         context: Context,
         token: String,
         raizId: String,
         db: AppDatabase,
     ) {
-        val pastas = runCatching { listarPastasFilhas(token, raizId) }.getOrNull() ?: return
+        // Os apartamentos ficam dentro da pasta do prédio e entram na fila quando ele é lido.
+        val fila = ArrayDeque(runCatching { listarPastasFilhas(token, raizId, false) }.getOrNull() ?: return)
         val dao = db.obraDao()
         val bloqueadosPorExclusao = db.exclusaoDriveDao().listarTodas().mapNotNull { it.obraId }.toSet()
         val dirMidiaRaiz = File(context.filesDir, "midia").apply { mkdirs() }
 
-        for ((pastaId, _) in pastas) {
+        while (fila.isNotEmpty()) {
+            val (pastaId, _) = fila.removeFirst()
             val obraJsonId = runCatching {
                 buscarArquivoPorNome(token, pastaId, "job.json")
                     ?: buscarArquivoPorNome(token, pastaId, "obra.json")
@@ -310,11 +323,34 @@ object SincronizadorDrive {
 
             val local = dao.buscarPorId(obraId)
             if (local?.excluidoEm != null) continue
+            val predioId = root.optString("buildingId").takeIf { it.isNotBlank() && !root.isNull("buildingId") } ?: local?.predioId
+            if (predioId != null && dao.buscarPorId(predioId)?.excluidoEm != null) continue
+            if (tipoLocal == "predio") {
+                runCatching { listarPastasFilhas(token, pastaId, true) }.getOrNull()?.let { fila.addAll(it) }
+            }
+            // Os campos com as chaves em inglês, venham como vierem.
+            val detalhes = JSONObject()
+            jsonObj(root, "details", "dados")?.let { d ->
+                for ((en, pt) in CAMPOS_DETALHES) {
+                    val c = jsonObj(d, en, pt) ?: continue
+                    detalhes.put(
+                        en,
+                        JSONObject().put("value", jsonStr(c, "value", "valor"))
+                            .put("createdAt", jsonStr(c, "createdAt", "criadoEm").ifBlank { criadoEm })
+                            .put("updatedAt", jsonStr(c, "updatedAt", "atualizadoEm").ifBlank { atualizadoEm })
+                            .put("updatedBy", jsonStr(c, "updatedBy", "atualizadoPor"))
+                            .put("version", jsonLong(c, "version", "versao", 1L))
+                            .put("history", jsonArr(c, "history", "historico") ?: JSONArray()),
+                    )
+                }
+            }
+            // Um app antigo regrava a obra sem este campo: ausente nunca apaga o que já se sabe.
+            val ocultosJson = root.optJSONArray("hiddenAppliances")?.toString() ?: local?.equipamentosOcultosJson ?: "[]"
             if (local == null) {
                 val foN = normChave(foRemoto)
                 val cliN = normChave(cliRemoto)
                 val dataN = normChave(dataRemota)
-                for (stub in dao.listarAtivas().filter { it.soPlanilha && it.excluidoEm == null && it.id != obraId }) {
+                for (stub in dao.listarAtivas().filter { predioId == null && it.soPlanilha && it.excluidoEm == null && it.id != obraId }) {
                     val bateFo = foN.isNotEmpty() && normChave(stub.fo) == foN && normChave(stub.cliente) == cliN
                     val bateSemFo = cliN.isNotEmpty() && dataN.isNotEmpty() && normChave(stub.cliente) == cliN && normChave(stub.dataVisita) == dataN
                     if (bateFo || bateSemFo) {
@@ -372,59 +408,63 @@ object SincronizadorDrive {
                         driveObraJsonId = obraJsonId,
                         sincronizadaVersao = versaoRemota,
                         origem = origemRemota,
+                        predioId = predioId,
+                        equipamentosOcultosJson = ocultosJson,
+                        instalacao = lerCampoDados("installation", "instalacao"),
+                        baseDriveJson = detalhes.toString(),
                     ),
                 )
-            } else if (local.soPlanilha || deveAtualizarLocal(local.versao, local.atualizadoEm, versaoRemota, atualizadoEm)) {
-                dao.salvar(
-                    local.copy(
-                        nome = lerCampoDados("name", "nome").ifBlank { local.nome },
-                        fo = lerCampoDados("fo", "fo").ifBlank { local.fo },
-                        orc = lerCampoDados("quote", "orc").ifBlank { local.orc },
-                        cliente = lerCampoDados("client", "cliente").ifBlank { local.cliente },
-                        donoDaObra = lerCampoDados("owner", "donoDaObra").ifBlank { local.donoDaObra },
-                        telefone = lerCampoDados("phone", "telefone").ifBlank { local.telefone },
-                        telefoneDono = lerCampoDados("ownerPhone", "telefoneDono").ifBlank { local.telefoneDono },
-                        contato = lerCampoDados("contact", "contato").ifBlank { local.contato },
-                        material = lerCampoDados("material", "material").ifBlank { local.material },
-                        espessura = lerCampoDados("thickness", "espessura").ifBlank { local.espessura },
-                        frentes = lerCampoDados("edges", "frentes").ifBlank { local.frentes },
-                        morada = lerCampoDados("address", "morada").ifBlank { local.morada },
-                        dataVisita = lerCampoDados("visitDate", "dataVisita").ifBlank { local.dataVisita },
-                        tecnico = lerCampoDados("technician", "tecnico").ifBlank { local.tecnico },
-                        pormenores = lerCampoDados("details", "pormenores").ifBlank { local.pormenores },
-                        estado = jsonStr(root, "status", "estado").takeIf { it.isNotBlank() }?.let(::enumParaLocalEstado) ?: local.estado,
-                        soPlanilha = false,
-                        localizacaoLink = locLink ?: local.localizacaoLink,
-                        localizacaoLat = locLat ?: local.localizacaoLat,
-                        localizacaoLon = locLon ?: local.localizacaoLon,
-                        itensJson = if (itensJson != "{}") itensJson else local.itensJson,
-                        conferenciaJson = if (confJson != "{}") confJson else local.conferenciaJson,
-                        atualizadoEm = atualizadoEm,
-                        versao = versaoRemota,
-                        drivePastaId = pastaId,
-                        driveObraJsonId = obraJsonId,
-                        sincronizadaVersao = versaoRemota,
-                        origem = jsonStr(root, "origin", "origem").ifBlank { local.origem },
-                        linkPastaPlanilha = linkPastaRemoto.ifBlank { local.linkPastaPlanilha },
-                    ).let { atualizada ->
-                        val (ciclo, arquivada) = RegrasLocal.cicloVencedor(local.cicloEm to local.arquivadaEm, remotoCiclo)
-                        atualizada.copy(cicloEm = ciclo ?: local.cicloEm, arquivadaEm = arquivada)
-                    },
+            } else {
+                val remotoMaisNovo = local.soPlanilha || deveAtualizarLocal(local.versao, local.atualizadoEm, versaoRemota, atualizadoEm)
+                val conclusao = jsonObj(root, "completion", "conclusao")
+                val (ciclo, arquivada) = RegrasLocal.cicloVencedor(local.cicloEm to local.arquivadaEm, remotoCiclo)
+                fun <T> novo(remoto: T, atual: T): T = if (remotoMaisNovo) remoto else atual
+                val historicoAntes = detalhes.toString()
+                val campos = JuncaoDrive.juntarCampos(local, detalhes, remotoMaisNovo, predioId != null)
+                val confLocal = local.conferenciaJson.takeIf { it.isNotBlank() } ?: "{}"
+                val confLocalEm = runCatching { JSONObject(confLocal).optString("updatedAt") }.getOrDefault("")
+                val confRemotaEm = confObj?.let { jsonStr(it, "updatedAt", "atualizadoEm") }.orEmpty()
+                val confVence = if (confLocalEm.isBlank() && confRemotaEm.isBlank()) remotoMaisNovo else confRemotaEm > confLocalEm
+                var junta = campos.copy(
+                    estado = if (jsonStr(root, "status", "estado").isBlank()) local.estado else JuncaoDrive.estado(local.estado, estadoRemoto),
+                    concluidaEm = conclusao?.let { jsonStr(it, "completedAt", "concluidaEm") }?.ifBlank { null }
+                        ?.let { if (remotoMaisNovo || local.concluidaEm == null) it else local.concluidaEm } ?: local.concluidaEm,
+                    editadaAposConclusaoEm = listOfNotNull(
+                        local.editadaAposConclusaoEm,
+                        conclusao?.let { jsonStr(it, "editedAfterCompletionAt", "editadaAposConclusaoEm") }?.ifBlank { null },
+                    ).maxOrNull(),
+                    // Obra que virou prédio no outro aparelho.
+                    tipo = if (jsonStr(root, "type", "tipo").isNotBlank()) novo(tipoLocal, local.tipo) else local.tipo,
+                    predioId = predioId,
+                    equipamentosOcultosJson = novo(ocultosJson, local.equipamentosOcultosJson),
+                    soPlanilha = false,
+                    localizacaoLink = novo(if (predioId != null) locLink else locLink ?: local.localizacaoLink, local.localizacaoLink),
+                    localizacaoLat = novo(if (predioId != null) locLat else locLat ?: local.localizacaoLat, local.localizacaoLat),
+                    localizacaoLon = novo(if (predioId != null) locLon else locLon ?: local.localizacaoLon, local.localizacaoLon),
+                    itensJson = JuncaoDrive.juntarItens(local.itensJson, itensJson, remotoMaisNovo && (itensJson != "{}" || predioId != null)),
+                    conferenciaJson = if (confVence && confJson != "{}") confJson else local.conferenciaJson,
+                    drivePastaId = pastaId,
+                    driveObraJsonId = obraJsonId,
+                    origem = novo(jsonStr(root, "origin", "origem").ifBlank { local.origem }, local.origem.ifBlank { origemRemota }),
+                    linkPastaPlanilha = novo(linkPastaRemoto.ifBlank { local.linkPastaPlanilha }, local.linkPastaPlanilha),
+                    cicloEm = ciclo ?: local.cicloEm,
+                    arquivadaEm = arquivada,
                 )
-            } else if (RegrasLocal.cicloVencedor(local.cicloEm to local.arquivadaEm, remotoCiclo) == remotoCiclo &&
-                (remotoCiclo.first != local.cicloEm || remotoCiclo.second != local.arquivadaEm)
-            ) {
-                // Mesmo sem versão mais nova, um desarquivar/arquivar mais recente no outro aparelho vale aqui.
-                dao.salvar(local.copy(cicloEm = remotoCiclo.first ?: local.cicloEm, arquivadaEm = remotoCiclo.second))
-            } else if (local.drivePastaId.isBlank() || local.driveObraJsonId.isBlank() || local.origem.isBlank()) {
-                dao.salvar(
-                    local.copy(
-                        drivePastaId = pastaId,
-                        driveObraJsonId = obraJsonId,
-                        origem = local.origem.ifBlank { origemRemota },
-                    ),
-                )
+                val igualAoDrive = JuncaoDrive.campos(junta).all { (k, v) -> detalhes.optJSONObject(k)?.optString("value").orEmpty() == v } &&
+                    JuncaoDrive.mesmasRespostas(junta.itensJson, itensJson) && junta.estado == estadoRemoto &&
+                    (confVence || confLocal == "{}" || runCatching { JuncaoDrive.iguais(normalizarConferenciaParaIngles(JSONObject(confLocal)), JSONObject(confJson)) }.getOrDefault(false)) && !faltaNoDrive(root, db, obraId)
+                junta = when {
+                    // Tudo o que há aqui já está no Drive.
+                    igualAoDrive && versaoRemota >= local.versao && detalhes.toString() == historicoAntes ->
+                        junta.copy(versao = versaoRemota, atualizadoEm = maxOf(atualizadoEm, novo("", local.atualizadoEm)), sincronizadaVersao = versaoRemota)
+                    // Mudou aqui e não lá: segue para envio como está.
+                    versaoRemota <= local.sincronizadaVersao && local.versao > local.sincronizadaVersao -> junta
+                    // Mudaram os dois (ou um gravou por cima do outro): o resultado é uma versão nova.
+                    else -> junta.copy(versao = maxOf(local.versao, versaoRemota) + 1L, atualizadoEm = RegrasLocal.agoraIsoUtc(), sincronizadaVersao = versaoRemota)
+                }.copy(baseDriveJson = detalhes.toString())
+                if (junta != local) dao.salvar(junta)
             }
+            jsonStr(root, "measuredAt", "medidaEm").takeIf { it.isNotBlank() }?.let { dao.anotarMedicao(obraId, it) }
 
             val dirObra = File(dirMidiaRaiz, obraId).apply { mkdirs() }
 
@@ -448,8 +488,17 @@ object SincronizadorDrive {
             if (fotosArr != null) {
                 for (i in 0 until fotosArr.length()) {
                     val fObj = fotosArr.optJSONObject(i) ?: continue
-                    if (jsonStr(fObj, "deletedAt", "excluidoEm").isNotBlank()) continue
                     val fid = fObj.optString("id").trim()
+                    val excluidaLa = jsonStr(fObj, "deletedAt", "excluidoEm")
+                    if (excluidaLa.isNotBlank()) {
+                        // Apagada no outro aparelho: sai daqui também.
+                        dao.buscarFoto(fid)?.takeIf { it.excluidoEm == null }?.let { f ->
+                            dao.salvarFoto(f.copy(excluidoEm = excluidaLa, atualizadoEm = excluidaLa))
+                            File(f.caminhoLocal).delete()
+                            f.caminhoMiniatura?.let { File(it).delete() }
+                        }
+                        continue
+                    }
                     val fileId = fObj.optString("fileId").trim()
                     if (fid.isEmpty() || fileId.isEmpty()) continue
                     val eqIdFoto = mapaFotoEquipamento[fid]
@@ -458,6 +507,7 @@ object SincronizadorDrive {
                     val nomeArq = jsonStr(fObj, "file", "arquivo").ifBlank { "foto_$fid.$formato" }
                     val dst = File(dirObra, nomeArq)
                     val fotoExist = dao.buscarFoto(fid)
+                    if (fotoExist?.excluidoEm != null) continue // apagada aqui: não volta
                     if (fotoExist == null || !File(fotoExist.caminhoLocal).isFile) {
                         val bytes = runCatching { baixarArquivoBytes(token, fileId) }.getOrNull() ?: continue
                         FileOutputStream(dst).use { it.write(bytes); it.fd.sync() }
@@ -577,16 +627,54 @@ object SincronizadorDrive {
             if (notasArr != null) {
                 for (i in 0 until notasArr.length()) {
                     val nObj = notasArr.optJSONObject(i) ?: continue
-                    if (jsonStr(nObj, "deletedAt", "excluidoEm").isNotBlank()) continue
                     val nid = nObj.optString("id").trim()
                     if (nid.isEmpty()) continue
+                    val excluidaLa = jsonStr(nObj, "deletedAt", "excluidoEm")
+                    if (excluidaLa.isNotBlank()) {
+                        dao.buscarNota(nid)?.takeIf { it.excluidoEm == null }?.let { n ->
+                            val v = maxOf(n.versao, jsonLong(nObj, "version", "versao", 1L))
+                            dao.salvarNota(n.copy(excluidoEm = excluidaLa, atualizadoEm = excluidaLa, versao = v, sincronizadaVersao = v))
+                        }
+                        continue
+                    }
                     val tipo = enumParaLocalTipoNota(jsonStr(nObj, "type", "tipo"))
                     val nv = jsonLong(nObj, "version", "versao", 1L).coerceAtLeast(1L)
                     val driveMidiaId = jsonStr(nObj, "driveMediaFileId", "driveMidiaFileId").trim()
                     val localNota = dao.buscarNota(nid)
+                    if (localNota?.excluidoEm != null) continue // apagada aqui: não volta
+                    val textoRemoto = jsonStr(nObj, "text", "texto")
+                    var notaMaisNova = localNota == null ||
+                        deveAtualizarLocal(localNota.versao, localNota.atualizadoEm, nv, jsonStr(nObj, "updatedAt", "atualizadoEm"))
+                    val conflito = localNota != null && JuncaoDrive.mudaramOsDois(localNota.versao, localNota.sincronizadaVersao, nv, localNota.baseJson)
+                    val baseRemota = JuncaoDrive.baseDaNota(textoRemoto, driveMidiaId)
+                    // Desenho redesenhado nos dois aparelhos: o daqui vira uma nota nova e o do outro fica no lugar.
+                    var copiaDaqui: NotaEntity? = null
+                    if (conflito && localNota != null && tipo == "desenho" && driveMidiaId.isNotEmpty()) {
+                        val midiaBase = JSONObject(localNota.baseJson).optString("media")
+                        val desenhouAqui = localNota.driveMidiaFileId != midiaBase
+                        if (desenhouAqui && driveMidiaId == midiaBase) {
+                            // Lá só mudou o título ou a ordem.
+                            dao.salvarNota(localNota.copy(versao = maxOf(nv, localNota.versao) + 1L, sincronizadaVersao = nv, baseJson = baseRemota))
+                            continue
+                        }
+                        val daqui = localNota.desenhoCaminhoPng?.let(::File)?.takeIf { it.isFile }
+                        if (desenhouAqui && daqui != null) {
+                            val id = java.util.UUID.randomUUID().toString()
+                            val copia = File(daqui.parentFile, "desenho_$id.png")
+                            daqui.copyTo(copia, overwrite = true)
+                            copiaDaqui = localNota.copy(
+                                id = id, texto = "${localNota.texto} (2)", desenhoCaminhoPng = copia.absolutePath,
+                                versao = 1L, sincronizadaVersao = 0L, driveMidiaFileId = "", baseJson = "",
+                            )
+                        }
+                        notaMaisNova = true
+                    }
+                    // Desenho editado no outro aparelho: o arquivo tem o mesmo nome, mas é outro.
+                    val trocarArquivo = localNota != null && notaMaisNova && driveMidiaId.isNotEmpty() && driveMidiaId != localNota.driveMidiaFileId
                     val drawingObj = jsonObj(nObj, "drawing", "desenho")
                     val mediaObj = jsonObj(nObj, "media", "midia")
 
+                    var faltouBaixar = false
                     var desenhoPngLocal: String? = localNota?.desenhoCaminhoPng
                     var midiaLocal: String? = localNota?.midiaCaminho
                     if (driveMidiaId.isNotEmpty()) {
@@ -594,10 +682,10 @@ object SincronizadorDrive {
                             val dirD = File(dirObra, "desenhos").apply { mkdirs() }
                             val nomePng = drawingObj?.optString("png")?.ifBlank { "desenho_$nid.png" } ?: "desenho_$nid.png"
                             val dst = File(dirD, nomePng)
-                            if (!dst.isFile) {
+                            if (!dst.isFile || trocarArquivo) {
                                 runCatching { baixarArquivoBytes(token, driveMidiaId) }.getOrNull()?.let { bytes ->
                                     FileOutputStream(dst).use { it.write(bytes); it.fd.sync() }
-                                }
+                                } ?: run { faltouBaixar = true }
                             }
                             if (dst.isFile) desenhoPngLocal = dst.absolutePath
                         } else if (tipo == "audio" || tipo == "video") {
@@ -606,23 +694,44 @@ object SincronizadorDrive {
                             val nomeM = mediaObj?.let { jsonStr(it, "file", "arquivo") }?.ifBlank { "nota_$nid.$extPadrao" }
                                 ?: "nota_$nid.$extPadrao"
                             val dst = File(dirN, nomeM)
-                            if (!dst.isFile) {
+                            if (!dst.isFile || trocarArquivo) {
                                 runCatching { baixarArquivoBytes(token, driveMidiaId) }.getOrNull()?.let { bytes ->
                                     FileOutputStream(dst).use { it.write(bytes); it.fd.sync() }
-                                }
+                                } ?: run { faltouBaixar = true }
                             }
                             if (dst.isFile) midiaLocal = dst.absolutePath
                         }
                     }
 
-                    if (localNota == null || nv > localNota.versao) {
+                    if (trocarArquivo && faltouBaixar) {
+                        copiaDaqui?.desenhoCaminhoPng?.let { File(it).delete() }
+                        continue // sem o arquivo novo, tenta na próxima
+                    }
+                    copiaDaqui?.let { dao.salvarNota(it) }
+                    if (conflito && localNota != null && tipo in TIPOS_DE_TEXTO) {
+                        val junto = JuncaoDrive.juntarNota(localNota, textoRemoto, notaMaisNova)
+                        if (junto != textoRemoto) {
+                            dao.salvarNota(
+                                localNota.copy(
+                                    texto = junto, atualizadoEm = RegrasLocal.agoraIsoUtc(),
+                                    versao = maxOf(nv, localNota.versao) + 1L, sincronizadaVersao = nv, baseJson = baseRemota,
+                                ),
+                            )
+                            continue
+                        }
+                        notaMaisNova = true
+                    }
+                    if (!notaMaisNova && localNota != null && localNota.baseJson.isBlank() && localNota.versao == nv && localNota.sincronizadaVersao == nv) {
+                        dao.marcarNotaSincronizada(nid, nv, baseRemota)
+                    }
+                    if (notaMaisNova) {
                         dao.salvarNota(
                             NotaEntity(
                                 id = nid,
                                 obraId = obraId,
                                 tipo = tipo,
                                 origem = enumParaLocalOrigemNota(jsonStr(nObj, "origin", "origem")),
-                                texto = jsonStr(nObj, "text", "texto"),
+                                texto = textoRemoto,
                                 desenhoCaminhoPng = desenhoPngLocal,
                                 desenhoQuadriculado = drawingObj?.let { jsonBool(it, "grid", "quadriculado", false) } ?: false,
                                 historicoJson = localNota?.historicoJson ?: "[]",
@@ -634,6 +743,7 @@ object SincronizadorDrive {
                                 driveMidiaFileId = driveMidiaId.ifEmpty { localNota?.driveMidiaFileId.orEmpty() },
                                 sincronizadaVersao = nv,
                                 ordem = nObj.optInt("order", localNota?.ordem ?: 0),
+                                baseJson = baseRemota,
                             ),
                         )
                     }
@@ -645,17 +755,29 @@ object SincronizadorDrive {
             if (eqArr != null) {
                 for (i in 0 until eqArr.length()) {
                     val eObj = eqArr.optJSONObject(i) ?: continue
-                    if (jsonStr(eObj, "deletedAt", "excluidoEm").isNotBlank()) continue
                     val eid = eObj.optString("id").trim()
                     if (eid.isEmpty()) continue
                     val ev = jsonLong(eObj, "version", "versao", 1L).coerceAtLeast(1L)
                     val localEq = dao.buscarEquipamento(eid)
-                    // Equipamento excluído aqui não volta por uma cópia mais antiga do Drive.
-                    if (localEq?.excluidoEm != null && ev <= localEq.versao) continue
-                    if (localEq == null || ev > localEq.versao) {
+                    val excluidoLa = jsonStr(eObj, "deletedAt", "excluidoEm")
+                    if (excluidoLa.isNotBlank()) {
+                        // Excluído no outro aparelho depois da última mudança daqui: vale a exclusão. As fotos ficam na galeria.
+                        if (localEq != null && localEq.excluidoEm == null) {
+                            val v = maxOf(ev, localEq.versao)
+                            dao.salvarEquipamento(localEq.copy(excluidoEm = excluidoLa, atualizadoEm = excluidoLa, versao = v, sincronizadaVersao = v))
+                            dao.listarFotosDaObra(obraId).filter { it.equipamentoId == eid }.forEach { dao.salvarFoto(it.copy(equipamentoId = null)) }
+                        }
+                        continue
+                    }
+                    // Equipamento excluído aqui não volta.
+                    if (localEq?.excluidoEm != null) continue
+                    val remotoVence = localEq == null || deveAtualizarLocal(localEq.versao, localEq.atualizadoEm, ev, jsonStr(eObj, "updatedAt", "atualizadoEm"))
+                    val conflito = localEq != null && JuncaoDrive.mudaramOsDois(localEq.versao, localEq.sincronizadaVersao, ev, localEq.baseJson)
+                    val semBase = localEq != null && localEq.baseJson.isBlank() && localEq.versao == ev && localEq.sincronizadaVersao == ev
+                    if (remotoVence || conflito || semBase) {
                         val catId = jsonStr(eObj, "category", "categoria").ifBlank { eObj.optString("categoriaId") }
                         val medida = jsonStr(eObj, "cutoutSize", "medidaCorte").ifBlank { eObj.optString("medidaCorteCm") }
-                        dao.salvarEquipamento(
+                        val doDrive =
                             EquipamentoEntity(
                                 id = eid,
                                 obraId = obraId,
@@ -675,8 +797,23 @@ object SincronizadorDrive {
                                 instalacao = jsonStr(eObj, "installation", "instalacao"),
                                 sincronizadaVersao = ev,
                                 notaId = jsonStr(eObj, "noteId", "notaId").takeIf { it.isNotBlank() },
-                            ),
-                        )
+                                substituiId = eObj.optString("replacesApplianceId").takeIf { it.isNotBlank() && !eObj.isNull("replacesApplianceId") }
+                                    ?: localEq?.substituiId,
+                            ).let { it.copy(baseJson = JuncaoDrive.baseDoEquipamento(it)) }
+                        if (conflito && localEq != null) {
+                            val junto = if (remotoVence) JuncaoDrive.juntarEquipamento(localEq.baseJson, doDrive, localEq) else JuncaoDrive.juntarEquipamento(localEq.baseJson, localEq, doDrive)
+                            val igual = JuncaoDrive.baseDoEquipamento(junto) == doDrive.baseJson
+                            dao.salvarEquipamento(
+                                if (igual) doDrive else junto.copy(
+                                    versao = maxOf(ev, localEq.versao) + 1L, sincronizadaVersao = ev,
+                                    atualizadoEm = RegrasLocal.agoraIsoUtc(), baseJson = doDrive.baseJson,
+                                ),
+                            )
+                        } else if (remotoVence) {
+                            dao.salvarEquipamento(doDrive)
+                        } else {
+                            dao.marcarEquipamentoSincronizado(eid, ev, doDrive.baseJson)
+                        }
                     }
                 }
             }
@@ -708,15 +845,16 @@ object SincronizadorDrive {
                                 criadoEm = jsonStr(dObj, "createdAt", "criadoEm").ifBlank { criadoEm },
                                 excluidoEm = null,
                                 driveFileId = fileId,
-                                tipo = dObj.optString("kind").trim(),
-                                equipamentoId = dObj.optString("applianceId").trim().takeIf { it.isNotEmpty() },
+                                tipo = if (dObj.isNull("kind")) "" else dObj.optString("kind").trim(),
+                                equipamentoId = dObj.optString("applianceId").trim().takeIf { it.isNotEmpty() && !dObj.isNull("applianceId") },
+                                nomeOriginal = jsonStr(dObj, "originalName", "nomeOriginal"),
                             ),
                         )
                     } else {
                         // Já existe: só completa o que falta aqui (um vínculo feito no outro aparelho).
                         // Nunca apaga o que já está preenchido: um documento não muda de dono.
-                        val tipoR = dObj.optString("kind").trim()
-                        val eqR = dObj.optString("applianceId").trim().takeIf { it.isNotEmpty() }
+                        val tipoR = if (dObj.isNull("kind")) "" else dObj.optString("kind").trim()
+                        val eqR = dObj.optString("applianceId").trim().takeIf { it.isNotEmpty() && !dObj.isNull("applianceId") }
                         val novoTipo = docExist.tipo.ifEmpty { tipoR }
                         val novoEq = docExist.equipamentoId ?: eqR
                         if (novoTipo != docExist.tipo || novoEq != docExist.equipamentoId) {
@@ -726,6 +864,21 @@ object SincronizadorDrive {
                 }
             }
         }
+    }
+
+    /** Há aqui algo que o job.json do Drive não tem? Acontece quando dois aparelhos enviam ao mesmo tempo. */
+    private suspend fun faltaNoDrive(root: JSONObject, db: AppDatabase, obraId: String): Boolean {
+        fun ids(en: String, pt: String): Set<String> =
+            jsonArr(root, en, pt)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("id") }.toSet() }.orEmpty()
+        val dao = db.obraDao()
+        val fotos = ids("photos", "fotos")
+        val notas = ids("notes", "notas")
+        val equips = ids("appliances", "equipamentos")
+        val videos = ids("accessVideos", "videosAcesso")
+        val docs = ids("attachments", "anexos")
+        return dao.listarFotosComExcluidas(obraId).any { it.id !in fotos } || dao.listarNotasComExcluidas(obraId).any { it.id !in notas } ||
+            dao.listarEquipamentosComExcluidos(obraId).any { it.id !in equips } || dao.listarVideosDaObra(obraId).any { it.id !in videos } ||
+            db.documentoDao().listarDaObra(obraId).any { it.id !in docs }
     }
 
     private suspend fun sincronizarObra(
@@ -754,16 +907,29 @@ object SincronizadorDrive {
             temEquipPendente = equipPre.any { it.sincronizadaVersao < it.versao },
             temDocPendente = docsPre.any { it.driveFileId.isBlank() },
         )
-        if (!precisaEnviar) return
+        // Pasta partilhada por obras de mesmo nome (até à 0.20): reenvia, para cada uma ganhar a sua.
+        val pastaPartilhada = obraInicial.drivePastaId.isNotBlank() &&
+            dao.listarAtivas().any { it.id != obraInicial.id && it.drivePastaId == obraInicial.drivePastaId }
+        if (!precisaEnviar && !pastaPartilhada) return
+        val pastaPaiId = when (val predio = obraInicial.predioId?.let { dao.buscarPorId(it) }) {
+            // Obra solta, ou prédio desconhecido aqui: vai para a raiz, para não ficar só neste aparelho.
+            null -> raizId
+            // Prédio ainda sem pasta (o envio dele falhou): fica para a próxima sincronia.
+            else -> predio.drivePastaId.ifBlank { return }
+        }
         val nomePastaObra = sanitizarNomeDrive(obraInicial.nome.ifBlank { obraInicial.id }).uppercase()
         val pastaObraId = garantirPastaComPropriedade(
             token = token,
             nome = nomePastaObra,
-            paiId = raizId,
+            paiId = pastaPaiId,
             idConhecido = obraInicial.drivePastaId.takeIf { it.isNotBlank() },
             propChave = "obraId",
             propValor = obraInicial.id,
+            // Pasta com o mesmo nome pode ser de outra obra (ou a "NOTAS" do prédio): nunca se ocupa.
+            reaproveitarPorNome = false,
         )
+        // Pasta trocada: o job.json antigo é o da outra obra.
+        val jsonIdAnterior = obraInicial.driveObraJsonId.takeIf { it.isNotBlank() && pastaObraId == obraInicial.drivePastaId }
 
         val subpastas = mutableMapOf<String, String>()
         fun pastaContexto(nome: String): String = subpastas.getOrPut(nome) {
@@ -784,7 +950,7 @@ object SincronizadorDrive {
             val arq = File(foto.caminhoLocal)
             if (!arq.isFile || arq.length() <= 0L) continue
 
-            dao.salvarFoto(foto.copy(estadoEnvio = "ENVIANDO", atualizadoEm = RegrasLocal.agoraIsoUtc()))
+            dao.marcarFotoEnviando(foto.id, RegrasLocal.agoraIsoUtc())
             val pastaDestino = when (foto.contexto) {
                 "desenho_tecnico", "rascunho" -> pastaContexto(PastasObraDrive.RASCUNHO)
                 "acesso_obra" -> pastaContexto(PastasObraDrive.ACESSO)
@@ -811,15 +977,7 @@ object SincronizadorDrive {
                 sha256 = shaLocal,
                 md5Local = md5Local,
             )
-            dao.salvarFoto(
-                foto.copy(
-                    estadoEnvio = "CONFIRMADO",
-                    driveFileId = fileId,
-                    md5 = md5Local,
-                    sha256 = shaLocal,
-                    atualizadoEm = RegrasLocal.agoraIsoUtc(),
-                ),
-            )
+            dao.marcarFotoEnviada(foto.id, foto.caminhoLocal, fileId, md5Local, shaLocal, RegrasLocal.agoraIsoUtc())
         }
 
         // 2. Vídeos de acesso à obra
@@ -829,7 +987,7 @@ object SincronizadorDrive {
             val arq = File(video.caminhoLocal)
             if (!arq.isFile || arq.length() <= 0L) continue
 
-            dao.salvarVideo(video.copy(estadoEnvio = "ENVIANDO", atualizadoEm = RegrasLocal.agoraIsoUtc()))
+            dao.marcarVideoEnviando(video.id, RegrasLocal.agoraIsoUtc())
             val pastaAcesso = pastaContexto(PastasObraDrive.ACESSO)
             val md5Local = calcularHashHex(arq, "MD5")
             val shaLocal = video.sha256.ifBlank { calcularHashHex(arq, "SHA-256") }
@@ -845,14 +1003,7 @@ object SincronizadorDrive {
                 sha256 = shaLocal,
                 md5Local = md5Local,
             )
-            dao.salvarVideo(
-                video.copy(
-                    estadoEnvio = "CONFIRMADO",
-                    driveFileId = fileId,
-                    sha256 = shaLocal,
-                    atualizadoEm = RegrasLocal.agoraIsoUtc(),
-                ),
-            )
+            dao.marcarVideoEnviado(video.id, fileId, shaLocal, RegrasLocal.agoraIsoUtc())
         }
 
         // 3. Notas com desenho PNG ou mídia áudio/vídeo
@@ -885,7 +1036,7 @@ object SincronizadorDrive {
                 sha256 = shaLocal,
                 md5Local = md5Local,
             )
-            dao.salvarNota(nota.copy(driveMidiaFileId = fileId))
+            dao.marcarMidiaNotaEnviada(nota.id, nota.versao, fileId)
         }
 
         // 4. Documentos PDF digitalizados
@@ -909,15 +1060,15 @@ object SincronizadorDrive {
                 sha256 = shaLocal,
                 md5Local = md5Local,
             )
-            db.documentoDao().salvar(doc.copy(driveFileId = fileId))
+            db.documentoDao().marcarEnviado(doc.id, fileId)
         }
 
         // 5. Envia/atualiza job.json após mídias atualizadas
         val versaoAlvo = obraInicial.versao
-        val fotosFinais = dao.listarFotosDaObra(obraInicial.id)
+        val fotosFinais = dao.listarFotosComExcluidas(obraInicial.id)
         val videosFinais = dao.listarVideosDaObra(obraInicial.id)
-        val notasFinais = dao.listarNotasDaObra(obraInicial.id)
-        val equipFinais = dao.listarEquipamentosDaObra(obraInicial.id)
+        val notasFinais = dao.listarNotasComExcluidas(obraInicial.id)
+        val equipFinais = dao.listarEquipamentosComExcluidos(obraInicial.id)
         val docsFinais = db.documentoDao().listarDaObra(obraInicial.id)
 
         val obraJsonTexto = montarObraJson(obraInicial, pastaObraId, fotosFinais, videosFinais, notasFinais, equipFinais, docsFinais)
@@ -926,7 +1077,7 @@ object SincronizadorDrive {
             pastaPaiId = pastaObraId,
             nomeArquivo = "job.json",
             jsonTexto = obraJsonTexto,
-            fileIdExistente = obraInicial.driveObraJsonId.takeIf { it.isNotBlank() },
+            fileIdExistente = jsonIdAnterior,
             appProps = mapOf("obraId" to obraInicial.id, "tipo" to "job_json"),
         )
 
@@ -936,18 +1087,19 @@ object SincronizadorDrive {
                 atualNoBanco.copy(
                     drivePastaId = pastaObraId,
                     driveObraJsonId = obraJsonId,
+                    baseDriveJson = JuncaoDrive.detalhesParaEnviar(obraInicial).toString(),
                     sincronizadaVersao = if (atualNoBanco.versao == versaoAlvo) versaoAlvo else atualNoBanco.sincronizadaVersao,
                 ),
             )
         }
         for (n in notasFinais) {
             if (n.sincronizadaVersao < n.versao) {
-                dao.salvarNota(n.copy(sincronizadaVersao = n.versao))
+                dao.marcarNotaSincronizada(n.id, n.versao, JuncaoDrive.baseDaNota(n.texto, n.driveMidiaFileId))
             }
         }
         for (eq in equipFinais) {
             if (eq.sincronizadaVersao < eq.versao) {
-                dao.salvarEquipamento(eq.copy(sincronizadaVersao = eq.versao))
+                dao.marcarEquipamentoSincronizado(eq.id, eq.versao, JuncaoDrive.baseDoEquipamento(eq))
             }
         }
     }
@@ -972,7 +1124,8 @@ object SincronizadorDrive {
                     .put("visitDate", o.dataVisita)
                     .put("createdAt", o.criadoEm)
                     .put("updatedAt", o.atualizadoEm)
-                    .put("version", o.versao),
+                    .put("version", o.versao)
+                    .apply { o.predioId?.let { put("buildingId", it) } },
             )
         }
         val indiceJson = JSONObject()
@@ -1051,31 +1204,7 @@ object SincronizadorDrive {
         equipamentos: List<EquipamentoEntity>,
         docs: List<DocumentoEntity>,
     ): String {
-        fun campoVers(valor: String): JSONObject = JSONObject()
-            .put("value", valor)
-            .put("createdAt", obra.criadoEm)
-            .put("updatedAt", obra.atualizadoEm)
-            .put("updatedBy", "android")
-            .put("version", obra.versao)
-            .put("history", JSONArray())
-
-        val dadosObj = JSONObject()
-            .put("name", campoVers(obra.nome))
-            .put("fo", campoVers(obra.fo))
-            .put("quote", campoVers(obra.orc))
-            .put("client", campoVers(obra.cliente))
-            .put("owner", campoVers(obra.donoDaObra))
-            .put("phone", campoVers(obra.telefone))
-            .put("ownerPhone", campoVers(obra.telefoneDono))
-            .put("contact", campoVers(obra.contato))
-            .put("material", campoVers(obra.material))
-            .put("thickness", campoVers(obra.espessura))
-            .put("edges", campoVers(obra.frentes))
-            .put("installation", campoVers(""))
-            .put("details", campoVers(obra.pormenores))
-            .put("visitDate", campoVers(obra.dataVisita))
-            .put("technician", campoVers(obra.tecnico))
-            .put("address", campoVers(obra.morada))
+        val dadosObj = JuncaoDrive.detalhesParaEnviar(obra)
 
         val locObj = JSONObject()
         if (!obra.localizacaoLink.isNullOrBlank() && obra.localizacaoLat != null && obra.localizacaoLon != null) {
@@ -1112,11 +1241,22 @@ object SincronizadorDrive {
             .put("location", locObj)
             .put("items", itensObj)
             .put("review", confObj)
-            .put("completion", JSONObject().put("completedAt", obra.concluidaEm ?: JSONObject.NULL))
+            .put(
+                "completion",
+                JSONObject().put("completedAt", obra.concluidaEm ?: JSONObject.NULL)
+                    .put("editedAfterCompletionAt", obra.editadaAposConclusaoEm ?: JSONObject.NULL),
+            )
             .put("cycleAt", obra.cicloEm ?: obra.criadoEm)
             .apply { obra.arquivadaEm?.let { put("archivedAt", it) } }
+            .apply { RegrasPredio.quandoMedida(obra, fotos.filter { it.excluidoEm == null }, videos, notas.filter { it.excluidoEm == null })?.let { put("measuredAt", it) } }
             .apply { if (obra.linkPastaPlanilha.isNotBlank()) put("sheetFolderLink", obra.linkPastaPlanilha) }
             .put("driveFolderId", pastaObraId)
+            .apply {
+                obra.predioId?.let {
+                    put("buildingId", it)
+                    put("hiddenAppliances", JSONArray(RegrasPredio.ocultos(obra)))
+                }
+            }
 
         val arrFotos = JSONArray()
         for (f in fotos) {
@@ -1133,7 +1273,8 @@ object SincronizadorDrive {
                     .put("capturedAt", f.capturadaEm)
                     .put("updatedAt", f.atualizadoEm)
                     .put("device", "android")
-                    .put("uploadStatus", f.estadoEnvio.lowercase()),
+                    .put("uploadStatus", f.estadoEnvio.lowercase())
+                    .apply { f.excluidoEm?.let { put("deletedAt", it) } },
             )
         }
         obj.put("photos", arrFotos)
@@ -1162,7 +1303,7 @@ object SincronizadorDrive {
         val arrNotas = JSONArray()
         val arrAcessoIds = JSONArray()
         for (n in notas) {
-            if (n.origem == "acesso_obra" || n.origem == "access") arrAcessoIds.put(n.id)
+            if (n.excluidoEm == null && (n.origem == "acesso_obra" || n.origem == "access")) arrAcessoIds.put(n.id)
             val nObj = JSONObject()
                 .put("id", n.id)
                 .put("type", enumParaJsonTipoNota(n.tipo))
@@ -1174,6 +1315,7 @@ object SincronizadorDrive {
                 .put("updatedBy", "android")
                 .put("version", n.versao)
                 .put("order", n.ordem)
+                .apply { n.excluidoEm?.let { put("deletedAt", it) } }
             if ((n.tipo == "desenho" || n.tipo == "drawing") && !n.desenhoCaminhoPng.isNullOrBlank()) {
                 nObj.put(
                     "drawing",
@@ -1214,11 +1356,13 @@ object SincronizadorDrive {
                     .put("cutoutSize", e.medidaCorteCm)
                     .put("notes", e.observacao)
                     .put("noteId", e.notaId ?: JSONObject.NULL)
-                    .put("photos", JSONArray(fotos.filter { it.equipamentoId == e.id }.map { it.id }))
+                    .put("photos", JSONArray(fotos.filter { it.equipamentoId == e.id && it.excluidoEm == null }.map { it.id }))
                     .put("createdAt", e.criadoEm)
                     .put("updatedAt", e.atualizadoEm)
                     .put("updatedBy", "android")
-                    .put("version", e.versao),
+                    .put("version", e.versao)
+                    .apply { e.substituiId?.let { put("replacesApplianceId", it) } }
+                    .apply { e.excluidoEm?.let { put("deletedAt", it) } },
             )
         }
         obj.put("appliances", arrEq)
@@ -1230,7 +1374,7 @@ object SincronizadorDrive {
                 JSONObject()
                     .put("id", d.id)
                     .put("file", nomeD)
-                    .put("originalName", nomeD)
+                    .put("originalName", d.nomeOriginal.ifBlank { nomeD })
                     .put("fileId", d.driveFileId.ifBlank { JSONObject.NULL })
                     .put("sha256", d.sha256)
                     .put("bytes", d.bytes)
@@ -1398,6 +1542,7 @@ object SincronizadorDrive {
             hist.optJSONObject(i)?.let { histOut.put(normMapa(it)) }
         }
         return JSONObject().put("answers", normMapa(ans)).put("history", histOut)
+            .apply { src.optJSONObject(JuncaoDrive.HORAS)?.let { put(JuncaoDrive.HORAS, it) } }
     }
 
     private fun normalizarConferenciaParaIngles(src: JSONObject): JSONObject {
@@ -1467,10 +1612,13 @@ object SincronizadorDrive {
         idConhecido: String?,
         propChave: String,
         propValor: String,
+        reaproveitarPorNome: Boolean = true,
     ): String {
         if (!idConhecido.isNullOrBlank()) {
-            val meta = consultarArquivoPorId(token, idConhecido, "id,name,trashed")
-            if (meta != null && !meta.optBoolean("trashed", false)) {
+            val meta = consultarArquivoPorId(token, idConhecido, "id,name,trashed,appProperties")
+            // Até à 0.20 duas obras com o mesmo nome podiam partilhar a pasta: fica com ela só a dona.
+            val dona = meta?.optJSONObject("appProperties")?.optString(propChave).orEmpty()
+            if (meta != null && (dona.isBlank() || dona == propValor) && !meta.optBoolean("trashed", false)) {
                 if (meta.optString("name") != nome) {
                     runCatching {
                         requisicaoJson(
@@ -1518,12 +1666,15 @@ object SincronizadorDrive {
             "'$paiId' in parents and name='$escapadoNome' and mimeType='application/vnd.google-apps.folder' and trashed=false",
             "UTF-8",
         )
-        val porNome = requisicaoJson(
-            "https://www.googleapis.com/drive/v3/files?q=$qNome&fields=files(id)",
+        val porNome = if (!reaproveitarPorNome) "" else requisicaoJson(
+            "https://www.googleapis.com/drive/v3/files?q=$qNome&fields=files(id,appProperties)",
             "GET",
             token,
             null,
-        ).optJSONArray("files")?.optJSONObject(0)?.optString("id").orEmpty()
+        ).optJSONArray("files")?.optJSONObject(0)
+            // Só se aproveita pasta que não seja de ninguém (um apartamento pode chamar-se "NOTAS").
+            ?.takeIf { f -> f.optJSONObject("appProperties").let { it == null || !(it.has("obraId") || it.has("subpastaObra")) } }
+            ?.optString("id").orEmpty()
         if (porNome.isNotBlank()) return porNome
 
         val corpo = JSONObject()
@@ -1551,17 +1702,25 @@ object SincronizadorDrive {
         return res.optJSONArray("files")?.optJSONObject(0)
     }
 
-    private suspend fun processarExclusoesPendentes(token: String, raizId: String, db: AppDatabase) {
+    private suspend fun processarExclusoesPendentes(token: String, db: AppDatabase) {
         val pendentes = db.exclusaoDriveDao().listarTodas()
         for (item in pendentes) {
             var tudoOk = true
-            item.driveFileId?.takeIf { it.isNotBlank() }?.let { fid ->
+            // A pasta pode ser de outra obra com o mesmo nome (até à 0.20 partilhavam-na): essa não se apaga.
+            val dona = if (item.driveFileId.isNullOrBlank() || item.obraId.isNullOrBlank()) {
+                null
+            } else {
+                val meta = runCatching { consultarArquivoPorId(token, item.driveFileId, "id,appProperties") }
+                if (meta.isFailure) continue
+                meta.getOrNull()?.optJSONObject("appProperties")?.optString("obraId")?.ifBlank { null }
+            }
+            item.driveFileId?.takeIf { it.isNotBlank() && (dona == null || dona == item.obraId) }?.let { fid ->
                 if (runCatching { excluirArquivoDrive(token, fid) }.isFailure) {
                     tudoOk = false
                 }
             }
             item.obraId?.takeIf { it.isNotBlank() }?.let { oid ->
-                val encontrado = runCatching { buscarPastaPorObraId(token, raizId, oid) }
+                val encontrado = runCatching { buscarPastaPorObraId(token, oid) }
                     .onFailure { tudoOk = false }
                     .getOrNull()
                 if (!encontrado.isNullOrBlank() && encontrado != item.driveFileId) {
@@ -1576,10 +1735,11 @@ object SincronizadorDrive {
         }
     }
 
-    private fun buscarPastaPorObraId(token: String, raizId: String, obraId: String): String? {
+    /** Procura em tudo o que a app criou (o id é único): a pasta pode estar dentro da de um prédio. */
+    private fun buscarPastaPorObraId(token: String, obraId: String): String? {
         val esc = obraId.replace("'", "\\'")
         val q = URLEncoder.encode(
-            "'$raizId' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has { key='obraId' and value='$esc' }",
+            "mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has { key='obraId' and value='$esc' }",
             "UTF-8",
         )
         val res = requisicaoJson(
@@ -1791,7 +1951,8 @@ object SincronizadorDrive {
         }
     }
 
-    private fun listarPastasFilhas(token: String, paiId: String): List<Pair<String, String>> {
+    /** `soObras`: só as marcadas com `obraId` (os apartamentos dentro da pasta do prédio). */
+    private fun listarPastasFilhas(token: String, paiId: String, soObras: Boolean): List<Pair<String, String>> {
         val q = URLEncoder.encode(
             "'$paiId' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false",
             "UTF-8",
@@ -1801,7 +1962,7 @@ object SincronizadorDrive {
         do {
             val ptParam = pageToken?.let { "&pageToken=${URLEncoder.encode(it, "UTF-8")}" }.orEmpty()
             val res = requisicaoJson(
-                "https://www.googleapis.com/drive/v3/files?q=$q&fields=nextPageToken,files(id,name)&pageSize=200$ptParam",
+                "https://www.googleapis.com/drive/v3/files?q=$q&fields=nextPageToken,files(id,name,appProperties)&pageSize=200$ptParam",
                 "GET",
                 token,
                 null,
@@ -1812,7 +1973,8 @@ object SincronizadorDrive {
                     val item = arr.optJSONObject(i) ?: continue
                     val id = item.optString("id")
                     val nome = item.optString("name")
-                    if (id.isNotBlank() && nome.isNotBlank() && nome != "_CONFIG" && nome != "_LIXEIRA") {
+                    val serve = !soObras || item.optJSONObject("appProperties")?.has("obraId") == true
+                    if (serve && id.isNotBlank() && nome.isNotBlank() && nome != "_CONFIG" && nome != "_LIXEIRA") {
                         saida.add(id to nome)
                     }
                 }

@@ -10,6 +10,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.ToastBus
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,10 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -251,7 +248,7 @@ fun TocadorNota(tipo: String, caminho: String) {
                         .background(MaterialTheme.colorScheme.primary, CircleShape),
                 ) {
                     Icon(
-                        if (tocando != null) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                        if (tocando != null) Icones.Parar else Icones.Tocar,
                         contentDescription = descricao,
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(26.dp),
@@ -296,7 +293,7 @@ fun TocadorNota(tipo: String, caminho: String) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
                 } else {
                     Icon(
-                        Icons.Rounded.Videocam,
+                        Icones.Video,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.35f),
                         modifier = Modifier.size(36.dp),
@@ -309,7 +306,7 @@ fun TocadorNota(tipo: String, caminho: String) {
                         .background(Color.Black.copy(alpha = 0.62f), CircleShape),
                 ) {
                     Icon(
-                        Icons.Rounded.PlayArrow,
+                        Icones.Tocar,
                         contentDescription = stringResource(R.string.notas_ver_video),
                         tint = Color.White,
                         modifier = Modifier.size(30.dp),

@@ -1,8 +1,6 @@
 package de.arqueirover.obranobolso.ui.common
 
 import android.content.Context
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -42,6 +40,6 @@ fun BotaoWhatsApp(
             }
         },
     ) {
-        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = stringResource(R.string.whatsapp_enviar), tint = cor)
+        Icon(Icones.Mandar, contentDescription = stringResource(R.string.whatsapp_enviar), tint = cor)
     }
 }

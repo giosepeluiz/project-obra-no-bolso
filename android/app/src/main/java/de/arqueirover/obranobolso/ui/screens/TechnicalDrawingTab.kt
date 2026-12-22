@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Architecture
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +40,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.data.FotoEntity
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.Vazio
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -180,7 +179,7 @@ fun DesenhoTecnico(
             Text(aviso, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         if (fotos.isEmpty()) {
-            Vazio(Icons.Rounded.Architecture, stringResource(R.string.desenho_tecnico_vazio))
+            Vazio(Icones.Esquadro, stringResource(R.string.desenho_tecnico_vazio))
         } else {
             Galeria(fotos, nomes, acoes)
         }

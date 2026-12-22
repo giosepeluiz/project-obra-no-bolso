@@ -192,6 +192,9 @@ pub struct ItensObra {
     /// Até 3 versões anteriores, da mais recente para a mais antiga.
     #[serde(rename = "history", alias = "historico")]
     pub historico: Vec<Respostas>,
+    /// Quando cada item foi respondido ou limpo: ao juntar dois aparelhos vale a resposta mais nova.
+    #[serde(rename = "answeredAt", skip_serializing_if = "BTreeMap::is_empty")]
+    pub respondido_em: BTreeMap<String, String>,
 }
 
 impl ItensObra {
@@ -226,6 +229,7 @@ impl ItensObra {
         if novo != self.respostas {
             self.historico.insert(0, std::mem::replace(&mut self.respostas, novo));
             self.historico.truncate(3);
+            self.respondido_em.insert(id.to_string(), crate::model::agora_utc_iso());
         }
         Ok(())
     }

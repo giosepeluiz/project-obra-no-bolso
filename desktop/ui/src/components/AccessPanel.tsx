@@ -1,18 +1,21 @@
 // "Acesso à obra": localização, logística, notas, fotos e vídeos do acesso.
 import { createPortal } from "react-dom";
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, ExternalLink, Image, MapPin, Plus, StickyNote, Trash2, Video } from "lucide-react";
+import { IcoAlfinete, IcoAviso, IcoFora, IcoImagem, IcoLixo, IcoMais, IcoNota, IcoVideo } from "../icons";
 import type { IdiomaApp, Obra, RespostaCoordenada, TipoNota } from "../types";
 import type { NovaObraPayload } from "../api/tauri";
 import { formatarDataHora, traduzir } from "../i18n";
+import { EditorNota, TextoFormatado } from "./RichText";
 import { Galeria, type AcoesFoto } from "./Gallery";
 import { ListaVideos } from "./VideoCard";
 import { BotaoGps } from "./jobFields";
-import { BotaoIcone, MenuAcao, Modal, SeloDrive, estadoDriveNota, botaoPrimario, campo, campoArea, cartao } from "./ui";
+import { BotaoIcone, MenuAcao, Modal, SeloDrive, estadoDriveNota, botaoPrimario, campo, cartao } from "./ui";
 
 interface Props extends AcoesFoto {
   topo: HTMLElement | null;
   obra: Obra;
+  /** Apartamento sem localização própria: a que aparece é a do prédio. */
+  localDoPredio?: boolean;
   idioma: IdiomaApp;
   driveConectado?: boolean;
   logistica: ReactNode;
@@ -29,7 +32,6 @@ export function AcessoPainel(props: Props) {
   const t = (k: string) => traduzir(idioma, k);
   const [aviso, setAviso] = useState<string | null>(null);
   const [janela, setJanela] = useState<"nota" | "video" | null>(null);
-  const [texto, setTexto] = useState("");
   const [mutar, setMutar] = useState(true);
 
   const link = obra.location.captured?.link ?? obra.location.expected?.link ?? null;
@@ -57,11 +59,11 @@ export function AcessoPainel(props: Props) {
       {props.topo && createPortal(
           <MenuAcao
           rotulo={t("acesso.informacao")}
-          icone={Plus}
+          icone={IcoMais}
           itens={[
-            { rotulo: t("acesso.menu_nota"), icone: StickyNote, agir: () => setJanela("nota") },
-            { rotulo: t("notas.menu_foto"), icone: Image, agir: props.onFoto },
-            { rotulo: t("acesso.menu_video"), icone: Video, agir: () => setJanela("video") },
+            { rotulo: t("acesso.menu_nota"), icone: IcoNota, agir: () => setJanela("nota") },
+            { rotulo: t("notas.menu_foto"), icone: IcoImagem, agir: props.onFoto },
+            { rotulo: t("acesso.menu_video"), icone: IcoVideo, agir: () => setJanela("video") },
           ]}
         />,
           props.topo,
@@ -69,24 +71,26 @@ export function AcessoPainel(props: Props) {
 
       <section className={`${cartao} space-y-2`}>
         <h2 className="flex items-center gap-1.5 text-sm font-bold">
-          <MapPin className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
-          {t("localizacao.titulo")}
+          <IcoAlfinete className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+          {t(props.localDoPredio && link ? "predio.localizacao" : "localizacao.titulo")}
         </h2>
         {obra.location.pendingShortLink && <p className="text-xs text-[var(--status-warn-fg)]">{t("localizacao.link_curto_pendente")}</p>}
         {link ? (
           <div className="flex items-center gap-2">
             <BotaoGps t={t} jaTem onPosicao={(c) => void gravarLocal(c)} />
-            <BotaoIcone suave rotulo={t("localizacao.abrir_mapa")} icone={ExternalLink} onClick={() => props.onAbrirLink(link)} />
-            <BotaoIcone
-              suave
-              rotulo={t("comum.excluir")}
-              icone={Trash2}
-              onClick={() => {
-                setEntrada("");
-                setAviso(null);
-                void props.onAtualizarDados({ coordinateOrLink: "" });
-              }}
-            />
+            <BotaoIcone suave rotulo={t("localizacao.abrir_mapa")} icone={IcoFora} onClick={() => props.onAbrirLink(link)} />
+            {!props.localDoPredio && (
+              <BotaoIcone
+                suave
+                rotulo={t("comum.excluir")}
+                icone={IcoLixo}
+                onClick={() => {
+                  setEntrada("");
+                  setAviso(null);
+                  void props.onAtualizarDados({ coordinateOrLink: "" });
+                }}
+              />
+            )}
           </div>
         ) : (
           <div className="flex items-start gap-2">
@@ -105,7 +109,7 @@ export function AcessoPainel(props: Props) {
         )}
         {aviso && (
           <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-[var(--status-warn-bg)] p-2 text-xs font-semibold text-[var(--status-warn-fg)]">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <IcoAviso className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{aviso}</span>
           </p>
         )}
@@ -117,7 +121,7 @@ export function AcessoPainel(props: Props) {
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
           {notas.map((n) => (
             <li key={n.id} className={cartao}>
-              <p className="text-sm break-words whitespace-pre-wrap">{n.text}</p>
+              <TextoFormatado texto={n.text} className="text-sm" />
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p className="text-[11px] text-[var(--color-muted-foreground)]">{formatarDataHora(n.createdAt, idioma)}</p>
                 {driveConectado && <SeloDrive estado={estadoDriveNota(n)} t={t} />}
@@ -152,21 +156,7 @@ export function AcessoPainel(props: Props) {
 
 
       {janela === "nota" && (
-        <Modal titulo={t("acesso.menu_nota")} fechar={t("comum.fechar")} onFechar={() => setJanela(null)}>
-          <textarea autoFocus rows={4} maxLength={5000} aria-label={t("acesso.menu_nota")} placeholder={t("notas.placeholder")} value={texto} onChange={(e) => setTexto(e.target.value)} className={campoArea} />
-          <button
-            type="button"
-            disabled={!texto.trim()}
-            onClick={async () => {
-              await props.onAdicionarNota("note", texto, true);
-              setTexto("");
-              setJanela(null);
-            }}
-            className={`w-full ${botaoPrimario}`}
-          >
-            {t("comum.adicionar")}
-          </button>
-        </Modal>
+        <EditorNota chave={`${obra.id}:acesso`} rotulo={t("acesso.menu_nota")} dica={t("acesso.menu_nota")} rotuloSalvar={t("comum.adicionar")} t={t} onSalvar={(novo) => props.onAdicionarNota("note", novo, true)} onFechar={() => setJanela(null)} />
       )}
       {janela === "video" && (
         <Modal titulo={t("acesso.menu_video")} fechar={t("comum.fechar")} onFechar={() => setJanela(null)}>

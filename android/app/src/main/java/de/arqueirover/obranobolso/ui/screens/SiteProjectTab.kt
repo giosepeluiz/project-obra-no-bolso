@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -26,8 +24,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,6 +47,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import de.arqueirover.obranobolso.R
 import de.arqueirover.obranobolso.core.ObraRepository
 import de.arqueirover.obranobolso.data.AppDatabase
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.common.Vazio
 import kotlinx.coroutines.launch
 
@@ -120,7 +117,7 @@ fun ProjetoEmObra(
         if (ocupado) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         if (aviso.isNotEmpty()) Text(aviso, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (projetos.isEmpty()) {
-            Vazio(Icons.Rounded.Description, stringResource(R.string.projeto_obra_vazio))
+            Vazio(Icones.Planta, stringResource(R.string.projeto_obra_vazio))
         } else {
             ListaDocumentos(obraId) { it.tipo == TIPO_PROJETO_OBRA }
         }
@@ -142,7 +139,7 @@ private fun CartaoPastaDrive(link: String) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(44.dp)) {
                     Icon(
-                        Icons.Rounded.FolderOpen,
+                        Icones.Pasta,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(10.dp),
@@ -165,7 +162,7 @@ private fun CartaoPastaDrive(link: String) {
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icones.Fora, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.projeto_obra_abrir_drive))
             }

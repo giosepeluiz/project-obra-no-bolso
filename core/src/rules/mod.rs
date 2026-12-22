@@ -5,4 +5,7 @@ pub mod name;
 pub mod coordinates;
 pub mod job;
 pub mod folder;
+pub mod apartment_folder;
 pub mod security;
+pub mod rich_text;
+pub mod building;

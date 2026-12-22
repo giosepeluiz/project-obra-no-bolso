@@ -19,10 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +41,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
 import de.arqueirover.obranobolso.R
+import de.arqueirover.obranobolso.ui.common.Icones
 import de.arqueirover.obranobolso.ui.theme.FormaBotao
 import de.arqueirover.obranobolso.data.ObraEntity
 import de.arqueirover.obranobolso.ui.common.CampoAutomatico
@@ -108,14 +105,21 @@ fun rememberCapturaGps(onGps: (Double, Double) -> Unit): CapturaGps {
 
 /** Localização da obra: captura pelo GPS ou link colado (grava sozinho). */
 @Composable
-fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink: (String) -> Unit, onLimpar: () -> Unit) {
+fun CartaoLocalizacao(
+    obra: ObraEntity,
+    onGps: (Double, Double) -> Unit,
+    onLink: (String) -> Unit,
+    onLimpar: () -> Unit,
+    /** Num apartamento: a localização mostrada é a do prédio (não há nada próprio para limpar). */
+    doPredio: Boolean = false,
+) {
     val context = LocalContext.current
     val gps = rememberCapturaGps(onGps)
     val link = obra.localizacaoLink?.takeIf { it.isNotBlank() }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.localizacao_titulo), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(if (doPredio) R.string.predio_localizacao else R.string.localizacao_titulo), style = MaterialTheme.typography.titleMedium)
             if (link != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -128,7 +132,7 @@ fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink:
                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                         onClick = gps.capturar,
                     ) {
-                        if (gps.buscando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.MyLocation, contentDescription = null)
+                        if (gps.buscando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icones.Mira, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.localizacao_capturar_novamente))
                     }
@@ -137,14 +141,14 @@ fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink:
                         shape = FormaBotao,
                         modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                     ) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = stringResource(R.string.localizacao_abrir_mapa))
+                        Icon(Icones.Fora, contentDescription = stringResource(R.string.localizacao_abrir_mapa))
                     }
-                    FilledTonalIconButton(
+                    if (!doPredio) FilledTonalIconButton(
                         onClick = onLimpar,
                         shape = FormaBotao,
                         modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                     ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.comum_excluir))
+                        Icon(Icones.Lixo, contentDescription = stringResource(R.string.comum_excluir))
                     }
                 }
             } else {
@@ -155,7 +159,7 @@ fun CartaoLocalizacao(obra: ObraEntity, onGps: (Double, Double) -> Unit, onLink:
                     modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
                     onClick = gps.capturar,
                 ) {
-                    if (gps.buscando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Rounded.MyLocation, contentDescription = null)
+                    if (gps.buscando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icones.Mira, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.localizacao_capturar_agora))
                 }

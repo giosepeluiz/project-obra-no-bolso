@@ -1,7 +1,7 @@
 // Desenho técnico da obra: mesmo visual da aba Fotos, com até 3 fotos enviadas ou digitalizadas pelo scanner (PC).
 import { createPortal } from "react-dom";
 import { useState } from "react";
-import { ImagePlus, Paperclip, Printer, Ruler, Upload } from "lucide-react";
+import { IcoClipe, IcoEsquadro, IcoImagemMais, IcoImprimir, IcoSubir } from "../icons";
 import type { CapturaScannerInput, IdiomaApp, Obra, ResultadoCapturaScanner, ScannerInfo } from "../types";
 import { traduzir } from "../i18n";
 import { Galeria, type AcoesFoto } from "./Gallery";
@@ -34,14 +34,14 @@ export function DesenhoTecnico({ topo, obra, idioma, driveConectado = false, onE
   const itensMenu = [
     {
       rotulo: t("desenho_tecnico.enviar"),
-      icone: ImagePlus,
+      icone: IcoImagemMais,
       agir: onEnviar,
     },
     ...(scanner
       ? [
           {
             rotulo: t("desenho_tecnico.digitalizar"),
-            icone: Printer,
+            icone: IcoImprimir,
             agir: () => setScannerAberto(true),
           },
         ]
@@ -54,7 +54,7 @@ export function DesenhoTecnico({ topo, obra, idioma, driveConectado = false, onE
         createPortal(
           <MenuAcao
             rotulo={t("desenho_tecnico.anexar")}
-            icone={Paperclip}
+            icone={IcoClipe}
             desabilitado={cheio}
             itens={itensMenu}
           />,
@@ -71,13 +71,13 @@ export function DesenhoTecnico({ topo, obra, idioma, driveConectado = false, onE
       </div>
 
       {fotos.length === 0 ? (
-        <Vazio icone={Ruler} texto={t("desenho_tecnico.vazio")} />
+        <Vazio icone={IcoEsquadro} texto={t("desenho_tecnico.vazio")} />
       ) : (
         <Galeria obra={obra} fotos={fotos} idioma={idioma} driveConectado={driveConectado} {...acoes} />
       )}
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-[var(--color-muted-foreground)]">
-        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+        <IcoSubir className="h-3.5 w-3.5" aria-hidden="true" />
         {t("fotos.enviar_ou_arrastar")}
       </p>
 

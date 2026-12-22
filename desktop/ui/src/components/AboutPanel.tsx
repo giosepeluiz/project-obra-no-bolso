@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { IcoCerto, IcoCopiar } from "../icons";
 import { IconeEmail, IconeFacebook, IconeGitHub, IconeInstagram } from "./BrandIcons";
 import type { BootstrapApp, IdiomaApp } from "../types";
 import { traduzir } from "../i18n";
@@ -186,7 +186,7 @@ export function SobrePanel({ bootstrap, idioma, onAbrirLink }: Props) {
             onClick={copiarTecnicas}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-foreground)] hover:border-[var(--color-primary)]"
           >
-            {copiado ? <Check className="h-3.5 w-3.5 text-[var(--status-ok-fg)]" /> : <Copy className="h-3.5 w-3.5" />}
+            {copiado ? <IcoCerto className="h-3.5 w-3.5 text-[var(--status-ok-fg)]" /> : <IcoCopiar className="h-3.5 w-3.5" />}
             <span>{copiado ? t("comum.copiado") : t("sobre.copiar_tecnicas")}</span>
           </button>
         </div>

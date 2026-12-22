@@ -6,7 +6,7 @@ use thiserror::Error;
 use crate::model::{Obra, ESQUEMA_ATUAL};
 
 pub const TAMANHO_MAX_LOGOTIPO_BYTES: usize = 5 * 1024 * 1024;
-pub const TAMANHO_MAX_TEXTO_NOTA: usize = 10_000;
+pub const TAMANHO_MAX_TEXTO_NOTA: usize = 20_000;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ErroSeguranca {

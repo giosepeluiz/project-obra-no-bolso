@@ -18,7 +18,7 @@
 
 ## 4. Proteções aplicadas no núcleo (`obra_core`)
 - **Zero perda de dados:** remoção local só ocorre na função única `limpar_arquivo_local_se_confirmado`, que exige estado `CONFIRMADO` após conferência remota de `md5Checksum` + `size`.
-- **Escopo mínimo:** somente `openid`, `email`, `profile` e `https://www.googleapis.com/auth/drive.file` (nunca `auth/drive`).
+- **Escopo mínimo:** somente `openid`, `email`, `profile` e `https://www.googleapis.com/auth/drive.file` (nunca `auth/drive`). Só se a pessoa pedir a lista das suas planilhas: `drive.metadata.readonly` e `spreadsheets.readonly`, num token próprio que a sincronização não usa.
 - **Logs sem PII:** `redigir_log_sem_pii` mascara tokens `Bearer`, e-mails, telefones e quebras de linha.
 - **SQL parametrizado:** 100% das consultas SQLite em `core/src/database.rs` e `core/src/upload.rs` usam parâmetros vinculados (`params![]`).
 - **Sanitização de entradas:** verificação por magic bytes + higienização de SVG (`<script>`, `foreignObject`, `on*`, `href`, `javascript:`), esquema estrito no JSON, bloqueio SSRF/HTTP em resolução de links curtos (máx. 5 saltos HTTPS sem cookies) e normalização de caminhos de exportação (`T-134`).

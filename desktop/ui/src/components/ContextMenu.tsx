@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import type { LucideIcon } from "lucide-react";
+import { type Icone } from "../icons";
 
 export interface ItemMenuContexto {
   rotulo: string;
-  icone: LucideIcon;
+  icone: Icone;
   agir: () => void | Promise<unknown>;
   perigo?: boolean;
 }

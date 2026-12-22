@@ -92,6 +92,7 @@ fn obra_serializa_apenas_em_ingles_e_le_legado_em_portugues() {
             apartamento_id: "ap1".into(),
             equipamento_id: "eq0".into(),
         }),
+        substitui_id: None,
         criado_em: t.into(),
         atualizado_em: t.into(),
         atualizado_por: "pc-1".into(),
@@ -407,6 +408,7 @@ fn config_indice_lixeira_e_catalogo_em_ingles_com_fallback_pt() {
         intervalo_sincronia_min: Some(ChaveConfig::nova(15, "pc-1", t)),
         intervalo_base_min: None,
         dias_arquivo: None,
+        ordem_apartamentos: None,
     };
     let cfg_json = serde_json::to_string(&cfg).unwrap();
     assert_sem_chaves_legadas(

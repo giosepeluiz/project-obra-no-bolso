@@ -54,6 +54,19 @@ data class ObraEntity(
     @ColumnInfo(defaultValue = "0") val soPlanilha: Boolean = false,
     /** Link da pasta da obra no Google Drive, lido da coluna LINK da planilha (vazio = não há). */
     @ColumnInfo(defaultValue = "") val linkPastaPlanilha: String = "",
+    /** Apartamento: id da obra do prédio a que pertence (nulo = obra solta ou o próprio prédio). */
+    val predioId: String? = null,
+    /** Apartamento: ids dos equipamentos do prédio que ele não tem (lista JSON). */
+    @ColumnInfo(defaultValue = "[]") val equipamentosOcultosJson: String = "[]",
+    /**
+     * Quando foi medida: a primeira foto, vídeo ou desenho. Fica guardada mesmo que eles sejam apagados.
+     * Só uso interno (ordem de medição); em UTC, como as outras datas da obra.
+     */
+    val medidaEm: String? = null,
+    /** Tipo de instalação escrito no PC: aqui só se guarda, para não se perder ao enviar. */
+    @ColumnInfo(defaultValue = "") val instalacao: String = "",
+    /** Campos como estavam no Drive na última sincronização (ver [de.arqueirover.obranobolso.core.JuncaoDrive]). */
+    @ColumnInfo(defaultValue = "{}") val baseDriveJson: String = "{}",
 )
 
 @Entity(tableName = "fotos")
@@ -94,6 +107,8 @@ data class DocumentoEntity(
     @ColumnInfo(defaultValue = "") val tipo: String = "",
     /** Equipamento a que o documento pertence (digitalizado no próprio equipamento). */
     val equipamentoId: String? = null,
+    /** Nome que o arquivo tinha no PC (ex.: "Projeto cozinha.pdf"); vazio = digitalizado aqui. */
+    @ColumnInfo(defaultValue = "") val nomeOriginal: String = "",
 )
 
 @Entity(tableName = "videos_acesso")
@@ -130,6 +145,8 @@ data class NotaEntity(
     @ColumnInfo(defaultValue = "") val driveMidiaFileId: String = "",
     @ColumnInfo(defaultValue = "0") val sincronizadaVersao: Long = 0L,
     @ColumnInfo(defaultValue = "0") val ordem: Int = 0,
+    /** Texto e arquivo como estavam no Drive na última sincronização (ver JuncaoDrive). */
+    @ColumnInfo(defaultValue = "") val baseJson: String = "",
 )
 
 @Entity(tableName = "categorias_equipamento")
@@ -177,6 +194,10 @@ data class EquipamentoEntity(
     @ColumnInfo(defaultValue = "") val instalacao: String = "",
     @ColumnInfo(defaultValue = "0") val sincronizadaVersao: Long = 0L,
     val notaId: String? = null,
+    /** Num apartamento: o equipamento do prédio que este substitui. */
+    val substituiId: String? = null,
+    /** Campos como estavam no Drive na última sincronização (ver JuncaoDrive). */
+    @ColumnInfo(defaultValue = "") val baseJson: String = "",
 )
 
 /** Nomes para o campo Técnico, geridos pelo usuário. */
@@ -187,6 +208,7 @@ data class TecnicoEntity(
     val excluidoEm: String? = null,
 )
 
+/** Formato até à 0.20 (só o nome). Hoje o apartamento é uma obra com `predioId`; ver `converterApartamentosAntigos`. */
 @Entity(tableName = "apartamentos")
 data class ApartamentoEntity(
     @PrimaryKey val id: String,

@@ -8,6 +8,7 @@ import type {
   ItemCatalogo,
   ItemChecklist,
   LeituraFoto,
+  ListaPlanilhas,
   PlanilhaDrive,
   Resposta,
   ConfigSincronizada,
@@ -15,7 +16,7 @@ import type {
   CapturaScannerInput,
   EstadoVerificacaoAtualizacao,
   IndiceLixeira,
-  ModoEquipamentosPredio,
+  EquipamentoNoApartamento,
   Obra,
   RespostaCoordenada,
   RespostaExportacaoPasta,
@@ -62,6 +63,8 @@ export interface EquipamentoPayload {
   cutoutSize: string;
   notes: string;
   noteId?: string | null;
+  /** Versão do equipamento quando o formulário abriu. */
+  openedVersion?: number;
 }
 
 export interface NotaDesenhoPayload {
@@ -114,6 +117,10 @@ export interface ApiDesktop {
     destino: string,
     emZip: boolean
   ) => Promise<number>;
+  /** Tudo o que a obra tem, em subpastas da pasta escolhida; nada é sobrescrito. */
+  /** Põe os arquivos do passo na área de transferência e abre o WhatsApp com a mensagem. */
+  enviarWhatsApp?: (obraId: string, passo: string, parte: number, texto: string) => Promise<{ files: number; missing: number }>;
+  baixarAnexos?: (obraId: string, destino: string) => Promise<{ saved: number; unchanged: number; missing: number; foldersFound: number; foldersCreated: number }>;
   exportarPastaObraPc: (obraId: string, pastaDestinoRaiz: string) => Promise<RespostaExportacaoPasta>;
   interpretarCoordenadas: (obraId: string | null, entrada: string) => Promise<RespostaCoordenada>;
   listarLixeira: () => Promise<IndiceLixeira>;
@@ -148,14 +155,18 @@ export interface ApiDesktop {
   infoBase: () => Promise<import("../types").InfoBase>;
   atualizarBase: (forcar: boolean, validadeMin?: number) => Promise<import("../types").InfoBase>;
   lerFotoEquipamento: (caminho: string) => Promise<LeituraFoto>;
+  lerQuadroEtiqueta?: (base64: string) => Promise<LeituraFoto>;
+  /** Grava o quadro escolhido e devolve o caminho. */
+  guardarQuadroEtiqueta?: (base64: string) => Promise<string>;
   responderItem: (obraId: string, itemId: string, resposta: Resposta) => Promise<Obra>;
   adicionarItemChecklist: (rotulo: string, grupo: string, tipo: string) => Promise<ItemChecklist[]>;
   editarItemChecklist: (id: string, rotulo: string, grupo: string) => Promise<ItemChecklist[]>;
   excluirItemChecklist: (id: string) => Promise<ItemChecklist[]>;
   restaurarItensChecklist: () => Promise<ItemChecklist[]>;
   enviarFotosEquipamento: (obraId: string, equipamentoId: string, caminhos: string[]) => Promise<{ job: Obra; avisos?: string[]; warnings?: string[] }>;
-  adicionarApartamento: (obraId: string, nome: string) => Promise<Obra>;
-  atualizarModoEquipamentosPredio: (obraId: string, modo: ModoEquipamentosPredio) => Promise<Obra>;
+  /** Devolve o prédio seguido dos apartamentos criados. */
+  adicionarApartamentos: (obraId: string, nomes: string[]) => Promise<Obra[]>;
+  marcarEquipamentoApartamento: (obraId: string, equipamentoId: string, modo: EquipamentoNoApartamento) => Promise<Obra>;
   salvarNotaDesenho: (input: NotaDesenhoPayload) => Promise<Obra>;
   lerDesenhoDataUrl: (obraId: string, nomePng: string) => Promise<string>;
   exportarPdf: (destino: string) => Promise<void>;
@@ -167,7 +178,8 @@ export interface ApiDesktop {
   statusGoogleDrive?: () => Promise<StatusGoogleDrive>;
   conectarGoogleDrive?: () => Promise<StatusGoogleDrive>;
   desconectarGoogleDrive?: () => Promise<StatusGoogleDrive>;
-  buscarPlanilhasDrive?: () => Promise<PlanilhaDrive[]>;
+  buscarPlanilhasDrive?: () => Promise<ListaPlanilhas>;
+  permitirPlanilhasDrive?: () => Promise<ListaPlanilhas>;
   sincronizarGoogleDrive?: () => Promise<ResumoSincroniaDrive>;
   escolherPlanilhaDrive?: () => Promise<PlanilhaDrive | null>;
   validarEVincularPlanilha?: (spreadsheetIdOuUrl: string, nome: string) => Promise<ResumoPlanilhaSync>;
@@ -219,6 +231,8 @@ export const apiTauri: ApiDesktop = {
   exportarVideo: (obraId, videoId, destino) => invoke("exportar_video_cmd", { obraId, videoId, destino }),
   exportarFotosSelecionadas: (obraId, fotoIds, destino, emZip) =>
     invoke("exportar_fotos_selecionadas_cmd", { obraId, fotoIds, destino, emZip }),
+  enviarWhatsApp: (obraId, passo, parte, texto) => invoke("enviar_whatsapp_cmd", { obraId, passo, parte, texto }),
+  baixarAnexos: (obraId, destino) => invoke("baixar_anexos_cmd", { obraId, destino }),
   exportarPastaObraPc: (obraId, pastaDestinoRaiz) =>
     invoke("exportar_pasta_obra_pc_cmd", { obraId, pastaDestinoRaiz }),
   interpretarCoordenadas: (obraId, entrada) =>
@@ -256,6 +270,8 @@ export const apiTauri: ApiDesktop = {
   listarEquipamentos: () => invoke("listar_equipamentos_cmd"),
   infoBase: () => invoke("info_base_cmd"),
   atualizarBase: (forcar, validadeMin) => acompanharBase(() => invoke("atualizar_base_cmd", { forcar, validadeMin: validadeMin ?? null })),
+  lerQuadroEtiqueta: (base64) => invoke("ler_quadro_etiqueta_cmd", { base64 }),
+  guardarQuadroEtiqueta: (base64) => invoke("guardar_quadro_etiqueta_cmd", { base64 }),
   lerFotoEquipamento: (caminho) => invoke("ler_foto_equipamento_cmd", { caminho }),
   responderItem: (obraId, itemId, resposta) => invoke("responder_item_obra_cmd", { obraId, itemId, resposta }),
   adicionarItemChecklist: (rotulo, grupo, tipo) => invoke("adicionar_item_checklist_cmd", { rotulo, grupo, tipo }),
@@ -266,9 +282,9 @@ export const apiTauri: ApiDesktop = {
     invoke("enviar_fotos_equipamento_cmd", { obraId, equipamentoId, caminhos }),
   atualizarConferencia: (obraId, conferencia) =>
     invoke("atualizar_conferencia_cmd", { obraId, conferencia }),
-  adicionarApartamento: (obraId, nome) => invoke("adicionar_apartamento_cmd", { obraId, nome }),
-  atualizarModoEquipamentosPredio: (obraId, modo) =>
-    invoke("atualizar_modo_equipamentos_predio_cmd", { obraId, modo }),
+  adicionarApartamentos: (obraId, nomes) => invoke("adicionar_apartamentos_cmd", { obraId, nomes }),
+  marcarEquipamentoApartamento: (obraId, equipamentoId, modo) =>
+    invoke("marcar_equipamento_apartamento_cmd", { obraId, equipamentoId, modo }),
   salvarNotaDesenho: (input) => invoke("salvar_nota_desenho_cmd", { input }),
   lerDesenhoDataUrl: (obraId, nomePng) => invoke("ler_desenho_data_url_cmd", { obraId, nomePng }),
   exportarPdf: (destino) => invoke("exportar_pdf_cmd", { destino }),
@@ -294,6 +310,7 @@ export const apiTauri: ApiDesktop = {
   conectarGoogleDrive: () => invoke("conectar_google_drive_cmd"),
   desconectarGoogleDrive: () => invoke("desconectar_google_drive_cmd"),
   buscarPlanilhasDrive: () => invoke("buscar_planilhas_drive_cmd"),
+  permitirPlanilhasDrive: () => invoke("permitir_planilhas_drive_cmd"),
   sincronizarGoogleDrive: () => invoke("sincronizar_google_drive_cmd"),
   escolherPlanilhaDrive: () => invoke("escolher_planilha_drive_cmd"),
   validarEVincularPlanilha: (spreadsheetIdOuUrl, nome) =>

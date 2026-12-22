@@ -1,6 +1,6 @@
 // Base de encastres: estado da cópia local e atualização manual.
 import { useEffect, useState } from "react";
-import { Database, RefreshCw } from "lucide-react";
+import { IcoBase, IcoSincronizar } from "../icons";
 import type { IdiomaApp, InfoBase } from "../types";
 import { formatarDataHora, traduzir } from "../i18n";
 import { botaoSecundario } from "./ui";
@@ -16,7 +16,7 @@ export function BaseDados({ idioma, ler, atualizar }: { idioma: IdiomaApp; ler: 
   return (
     <div className="space-y-2 rounded-xl border border-[var(--color-border)] p-4">
       <h3 className="flex items-center gap-2 text-sm font-bold">
-        <Database className="h-4 w-4" aria-hidden="true" />
+        <IcoBase className="h-4 w-4" aria-hidden="true" />
         {t("base.titulo")}
       </h3>
       <p className="text-sm">
@@ -40,7 +40,7 @@ export function BaseDados({ idioma, ler, atualizar }: { idioma: IdiomaApp; ler: 
         }}
         className={botaoSecundario}
       >
-        <RefreshCw className={`h-4 w-4 ${ocupado ? "animate-spin" : ""}`} aria-hidden="true" />
+        <IcoSincronizar className={`h-4 w-4 ${ocupado ? "animate-spin" : ""}`} aria-hidden="true" />
         {t("base.atualizar")}
       </button>
       {aviso && <p role="status" className="text-xs">{aviso}</p>}

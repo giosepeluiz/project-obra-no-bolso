@@ -2,7 +2,10 @@
 // Tudo parte do padrão atual e volta a ele com um clique.
 import { processando } from "./Processing";
 import { useEffect, useState } from "react";
-import { Archive, ClipboardCheck, CloudCheck, CloudOff, Download, LayoutPanelTop, FileSpreadsheet, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
+import {
+  IcoArquivo, IcoBaixar, IcoGaveta, IcoListaCerta, IcoLixo, IcoNuvemCerta,
+  IcoNuvemNao, IcoPrancheta, IcoSincronizar, IcoSubir, IcoTabela,
+} from "../icons";
 import type { ChaveConfig, ConfigSincronizada, IdiomaApp } from "../types";
 import { apiTauri } from "../api/tauri";
 import { estadoBase, ouvirBase } from "../api/baseStatus";
@@ -157,7 +160,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
     <div className="space-y-5">
       <p className="text-xs text-[var(--color-muted-foreground)]">{t("personalizar.intro")}</p>
 
-      <Cartao icone={<ClipboardCheck className="h-4 w-4" />} titulo={t("personalizar.codigo_titulo")} descricao={t("personalizar.codigo_desc")}>
+      <Cartao icone={<IcoPrancheta className="h-4 w-4" />} titulo={t("personalizar.codigo_titulo")} descricao={t("personalizar.codigo_desc")}>
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor="rotulo-codigo" className="mb-1 block text-xs font-semibold">{t("personalizar.codigo_rotulo")}</label>
@@ -181,7 +184,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
         <p className="text-xs text-[var(--color-muted-foreground)]">{t("personalizar.codigo_exemplo", { exemplo: exemploCodigo })}</p>
       </Cartao>
 
-      <Cartao icone={<LayoutPanelTop className="h-4 w-4" />} titulo={t("personalizar.abas_titulo")} descricao={t("personalizar.abas_desc")}>
+      <Cartao icone={<IcoGaveta className="h-4 w-4" />} titulo={t("personalizar.abas_titulo")} descricao={t("personalizar.abas_desc")}>
         <div role="radiogroup" aria-label={t("personalizar.abas_titulo")} className="grid max-w-md grid-cols-2 gap-3">
           {(["topo", "direita"] as const).map((m) => {
             const sel = layout.modoAbas === m;
@@ -204,7 +207,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
         </div>
       </Cartao>
 
-      <Cartao icone={<RefreshCw className="h-4 w-4" />} titulo={t("personalizar.sync_titulo")} descricao={t("personalizar.sync_desc")}>
+      <Cartao icone={<IcoSincronizar className="h-4 w-4" />} titulo={t("personalizar.sync_titulo")} descricao={t("personalizar.sync_desc")}>
         <select
           aria-label={t("personalizar.sync_titulo")}
           value={valorSelect}
@@ -219,7 +222,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
         </select>
       </Cartao>
 
-      <Cartao icone={<RefreshCw className="h-4 w-4" />} titulo={t("personalizar.base_titulo")} descricao={t("personalizar.base_desc")}>
+      <Cartao icone={<IcoSincronizar className="h-4 w-4" />} titulo={t("personalizar.base_titulo")} descricao={t("personalizar.base_desc")}>
         <select
           aria-label={t("personalizar.base_titulo")}
           value={valorBase === undefined ? "padrao" : String(valorBase)}
@@ -234,7 +237,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
         </select>
       </Cartao>
 
-      <Cartao icone={<Archive className="h-4 w-4" />} titulo={t("personalizar.arquivo_titulo")} descricao={t("personalizar.arquivo_desc")}>
+      <Cartao icone={<IcoArquivo className="h-4 w-4" />} titulo={t("personalizar.arquivo_titulo")} descricao={t("personalizar.arquivo_desc")}>
         <select
           aria-label={t("personalizar.arquivo_titulo")}
           value={valorArquivo === undefined || valorArquivo === 2 ? "padrao" : String(valorArquivo)}
@@ -249,7 +252,7 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
         </select>
       </Cartao>
 
-      <Cartao icone={<Upload className="h-4 w-4" />} titulo={t("personalizar.equip_titulo")} descricao={t("personalizar.equip_desc")}>
+      <Cartao icone={<IcoSubir className="h-4 w-4" />} titulo={t("personalizar.equip_titulo")} descricao={t("personalizar.equip_desc")}>
         <div className="grid max-w-md grid-cols-2 gap-3">
           <div className="flex items-start justify-between gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2">
             <div>
@@ -258,17 +261,17 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
             </div>
             {/* Estado da cópia local: atualizando, baixada ou ainda não baixada. */}
             {base.atualizando ? (
-              <RefreshCw className="mt-1 h-4 w-4 animate-spin text-[var(--color-primary)]" role="img" aria-label={t("personalizar.equip_base_atualizando")}>
+              <IcoSincronizar className="mt-1 h-4 w-4 animate-spin text-[var(--color-primary)]" role="img" aria-label={t("personalizar.equip_base_atualizando")}>
                 <title>{t("personalizar.equip_base_atualizando")}</title>
-              </RefreshCw>
+              </IcoSincronizar>
             ) : totalBase ? (
-              <CloudCheck className="mt-1 h-4 w-4 text-[var(--color-success,var(--color-primary))]" role="img" aria-label={t("personalizar.equip_base_baixada")}>
+              <IcoNuvemCerta className="mt-1 h-4 w-4 text-[var(--color-success,var(--color-primary))]" role="img" aria-label={t("personalizar.equip_base_baixada")}>
                 <title>{t("personalizar.equip_base_baixada")}</title>
-              </CloudCheck>
+              </IcoNuvemCerta>
             ) : (
-              <CloudOff className="mt-1 h-4 w-4 text-[var(--color-muted-foreground)]" role="img" aria-label={t("personalizar.equip_base_vazia")}>
+              <IcoNuvemNao className="mt-1 h-4 w-4 text-[var(--color-muted-foreground)]" role="img" aria-label={t("personalizar.equip_base_vazia")}>
                 <title>{t("personalizar.equip_base_vazia")}</title>
-              </CloudOff>
+              </IcoNuvemNao>
             )}
           </div>
           <div className="rounded-lg border border-[var(--color-border)] px-3 py-2">
@@ -278,15 +281,15 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={ocupado} onClick={() => void importar()} className={botaoSecundario}>
-            <Upload className="h-4 w-4" aria-hidden="true" />
+            <IcoSubir className="h-4 w-4" aria-hidden="true" />
             {t("personalizar.equip_importar")}
           </button>
           <button type="button" onClick={() => void baixarExemploCatalogo("json")} className={botaoSecundario}>
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <IcoBaixar className="h-4 w-4" aria-hidden="true" />
             {t("personalizar.equip_exemplo_json")}
           </button>
           <button type="button" onClick={() => void baixarExemploCatalogo("xlsx")} className={botaoSecundario}>
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <IcoBaixar className="h-4 w-4" aria-hidden="true" />
             {t("personalizar.equip_exemplo_xlsx")}
           </button>
           {totalProprio > 0 && (
@@ -303,22 +306,22 @@ export function PersonalizarPainel({ cfg, idioma, onSalvarConfig }: {
               }
               className={botaoSecundario}
             >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <IcoLixo className="h-4 w-4" aria-hidden="true" />
               {t("personalizar.equip_remover")}
             </button>
           )}
         </div>
       </Cartao>
 
-      <Cartao icone={<ListChecks className="h-4 w-4" />} titulo={t("personalizar.check_titulo")} descricao={t("personalizar.check_desc")}>
+      <Cartao icone={<IcoListaCerta className="h-4 w-4" />} titulo={t("personalizar.check_titulo")} descricao={t("personalizar.check_desc")}>
         <button type="button" onClick={() => setEditandoChecklist(true)} className={botaoSecundario}>
           {t("personalizar.check_editar")}
         </button>
       </Cartao>
 
-      <Cartao icone={<FileSpreadsheet className="h-4 w-4" />} titulo={t("personalizar.planilha_titulo")} descricao={t("personalizar.planilha_desc")}>
+      <Cartao icone={<IcoTabela className="h-4 w-4" />} titulo={t("personalizar.planilha_titulo")} descricao={t("personalizar.planilha_desc")}>
         <button type="button" onClick={() => void baixarPlanilha()} className={botaoSecundario}>
-          <Download className="h-4 w-4" aria-hidden="true" />
+          <IcoBaixar className="h-4 w-4" aria-hidden="true" />
           {t("personalizar.planilha_baixar")}
         </button>
       </Cartao>

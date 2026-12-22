@@ -39,6 +39,7 @@ pub fn valores(cfg: &ConfigSincronizada) -> BTreeMap<&'static str, Value> {
         "archiveAfterDays",
         cfg.dias_arquivo.as_ref().filter(|c| c.valor != DIAS_ARQUIVO_PADRAO).map_or(Value::Null, |c| json!(c.valor)),
     );
+    m.insert("apartmentOrder", cfg.ordem_apartamentos.as_ref().map_or(Value::Null, |c| json!(c.valor)));
     m
 }
 
@@ -88,6 +89,7 @@ pub fn entradas_locais(estado: &EstadoApp, cfg: &ConfigSincronizada) -> BTreeMap
             "syncIntervalMinutes" => cfg.intervalo_sincronia_min.as_ref().map(|c| c.atualizado_em.clone()),
             "baseRefreshMinutes" => cfg.intervalo_base_min.as_ref().map(|c| c.atualizado_em.clone()),
             "archiveAfterDays" => cfg.dias_arquivo.as_ref().map(|c| c.atualizado_em.clone()),
+            "apartmentOrder" => cfg.ordem_apartamentos.as_ref().map(|c| c.atualizado_em.clone()),
             _ => None,
         }
     };
@@ -157,6 +159,15 @@ fn aplicar_uma(cfg: &mut ConfigSincronizada, chave: &str, e: &EntradaPreferencia
                 })
                 .is_ok(),
         },
+        "apartmentOrder" => {
+            let ant = cfg.ordem_apartamentos.as_ref().map_or(0, |c| c.versao);
+            let nova = texto_de(&crate::commands::ORDENS_APARTAMENTOS).map(|s| chave_nova(s, e, ant));
+            let ok = v.is_null() || nova.is_some();
+            if ok {
+                cfg.ordem_apartamentos = nova;
+            }
+            ok
+        }
         "syncIntervalMinutes" | "baseRefreshMinutes" | "archiveAfterDays" => {
             let alvo = match chave {
                 "syncIntervalMinutes" => &mut cfg.intervalo_sincronia_min,
@@ -241,6 +252,20 @@ mod testes {
         assert_eq!(novo.rotulo_fo.as_ref().unwrap().valor, "OS");
         assert!(novo.itens_conferencia.is_none());
         assert_eq!(aplicadas, vec!["archiveAfterDays", "jobCodeLabel", "theme"]);
+    }
+
+    #[test]
+    fn ordem_dos_apartamentos_vai_e_volta_e_recusa_a_desconhecida() {
+        let mut cfg = config_padrao_inicial("pc", "2026-12-01T00:00:00Z");
+        assert_eq!(valores(&cfg)["apartmentOrder"], Value::Null);
+        assert!(aplicar_uma(&mut cfg, "apartmentOrder", &e(json!("measured"))));
+        assert_eq!(valores(&cfg)["apartmentOrder"], json!("measured"));
+        for ruim in [json!("xyz"), json!(3), json!("")] {
+            assert!(!aplicar_uma(&mut cfg, "apartmentOrder", &e(ruim)));
+        }
+        assert_eq!(cfg.ordem_apartamentos.as_ref().unwrap().valor, "measured");
+        assert!(aplicar_uma(&mut cfg, "apartmentOrder", &e(Value::Null)));
+        assert!(cfg.ordem_apartamentos.is_none());
     }
 
     #[test]
